@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { IoSearchOutline } from "react-icons/io5";
 import { usePlayerSearch, SEARCH_MIN_LENGTH } from "../modules/players/usePlayerSearch";
 import { PlayerListItem } from "../services/profileServices";
-import { useCharacterPortrait } from "../modules/character/useCharacterPortrait";
+import PenguinPortrait from "../components/Penguin/PenguinPortrait";
 
 function PlayerCard({
   player,
@@ -13,7 +13,6 @@ function PlayerCard({
   onClick: () => void;
 }) {
   const { t } = useTranslation();
-  const portrait = useCharacterPortrait(player.character);
 
   return (
     <button
@@ -21,11 +20,7 @@ function PlayerCard({
       className="flex flex-col items-center gap-2 bg-white/70 hover:bg-white rounded-[3px] p-4 border border-line transition-colors"
     >
       <div className="relative">
-        <img
-          src={portrait}
-          alt={player.nickname}
-          className="w-16 h-16 rounded-full object-cover bg-white"
-        />
+        <PenguinPortrait look={player.penguin} alt={player.nickname} className="w-16 h-16" />
         <span
           title={t(player.online ? "players.online" : "players.offline")}
           className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-white ${

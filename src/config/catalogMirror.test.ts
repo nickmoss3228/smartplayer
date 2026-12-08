@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 
 import { CHARACTER_CATALOG, CHARACTER_SLOTS } from './characterCatalog';
 import { SHOP_CATALOG, SHOP_SLOTS } from './shopCatalog';
-import { QUIZ_PASS_BITAWARD, PHRASE_REPEAT_BITPHRASE, CURRENCIES } from './currencies';
+import { QUIZ_PASS_BITAWARD, PHRASE_REPEAT_MILK, CURRENCIES } from './currencies';
 import {
   CURRENCY,
   TRACK_PRICE_MINOR,
@@ -34,7 +34,7 @@ import {
 import { SHOP_CATALOG as SERVER_SHOP_CATALOG } from '../../backend/src/config/shopCatalog.js';
 import {
   QUIZ_PASS_BITAWARD as SERVER_QUIZ_PASS_BITAWARD,
-  PHRASE_REPEAT_BITPHRASE as SERVER_PHRASE_REPEAT_BITPHRASE,
+  PHRASE_REPEAT_MILK as SERVER_PHRASE_REPEAT_MILK,
 } from '../../backend/src/config/currency.js';
 import {
   BUILT_IN_CATALOG as SERVER_CATALOG,
@@ -108,18 +108,18 @@ describe('currency rewards mirror the server', () => {
     expect(QUIZ_PASS_BITAWARD).toBe(SERVER_QUIZ_PASS_BITAWARD);
   });
 
-  it('agrees on the per-repeat BitPhrase payout', () => {
+  it('agrees on the per-repeat milk payout', () => {
     // The pre-earn UI blurb promises this number before the server mints it.
-    expect(PHRASE_REPEAT_BITPHRASE).toEqual(SERVER_PHRASE_REPEAT_BITPHRASE);
+    expect(PHRASE_REPEAT_MILK).toEqual(SERVER_PHRASE_REPEAT_MILK);
   });
 
   it('mints nothing for a 1× repeat, since nothing was repeated', () => {
-    expect(PHRASE_REPEAT_BITPHRASE[1]).toBe(0);
+    expect(PHRASE_REPEAT_MILK[1]).toBe(0);
   });
 
   it('covers every repeat setting the player can choose', () => {
     for (const setting of [1, 2, 3]) {
-      expect(PHRASE_REPEAT_BITPHRASE[setting], `no payout for ${setting}×`).toBeTypeOf(
+      expect(PHRASE_REPEAT_MILK[setting], `no payout for ${setting}×`).toBeTypeOf(
         'number',
       );
     }

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useWallet } from "../../context/WalletContext";
 import { CURRENCIES } from "../../config/currencies";
 
@@ -13,14 +14,15 @@ interface WalletChipsProps {
 // fetching its own copy — both this and the dropdown variant render the
 // same already-loaded value instantly, with no per-instance loading flash.
 const WalletChips = ({ variant = "navbar" }: WalletChipsProps) => {
+  const { t } = useTranslation();
   const { wallet } = useWallet();
 
   if (!wallet) return null;
 
-  const chips = CURRENCIES.map(({ key, label, icon: Icon, textClasses }) => (
+  const chips = CURRENCIES.map(({ key, labelKey, icon: Icon, textClasses }) => (
     <div
       key={key}
-      title={label}
+      title={t(labelKey)}
       className="flex items-center gap-1 px-2 py-1 rounded-[2px] bg-gray-100/80 text-xs font-semibold text-gray-700"
     >
       <Icon size={14} className={textClasses} />

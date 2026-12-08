@@ -2,12 +2,12 @@
 //
 // One question per card, in the order a student needs them: where was I
 // (Continue), how am I doing this week, which level, what is half-finished,
-// my words, my school. Everything else a student owns (rank, achievements,
+// my words, the penguin's house. Everything else a student owns (rank, achievements,
 // character, account) stays on the profile page behind the avatar.
 //
 // No new endpoint: progress is the dashboard's request and cache, the
 // continue target is decided by modules/hub/hubData.ts from that and the
-// device's last-played record, and the school card makes one GET.
+// device's last-played record, and the house card makes one GET.
 
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,20 +15,18 @@ import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
 import { loadLastPlayed } from '../services/lastPlayed';
 import { readLastLevel } from '../services/lastLevel';
-import { readSchoolShot } from '../services/schoolShot';
 import { pickContinue, startedStories, partsCompletedSince, startOfWeek } from '../modules/hub/hubData';
 import { difficultyForLevel, isEnglishLevel } from '../modules/onboarding/onboardingOptions';
 import KopilkaCard from '../auth/Dashboard/KopilkaCard';
-import { useHubProgress, useHubSchool } from '../components/Home/useHubData';
-import { ContinueCard, LevelsCard, SchoolCard, StartedCard, WeekCard } from '../components/Home/HubCards';
+import { useHubProgress } from '../components/Home/useHubData';
+import { ContinueCard, LevelsCard, StartedCard, WeekCard } from '../components/Home/HubCards';
+import PenguinHouseCard from '../components/Home/PenguinHouseCard';
 
 const Home = () => {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { profile } = useProfile();
   const { overview, detailed, loading } = useHubProgress();
-  const { school } = useHubSchool();
-  const [schoolShot] = useState(() => readSchoolShot(user?.id)?.url ?? null);
   const [lastPlayed] = useState(loadLastPlayed);
   const [lastLevel] = useState(readLastLevel);
 
@@ -80,14 +78,14 @@ const Home = () => {
             </div>
           )}
 
-          {/* With started stories, the school sits beside them and the jar
-              takes the whole row under both; without, the jar and the school
+          {/* With started stories, the house sits beside them and the jar
+              takes the whole row under both; without, the jar and the house
               share a row. */}
           <div className={`animate-fade-in-delay-3 ${started.length > 0 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
             <KopilkaCard quiet />
           </div>
           <div className={`animate-fade-in-delay-3 ${started.length > 0 ? 'lg:col-start-3 lg:row-start-3' : ''}`}>
-            <SchoolCard school={school} shot={schoolShot} />
+            <PenguinHouseCard />
           </div>
         </div>
       </div>

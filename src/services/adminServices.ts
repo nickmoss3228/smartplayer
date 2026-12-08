@@ -44,6 +44,10 @@ export interface AdminFeedbackItem {
   name: string;
   message: string;
   createdAt: string;
+  /** The sender's account id when they were signed in; null for guests. */
+  userId?: string | null;
+  /** The app path the form was opened on. */
+  page?: string | null;
 }
 
 export const fetchFeedback = async (
@@ -105,7 +109,7 @@ export interface AdminPlayer {
   nickname: string;
   avatar: string;
   banned: boolean;
-  wallet: { bitAward: number; bitWord: number; bitPhrase: number };
+  wallet: { bitAward: number; cream: number; iceCream: number };
   createdAt: string;
   lastActiveAt: string;
   sharing: AdminPlayerSharing;
@@ -175,10 +179,10 @@ export const grantCurrency = async (
   payload: {
     userId: string;
     bitAward?: number;
-    bitWord?: number;
-    bitPhrase?: number;
+    cream?: number;
+    iceCream?: number;
   }
-): Promise<{ bitAward: number; bitWord: number; bitPhrase: number }> => {
+): Promise<{ bitAward: number; cream: number; iceCream: number }> => {
   const res = await fetch(`${API_URL}/api/admin/grant-currency`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
@@ -230,7 +234,7 @@ export interface AdminPlayerProgress {
   username: string;
   email: string;
   nickname: string;
-  wallet: { bitAward: number; bitWord: number; bitPhrase: number };
+  wallet: { bitAward: number; cream: number; iceCream: number };
   streak: { current: number; longest: number; lastSubmittedDate: string | null };
   achievements: Record<string, string | null>;
   totalListeningSeconds: number;
@@ -316,7 +320,7 @@ export interface LearnerStats {
     listeningSeconds: number;
     byDifficulty: Record<"easy" | "medium" | "hard", { learners: number; parts: number }>;
   };
-  wallet: { bitAward: number; bitWord: number; bitPhrase: number };
+  wallet: { bitAward: number; cream: number; iceCream: number };
   onboarding: {
     /** Key 'none' counts learners who did not answer. */
     englishLevel: Record<string, number>;

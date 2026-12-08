@@ -93,7 +93,7 @@ function flyToJar(from: DOMRect, jar: Element | null, text: string) {
  * until it is empty, or until «Хватит».
  *
  * The answers unlock once the word has played to the end, the same rule as the
- * quiz. Right answers reach the копилка (and BitWord) through onComplete, which
+ * quiz. Right answers reach the копилка (and milk) through onComplete, which
  * runs once: when the game ends, or when the board is left mid-game, so a
  * half-played board is never lost.
  */

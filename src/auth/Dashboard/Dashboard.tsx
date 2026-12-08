@@ -16,8 +16,8 @@ import {
   IoRefreshOutline,
 } from "react-icons/io5";
 import { useAuth } from "../../context/AuthContext";
-import { useCharacter } from "../../context/CharacterContext";
-import { useCharacterPortrait } from "../../modules/character/useCharacterPortrait";
+import { usePenguin } from "../../context/PenguinContext";
+import PenguinPortrait from "../../components/Penguin/PenguinPortrait";
 import { restartOnboarding } from "../../services/onboardingServices";
 import { fetchAllDashboardData } from "../../services/dashboardServices";
 import {
@@ -35,7 +35,7 @@ import DifficultyModal from "./DifficultyModal";
 import RankModal from "./RankModal";
 import ChangePasswordModal from "./ChangePasswordModal";
 import NicknameModal from "./NicknameModal";
-import CharacterEditorDialog from "./CharacterEditorDialog";
+import WardrobeDialog from "./WardrobeDialog";
 import AchievementsRow from "./AchievementsRow";
 import WalletRow from "./WalletRow";
 import KopilkaCard from "./KopilkaCard";
@@ -81,8 +81,7 @@ const useCurrentSection = (): string => {
 const Dashboard: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { user, signOut, loading, updateUser } = useAuth();
-  const { character } = useCharacter();
-  const portrait = useCharacterPortrait(character);
+  const { look, ownedItemIds } = usePenguin();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -205,7 +204,8 @@ const Dashboard: React.FC = () => {
   const rank = getRank(overallProgress);
   const RankIcon = rank.icon;
   const nextRank = RANKS[RANKS.findIndex((r) => r.title === rank.title) + 1];
-  const made = Boolean(character?.look);
+  // dressed beyond what every penguin starts with
+  const made = ownedItemIds.length > 1 || look.hat !== null || look.shoes !== null || look.outfit !== null;
 
   const jumpTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -380,16 +380,7 @@ const Dashboard: React.FC = () => {
           >
             <div className="bg-white rounded-card border border-line p-4 flex flex-col gap-4">
               <div className="flex items-center gap-4">
-                {/* The portrait is drawn after load; until then, its backdrop. */}
-                {portrait ? (
-                  <img
-                    src={portrait}
-                    alt=""
-                    className="w-[76px] h-[76px] rounded-tile bg-[#d8ebf6] object-cover flex-shrink-0"
-                  />
-                ) : (
-                  <span className="w-[76px] h-[76px] rounded-tile bg-[#d8ebf6] flex-shrink-0" />
-                )}
+                <PenguinPortrait look={look} className="w-[76px] h-[76px] !rounded-tile flex-shrink-0" />
                 <div className="min-w-0">
                   <h3 className="m-0 text-[15px] font-bold text-ink">
                     {made ? t("dashboard.home.characterMade") : t("dashboard.home.characterNew")}
@@ -408,10 +399,10 @@ const Dashboard: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate("/room?me=1")}
+                  onClick={() => navigate("/house")}
                   className={`${buttonBase} flex-1 h-11 px-4 ${buttonTone.secondary}`}
                 >
-                  {t("dashboard.home.openSchool")}
+                  {t("dashboard.home.openHouse")}
                 </button>
               </div>
             </div>
@@ -493,7 +484,7 @@ const Dashboard: React.FC = () => {
         />
       )}
 
-      {editorOpen && <CharacterEditorDialog onClose={closeEditor} />}
+      {editorOpen && <WardrobeDialog onClose={closeEditor} />}
     </div>
   );
 };

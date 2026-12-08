@@ -57,7 +57,7 @@ describe("admin learner stats", () => {
 
     const u = await registerUser({ prefix: "stats" });
     await giveProgress(u.id);
-    await fundWallet(u.id, { bitAward: 7, bitWord: 3, bitPhrase: 1 });
+    await fundWallet(u.id, { bitAward: 7, cream: 3, iceCream: 1 });
 
     const res = await api("GET", "/api/admin/stats", { token: admin });
     assert.equal(res.status, 200);

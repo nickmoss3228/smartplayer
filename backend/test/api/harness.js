@@ -265,11 +265,11 @@ export async function adminToken() {
 }
 
 /** Put money in a wallet directly, bypassing the earn paths. */
-export async function fundWallet(userId, { bitAward = 0, bitWord = 0, bitPhrase = 0 }) {
+export async function fundWallet(userId, { bitAward = 0, cream = 0, iceCream = 0 }) {
   const { eq } = await import("drizzle-orm");
   await db()
     .update(schema.users)
-    .set({ bitAward, bitWord, bitPhrase })
+    .set({ bitAward, cream, iceCream })
     .where(eq(schema.users.id, userId));
 }
 

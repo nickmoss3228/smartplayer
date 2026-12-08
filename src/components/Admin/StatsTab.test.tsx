@@ -23,7 +23,7 @@ const stats: LearnerStats = {
     listeningSeconds: 3 * 3600 + 120,
     byDifficulty: { easy: { learners: 5, parts: 6 }, medium: { learners: 0, parts: 0 }, hard: { learners: 0, parts: 0 } },
   },
-  wallet: { bitAward: 4242, bitWord: 10, bitPhrase: 20 },
+  wallet: { bitAward: 4242, cream: 10, iceCream: 20 },
   onboarding: { englishLevel: { none: 3, beginner: 9 }, listeningExperience: {} },
   signupsByDay: [{ day: "2026-11-19", count: 2 }],
 };

@@ -144,7 +144,7 @@ function rowToDoc(
       wordsLearned: row.achievementWordsLearned,
     },
     totalListeningSeconds: row.totalListeningSeconds,
-    wallet: { bitAward: row.bitAward, bitWord: row.bitWord, bitPhrase: row.bitPhrase },
+    wallet: { bitAward: row.bitAward, cream: row.cream, iceCream: row.iceCream },
     entitlements: entitlements.map((e) => ({
       sku: e.sku,
       grantedAt: e.grantedAt,
@@ -259,8 +259,8 @@ function docToColumns(doc: UserDoc): Partial<NewUser> {
     totalListeningSeconds: Number(doc.totalListeningSeconds ?? 0),
 
     bitAward: Number(wallet.bitAward ?? 0),
-    bitWord: Number(wallet.bitWord ?? 0),
-    bitPhrase: Number(wallet.bitPhrase ?? 0),
+    cream: Number(wallet.cream ?? 0),
+    iceCream: Number(wallet.iceCream ?? 0),
 
     streakCurrent: Number(streak.current ?? 0),
     streakLongest: Number(streak.longest ?? 0),

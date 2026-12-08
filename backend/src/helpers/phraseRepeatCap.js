@@ -1,14 +1,14 @@
 // helpers/phraseRepeatCap.js
 //
-// Daily cap on BitPhrase paid for phrase repeats. Kept in memory because there
+// Daily cap on milk paid for phrase repeats. Kept in memory because there
 // is no coin ledger table to count from, and this is an anti-farming cap like
 // the in-memory rate limiters; a backend restart resets the day's count, which
 // is acceptable.
 
-import { PHRASE_REPEAT_DAILY_BITPHRASE_CAP } from "../config/currency.js";
+import { PHRASE_REPEAT_DAILY_MILK_CAP } from "../config/currency.js";
 import { moscowDay } from "./moscowDay.js";
 
-// userId -> BitPhrase already paid on `currentDay`.
+// userId -> milk already paid on `currentDay`.
 const paidToday = new Map();
 let currentDay = null;
 
@@ -25,7 +25,7 @@ export function grantPhraseRepeat(userId, amount, now = new Date()) {
   }
 
   const used = paidToday.get(userId) ?? 0;
-  const granted = Math.max(0, Math.min(amount, PHRASE_REPEAT_DAILY_BITPHRASE_CAP - used));
+  const granted = Math.max(0, Math.min(amount, PHRASE_REPEAT_DAILY_MILK_CAP - used));
   if (granted > 0) paidToday.set(userId, used + granted);
   return granted;
 }

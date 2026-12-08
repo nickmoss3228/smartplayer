@@ -45,8 +45,8 @@
 .ib-kicker-dim { color: var(--ink); }
 .ib-sec .ib-kicker + .ib-h2 { margin-top: 14px; font-size: clamp(20px, 3.2vw, 28px); letter-spacing: -.02em; line-height: 1.2; }
 .ib-h2 { font-size: clamp(26px, 5.4vw, 40px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
-.ib-h3 { font-size: 18px; font-weight: 800; letter-spacing: -.015em; line-height: 1.25; }
-.ib-body { color: var(--dim); }
+.ib-h3 { font-size: 18px; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; }
+.ib-body { color: var(--dim); font-weight: 500; }
 .ib-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ib-check { width: 18px; height: 18px; flex: none; color: var(--green-ink); stroke-width: 2.6; }
 
@@ -136,7 +136,7 @@
   position: absolute; translate: -50% -50%;
   display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
   width: max-content; max-width: 40%; padding: 7px 13px; border-radius: 14px;
-  font-size: clamp(13px, 2vw, 17px); font-weight: 800; line-height: 1.2; letter-spacing: -.01em;
+  font-size: clamp(13px, 2vw, 17px); font-weight: 700; line-height: 1.2; letter-spacing: -.01em;
   opacity: 0; transform: translateY(10px);
   transition: opacity .6s ease-out, transform .6s ease-out;
 }
@@ -151,7 +151,7 @@
 .ib-chip-ico { width: 24px; height: 24px; flex: none; color: var(--green-ink); }
 .ib-deep { background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .3); color: #fff; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .ib-deep { width: min(100%, 26em); max-width: none; gap: 3px; padding: 14px 18px; border-radius: 16px; text-align: center; }
-.ib-deep-t { display: block; margin-bottom: 3px; font-size: clamp(17px, 2.8vw, 25px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.ib-deep-t { display: block; margin-bottom: 3px; font-size: clamp(17px, 2.8vw, 25px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
 .ib-deep-l { display: block; font-size: clamp(12.5px, 1.7vw, 15px); font-weight: 500; letter-spacing: 0; line-height: 1.35; color: rgba(255, 255, 255, .86); }
 @keyframes ib-glow { 0% { box-shadow: 0 0 0 0 rgba(0, 201, 81, .55); } 70%, 100% { box-shadow: 0 0 0 16px rgba(0, 201, 81, 0); } }
 
@@ -165,7 +165,7 @@
 .ib-sec .ib-h2 { margin-top: 10px; max-width: 22em; }
 .ib-card { display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 22px; background: #fff; border: 1px solid var(--line); }
 @media (min-width: 640px) { .ib-card { padding: 28px; } }
-.ib-card-text { color: var(--dim); }
+.ib-card-text { color: var(--dim); font-size: 16px; font-weight: 500; }
 .ib-card-head { display: flex; flex-direction: column; gap: 4px; }
 .ib-count { font-size: clamp(26px, 4vw, 32px); font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
 .ib-count span { display: block; margin-top: 2px; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--dim); }
@@ -227,9 +227,9 @@ span.ib-en-word { cursor: default; }
 .ib-h2 .ib-pc-share { font-size: 1em; font-weight: inherit; color: inherit; vertical-align: baseline; }
 .ib-pc-reasons { margin-top: 12px; display: grid; gap: 20px; }
 .ib-perception .ib-outro { margin-top: 20px; }
-.ib-pc-rtitle { display: flex; align-items: center; gap: 10px; font-size: clamp(18px, 2.6vw, 22px); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+.ib-pc-rtitle { display: flex; align-items: center; gap: 10px; font-size: clamp(18px, 2.6vw, 22px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 .ib-pc-rnum { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--blue-ink); color: #fff; font-size: 15px; }
-.ib-pc-rtext { margin-top: 0; max-width: 38em; color: var(--dim); font-size: 16px; }
+.ib-pc-rtext { margin-top: 0; max-width: 38em; color: var(--dim); font-size: 16px; font-weight: 500; }
 /* each reason's pairs share one card, a row per pair, split by a dashed line */
 .ib-pc-pair { margin-top: 10px; width: fit-content; max-width: 100%; display: grid; gap: 8px; padding: 12px 16px; opacity: 0; transform: translateY(12px); transition: opacity .5s ease-out, transform .5s ease-out; }
 .ib-pc-reasons.in .ib-pc-pair { opacity: 1; transform: none; }
@@ -306,7 +306,7 @@ button.ib-pc-word:hover { border-color: var(--ink); }
   .ib-pc-play-label { font-size: 12px; }
 }
 .ib-pc-ru { color: var(--ink); font-size: clamp(22px, 3vw, 28px); font-weight: 500; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
-.ib-pc-ru b { font-weight: 900; }
+.ib-pc-ru b { font-weight: 800; }
 @media (max-width: 520px) {
   .ib-pc-pair { gap: 6px; padding: 10px 12px; }
   .ib-pc-row { gap: 6px; }
@@ -352,7 +352,7 @@ button.ib-sp-row:hover { background: var(--room); }
 }
 
 /* ── 2b. word linking ─────────────────────────────────────────────────── */
-.ib-link-lead { margin-top: 14px; max-width: 38em; color: var(--dim); font-size: 16px; }
+.ib-link-lead { margin-top: 14px; max-width: 38em; color: var(--dim); font-size: 16px; font-weight: 500; }
 .ib-lk-result { display: block; }
 .ib-lk-hero { margin-top: 16px; }
 /* A light grey panel, a shade darker than the page, with the phrase in one row like a sentence. */
@@ -367,7 +367,7 @@ button.ib-lk-phrase:hover { border-color: var(--ink); }
 .ib-lk-rowlabel { font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: .14em; color: var(--dim); }
 .ib-lk-rowlabel-heard { color: var(--green-ink); }
 .ib-lk-words { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; align-self: end; }
-.ib-lk-word { padding: 3px 9px; border-radius: 9px; background: var(--room); border: 1px solid var(--line); font-size: clamp(16px, 2.2vw, 21px); font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+.ib-lk-word { padding: 3px 9px; border-radius: 9px; background: var(--room); border: 1px solid var(--line); font-size: clamp(16px, 2.2vw, 21px); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
 .ib-lk-brace { position: relative; height: 12px; margin: 0 4px; border: 2px solid var(--line-strong); border-top: 0; border-radius: 0 0 10px 10px; transform: scaleX(0); transition: transform .5s cubic-bezier(.5, 0, .2, 1); transition-delay: calc(.3s + var(--g) * .45s); }
 .ib-lk-brace::after { content: ''; position: absolute; left: 50%; top: 100%; width: 2px; height: 10px; margin-left: -1px; background: var(--line-strong); }
 .ib-lk-chunk { justify-self: center; align-self: start; padding: 5px 14px; border-radius: 12px; background: #c9f0d8; color: var(--green-ink); font-size: clamp(16px, 2.4vw, 22px); font-weight: 800; letter-spacing: -.01em; line-height: 1.25; white-space: nowrap; opacity: 0; transform: translateY(-8px) scale(.9); transition: opacity .4s ease-out, transform .45s cubic-bezier(.3, 1.6, .5, 1); transition-delay: calc(.65s + var(--g) * .45s); }
@@ -396,13 +396,15 @@ button.ib-lk-ex:active { transform: translateY(1px); }
 .ib-lk-join { margin: 0 1px; color: var(--green-ink); font-weight: 800; }
 .ib-lk-drop { color: var(--signal); text-decoration: line-through; text-decoration-thickness: 2px; }
 .ib-lk-merge { padding: 0 2px; border-radius: 5px; background: #d9f6e4; color: var(--green-ink); white-space: pre; }
-/* the closing note of each layer: the icon lines up with the example cards' left edge, the text sits indented after it, in italics */
-.ib-outro { margin-top: 28px; max-width: 36em; display: flex; align-items: flex-start; gap: 14px; font-size: clamp(17px, 2.4vw, 20px); font-style: italic; font-synthesis: style; font-weight: 500; letter-spacing: -.005em; line-height: 1.45; }
+/* the closing note of each layer: the icon lines up with the example cards' left edge, the text sits indented after it.
+   Upright on purpose: Manrope has no italic, and the synthesized slant made the point of the layer its weakest line.
+   The <b> phrase carries the point at 800. */
+.ib-outro { margin-top: 28px; max-width: 36em; display: flex; align-items: flex-start; gap: 14px; font-size: clamp(17px, 2.4vw, 20px); font-weight: 600; letter-spacing: -.01em; line-height: 1.45; }
+.ib-outro b { font-weight: 800; color: inherit; }
 .ib-outro-ico { flex: none; width: 28px; height: 28px; margin: 0 0 0 -3px; color: var(--green); }
-.ib-outro .ib-sp-ratio { font-style: normal; }
 
 /* ── 3. five steps: the drawings and the step text (the layout is the dive's rope, below) ────────────────────────────────────────────────────── */
-.ib-step-body p { margin-top: 6px; color: var(--dim); }
+.ib-step-body p { margin-top: 6px; color: var(--dim); font-size: 16px; font-weight: 500; }
 .ib-step-body .ib-step-app { margin-top: 10px; display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.4; }
 .ib-step-app-k { color: var(--green-ink); }
 .ib-glyph { position: relative; width: 88px; height: 88px; display: grid; place-items: center; border-radius: 24px; background: #fff; border: 1px solid var(--line); }
@@ -700,19 +702,58 @@ button.ib-lk-ex:active { transform: translateY(1px); }
 .dv-fix { scroll-margin-top: 130px; }
 .dv-fix-card { flex-direction: column; align-items: stretch; gap: 10px; border-color: transparent; box-shadow: 0 28px 56px -30px rgba(0, 0, 0, .7); opacity: .62; transform: translateY(14px); transition: opacity .5s ease-out, transform .5s ease-out; }
 .dv-fix.lit .dv-fix-card { opacity: 1; transform: none; }
+/* the penguin acting out each answer (StepActor): in the card's top right corner; the lines
+   beside him leave him room, the text further down runs full width under him */
+/* the penguin leads the block (StepActor.tsx, MilkIntro.tsx) */
+.dv-actor { display: block; }
+/* the intro, in a loop: the logo's iceberg turns into a glass of milk, the penguin reaches for it,
+   drinks it and says it is that simple. The glass is small and right beside him, so his flipper
+   reaches it and the two read at the same scale. */
+.dv-milk { display: flex; align-items: flex-end; justify-content: center; gap: 0; margin: 18px 0 6px; }
+.dv-milk .dv-milk-glass { width: clamp(76px, 15vw, 100px); height: auto; aspect-ratio: 1; margin: 0 -6px 18px 0; flex: none;
+  transition: opacity .45s ease-out, transform .45s ease-out; }
+/* while he drinks it the glass is in his flipper: the logo's glass dims; it comes back as the loop starts again */
+.dv-milk.is-taken .dv-milk-glass { opacity: .3; transform: scale(.94); }
+.dv-milk.is-rest .dv-milk-glass { opacity: 0; }
+.dv-milk-host { position: relative; display: flex; flex-direction: column; align-items: center; }
+.dv-milk-penguin { width: clamp(150px, 34vw, 200px); }
+.dv-milk-say { position: relative; margin: 0 0 4px; max-width: 230px; padding: 10px 14px; border-radius: 16px; background: #fff; color: #0f2236;
+  font-size: 15px; font-weight: 700; line-height: 1.3; text-align: center; box-shadow: 0 10px 24px -14px rgba(0, 0, 0, .6);
+  opacity: 0; transform: translateY(6px) scale(.96); transition: opacity .35s ease-out, transform .35s ease-out; }
+.dv-milk-say::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 14px; height: 14px; background: #fff; transform: translateX(-50%) rotate(45deg); border-radius: 2px; }
+.dv-milk.is-say .dv-milk-say { opacity: 1; transform: none; }
+/* first card: the penguin in headphones on the left, the words turning into waveforms on the right */
+.dv-fix-duo { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.dv-duo-penguin { flex: none; width: clamp(84px, 22%, 132px); }
+.dv-fix-duo .dv-aw { flex: 1; min-width: 0; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* second card: each part led by the penguin on his phone, its picture beside him */
+.dv-part-lead { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.dv-part-penguin { flex: none; width: clamp(88px, 26%, 124px); }
+.dv-part-lead > .dv-part-demo { flex: 1; min-width: 0; }
+
+.dv-has-actor { position: relative; }
+.dv-fix-actor { position: absolute; top: 6px; right: 10px; width: 92px; pointer-events: none; }
+.dv-has-actor > .dv-fix-num, .dv-has-actor .dv-fix-for, .dv-has-actor .dv-fix-title { padding-right: 96px; }
+/* the last card's title is one line: its text comes up beside him too */
+.dv-fix-after.dv-fix .dv-fix-text { padding-right: 96px; }
+@media (max-width: 520px) {
+  .dv-fix-actor { width: 72px; top: 4px; right: 6px; }
+  .dv-has-actor > .dv-fix-num, .dv-has-actor .dv-fix-for, .dv-has-actor .dv-fix-title { padding-right: 74px; }
+  .dv-fix-after.dv-fix .dv-fix-text { padding-right: 74px; }
+}
 .dv-fix-num { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: .01em; color: var(--dim); }
 .dv-fix-body { flex: 1; min-width: 0; }
 /* the closing point sits apart from the two problems: a gap, a tint, no number */
 .dv-fix-after { margin-top: 40px; scroll-margin-top: 130px; }
 .dv-fix-after .dv-fix-card { background: #effaf4; }
 .dv-fix-for { margin: 0 0 6px; font-size: clamp(24px, 3vw, 32px); font-weight: 800; line-height: 1.15; letter-spacing: -.02em; color: var(--green); }
-.dv-fix-title { font-size: clamp(21px, 2.8vw, 26px); font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
-.dv-fix-text { margin-top: 8px; max-width: 40em; color: var(--dim); font-size: 16px; line-height: 1.5; }
+.dv-fix-title { font-size: clamp(21px, 2.8vw, 26px); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.dv-fix-text { margin-top: 8px; max-width: 40em; color: var(--dim); font-size: 16px; font-weight: 500; line-height: 1.5; }
 .dv-fix-body > .ib-step-app, .dv-fix-part .ib-step-app { margin-top: 10px; display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.4; }
 .dv-fix-parts { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
 @media (min-width: 900px) { .dv-fix-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .dv-fix-part { padding: 14px 16px; border-radius: 16px; background: var(--room); }
-.dv-fix-part p { margin-top: 6px; color: var(--dim); font-size: 15px; line-height: 1.45; }
+.dv-fix-part p { margin-top: 6px; color: var(--dim); font-size: 16px; font-weight: 500; line-height: 1.45; }
 @media (max-width: 520px) { .dv-fix-card { gap: 6px; } }
 /* point 1: hard words dissolve into atoms and the waveform the ear actually gets is born (drawn on a canvas, see AudioWords.tsx) */
 .dv-aw { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -728,8 +769,8 @@ button.dv-aw-btn:hover { background: #e9eff4; }
 .dv-show-card { border-color: transparent; box-shadow: 0 28px 56px -30px rgba(0, 0, 0, .7); }
 .fc-solo { margin-top: 0; }
 .fc-slide { min-width: 0; display: grid; grid-template-columns: minmax(0, 27em) auto; justify-content: space-evenly; align-items: center; gap: 28px; padding: 4px 0; }
-.fc-count { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--green); }
-.fc-title { margin-top: 8px; font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.fc-count { font-family: var(--font-mono); font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--green); }
+.fc-title { margin-top: 8px; font-size: clamp(24px, 3vw, 32px); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
 .fc-text { margin-top: 10px; max-width: 26em; color: var(--dim); font-size: 17px; line-height: 1.5; }
 .fc-frame { position: relative; height: 440px; aspect-ratio: 9 / 14; max-width: 100%; border-radius: 22px; overflow: hidden; background: #0f141b; box-shadow: 0 24px 48px -28px rgba(13, 44, 71, .55); container-type: inline-size; }
 .fc-frame.fc-wide { aspect-ratio: 1100 / 848; }
@@ -969,3 +1010,40 @@ button.dv-aw-btn:hover { background: #e9eff4; }
 /* the light pane over #2a6390 is the weakest ground: the greys inside it lighten to stay above 4.5:1 */
 .ib[data-skin="deep"] .dv-dark :is(.ib-card, .ib-lk-phrase) { --dim: rgba(255, 255, 255, .9); --muted: rgba(255, 255, 255, .72); --green-ink: #b8f8d3; }
 .ib[data-skin="deep"] .dv-fix-after .dv-fix-card { background: rgba(6, 46, 44, .72); }
+
+/* The phrase in <b> inside running text (locale strings carry <b>, rendered by Rich / <Trans>): the line a skimming
+   reader should catch. 700 against the 500 around it, and full-strength ink instead of the grey, so it stands out
+   by weight and by contrast. On the dark water, and on the deep skin's glass cards, full strength is white. */
+.ib :is(.ib-body, .ib-card-text, .ib-pc-rtext, .ib-link-lead, .ib-step-body p, .dv-fix-text, .dv-fix-part p, .dm-text) b { font-weight: 700; color: var(--ink); }
+.ib .dv-dark :is(.ib-link-lead, .ib-pc-rtext) b,
+.ib[data-skin="deep"] :is(.dv-zone, .dv-ascent) .ib-card .ib-card-text b { color: #fff; }
+
+/* ---- The penguin that makes the dive (DivingPenguin.tsx) ----
+   It sits on the hero berg's upper right slope (SEAT in the script: 58% across,
+   136/310 down, so 13.6% of the width); until the live one is ready (and for good
+   under reduced motion) a still of it sits there. --ph is its height, the same
+   rule as the script's: 8% of the berg's width, 42-65px. The still's picture is
+   560 x 720; a little room above the berg keeps his head clear of the button. */
+.ib-berg-wrap.dv-room { margin-top: calc(36px + clamp(16px, 3vw, 32px)); }
+.dv-perch { position: relative; --ph: clamp(42px, 8%, 65px); }
+.dv-perch-still { position: absolute; z-index: 2; left: 58%; top: 0; width: calc(var(--ph) * 1.25 * 560 / 720); height: auto; margin-top: calc(13.6% - var(--ph) * 1.25 * 0.74); transform: translateX(-50%); pointer-events: none; transition: opacity .25s ease-out; }
+.dv-perch-still.off { opacity: 0; }
+/* the live one: a fixed box the script moves every frame, under the bars and the sticky button */
+.dv-penguin { position: fixed; z-index: 28; left: 0; top: 0; pointer-events: none; transform-origin: 50% 50%; will-change: transform, opacity; visibility: hidden; }
+/* The diving penguin swims behind the bands' text and glass cards. The bands
+   stop isolating, so their water, fish, bubbles and snow (z 0) paint under the penguin (z 1) and their content
+   (z 2) over it; the cards' backdrop blur then frosts it as it passes behind them. */
+.ib-dive.dv-behind :is(.dv-zone, .dv-ascent) { isolation: auto; }
+.ib-dive.dv-behind :is(.dv-3d, .dv-bubbles, .dv-fishes, .dv-rays) { z-index: 0; }
+.ib-dive.dv-behind .dv-zone > .ib-sec, .ib-dive.dv-behind .dv-ascent > .ib-wrap { position: relative; z-index: 2; }
+.dv-penguin.dv-back { z-index: 1; }
+/* its air bubbles: fixed, placed every frame by the script (in page coordinates, so they rise with the water) */
+.dv-breath { position: fixed; z-index: 1; left: 0; top: 0; border-radius: 50%; pointer-events: none; will-change: transform, opacity;
+  border: 1.25px solid rgba(255, 255, 255, .85); background: radial-gradient(circle at 32% 30%, rgba(255, 255, 255, .9) 0 18%, rgba(255, 255, 255, .18) 30%, rgba(190, 228, 250, .12) 100%); }
+.dv-penguin.on { visibility: visible; }
+/* where it goes into the water: a ring and a few drops, placed in the page by the script */
+.dv-splash { position: absolute; z-index: 27; width: 0; height: 0; pointer-events: none; }
+.dv-splash::before { content: ''; position: absolute; left: -38px; top: -11px; width: 76px; height: 22px; border: 3px solid rgba(255, 255, 255, .92); border-radius: 50%; animation: dv-splash-ring .9s ease-out forwards; }
+.dv-splash::after { content: ''; position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: -18px -10px 0 -1px #fff, 16px -14px 0 -2px #fff, -8px -24px 0 -2px #e6f4fc, 25px -4px 0 -2px #fff, -27px -2px 0 -2px #e6f4fc; animation: dv-splash-drops .8s ease-out forwards; }
+@keyframes dv-splash-ring { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+@keyframes dv-splash-drops { 0% { transform: translateY(0) scale(.6); opacity: 1; } 50% { transform: translateY(-28px) scale(1.1); opacity: 1; } 100% { transform: translateY(6px) scale(.9); opacity: 0; } }

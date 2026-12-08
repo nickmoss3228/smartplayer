@@ -43,7 +43,7 @@
 // that direction is the safe one.
 //
 // REAL MONEY AND SOFT CURRENCY NEVER MEET. Nothing here can be bought with
-// bitAward/bitWord/bitPhrase, and no amount of rubles mints them. Mixing the
+// milk/cream/ice-cream, and no amount of rubles mints them. Mixing the
 // two would devalue the earning loop the whole quiz/repeat design rests on.
 // See config/currency.js for the other side of that wall.
 //

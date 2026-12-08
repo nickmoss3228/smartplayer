@@ -15,8 +15,8 @@ import BrandMark from "../Brand/BrandMark";
 import { useTranslation } from "react-i18next";
 import { setLanguage } from "../../i18n";
 import { useAuth } from "../../context/AuthContext";
-import { useCharacter } from "../../context/CharacterContext";
-import { useCharacterPortrait } from "../../modules/character/useCharacterPortrait";
+import { usePenguin } from "../../context/PenguinContext";
+import PenguinPortrait from "../Penguin/PenguinPortrait";
 import FeedbackModal from "../Feedback/FeedbackModal";
 import WalletChips from "./WalletChips";
 import { useCart } from "../../context/CartContext";
@@ -47,15 +47,13 @@ const Navbar = () => {
   );
   const dropdownRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
-  const { character } = useCharacter();
   const { count: cartCount } = useCart();
+  const { look } = usePenguin();
   const { pathname } = useLocation();
   const onLanding = pathname === "/";
   // With the hub on, a student's sections are tabs (components/TabBar): here
   // from lg up, in the bottom bar below that.
   const hubTabs = HUB_ENABLED && !!user;
-
-  const portrait = useCharacterPortrait(character);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -137,11 +135,11 @@ const Navbar = () => {
 
               {user && <WalletChips />}
 
-              {/* The school is a tab while the hub is on. */}
+              {/* The penguin's house is a tab while the hub is on. */}
               {user && !hubTabs && (
                 <Link
-                  to="/room"
-                  title={t("navbar.room")}
+                  to="/house"
+                  title={t("navbar.house")}
                   className="cursor-pointer p-1.5 rounded-[3px] hover:bg-gray-100 transition-colors duration-200"
                 >
                   <IoHomeOutline className="w-6 h-6 text-gray-600 hover:text-black transition-colors" />
@@ -166,8 +164,8 @@ const Navbar = () => {
                   Ungated: a visitor browses and fills a basket before signing
                   up, and only checkout needs an account.
 
-                  Kept away from WalletChips deliberately. Those are BitAward /
-                  BitWord / BitPhrase, earned by studying; this leads to stories
+                  Kept away from WalletChips deliberately. Those are milk /
+                  cream / ice-cream, earned by studying; this leads to stories
                   bought with rubles. Adjacency is most of what makes two
                   balances read as one. */}
               {SHOP_ENABLED && (
@@ -201,11 +199,11 @@ const Navbar = () => {
                 title={t("navbar.dashboard")}
                 className="cursor-pointer p-1.5 rounded-[3px] hover:bg-gray-100 transition-colors duration-200"
               >
-                {portrait ? (
-                  <img
-                    src={portrait}
+                {user ? (
+                  <PenguinPortrait
+                    look={look}
                     alt={t("navbar.dashboard")}
-                    className="w-8 h-8 rounded-full object-cover ring-2 ring-gray-200"
+                    className="w-8 h-8 ring-2 ring-gray-200"
                   />
                 ) : (
                   <IoPersonCircleOutline className="w-7 h-7 text-gray-600 hover:text-black transition-colors" />

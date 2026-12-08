@@ -84,7 +84,7 @@ describe('shouldRedirectToOnboarding', () => {
 
 describe('feature tour', () => {
   it('shows the six sections, in order', () => {
-    expect(TOUR_ORDER).toEqual(['player', 'words', 'quiz', 'points', 'school', 'dashboard']);
+    expect(TOUR_ORDER).toEqual(['player', 'words', 'quiz', 'points', 'house', 'dashboard']);
   });
 
   it('has its copy in both languages', () => {

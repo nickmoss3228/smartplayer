@@ -48,7 +48,7 @@ describe("BonusToast", () => {
 
   it.each([
     [{ kind: "surprise", currency: "bitAward", amount: 5 }, "Surprise bonus!", "+5"],
-    [{ kind: "golden", currency: "bitPhrase", amount: 3 }, "Golden phrase!", "+3"],
+    [{ kind: "golden", currency: "bitAward", amount: 3 }, "Golden phrase!", "+3"],
   ] as [RewardBonus, string, string][])("shows title and amount for %o", async (bonus, title, amount) => {
     await show(bonus);
     const toast = container.querySelector('[role="status"]');
@@ -59,19 +59,19 @@ describe("BonusToast", () => {
   });
 
   it("names a single golden word, and counts several", async () => {
-    await show({ kind: "goldenWord", currency: "bitWord", amount: 5, word: "give up", count: 1 });
+    await show({ kind: "goldenWord", currency: "bitAward", amount: 5, word: "give up", count: 1 });
     let toast = container.querySelector('[role="status"]')!;
     expect(toast.textContent).toContain("Golden word!");
     expect(toast.textContent).toContain("“give up” was a golden word");
     expect(toast.textContent).toContain("+5");
 
-    await show({ kind: "goldenWord", currency: "bitWord", amount: 15, word: "give up", count: 3 });
+    await show({ kind: "goldenWord", currency: "bitAward", amount: 15, word: "give up", count: 3 });
     toast = container.querySelector('[role="status"]')!;
     expect(toast.textContent).toContain("3 golden words this round");
   });
 
   it("disappears after the timeout", async () => {
-    await show({ kind: "surprise", currency: "bitWord", amount: 2 });
+    await show({ kind: "surprise", currency: "bitAward", amount: 2 });
     expect(container.querySelector('[role="status"]')).not.toBeNull();
     await act(async () => {
       vi.advanceTimersByTime(3600);
@@ -80,7 +80,7 @@ describe("BonusToast", () => {
   });
 
   it("can be dismissed by click", async () => {
-    await show({ kind: "golden", currency: "bitPhrase", amount: 1 });
+    await show({ kind: "golden", currency: "bitAward", amount: 1 });
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[role="status"]')!.click();
     });

@@ -8,7 +8,7 @@ import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
  * the fallback too, unless `still` says the scene can be drawn standing still.
  */
 
-const hasWebGL = (() => {
+export const hasWebGL = (() => {
   if (typeof document === 'undefined') return false;
   try {
     const c = document.createElement('canvas');

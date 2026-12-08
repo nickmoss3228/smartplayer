@@ -12,7 +12,8 @@ import { useInView } from './useInView';
 
 const FLOW = ['what', 'do', 'you', 'wanna', 'do?', 'gonna', 'kinda'];
 
-export default function Rivals() {
+/** compact: question, picture and verdict only (the setup paragraphs go), for /landing-demo. */
+export default function Rivals({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
   const lacks = t('iceberg.rivals.podcast.lacks', { returnObjects: true }) as string[];
   const [ref, seen] = useInView<HTMLDivElement>(0.2);
@@ -51,7 +52,7 @@ export default function Rivals() {
               </svg>
             </div>
             <h2 id="ib-rivals-title" className="ib-h2">{t('iceberg.rivals.podcast.q')}</h2>
-            <p className="ib-card-text">{t('iceberg.rivals.podcast.text')}</p>
+            {!compact && <p className="ib-card-text">{t('iceberg.rivals.podcast.text')}</p>}
             <ul className="ib-lacks">
               {lacks.map((l) => (
                 <li key={l}>
@@ -84,7 +85,7 @@ export default function Rivals() {
               </div>
             </div>
             <h2 className="ib-h2">{t('iceberg.rivals.tutor.q')}</h2>
-            <p className="ib-card-text">{t('iceberg.rivals.tutor.text')}</p>
+            {!compact && <p className="ib-card-text">{t('iceberg.rivals.tutor.text')}</p>}
             <p className="ib-verdict">{t('iceberg.rivals.tutor.verdict')}</p>
           </article>
         </div>

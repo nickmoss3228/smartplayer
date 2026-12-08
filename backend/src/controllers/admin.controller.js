@@ -76,29 +76,29 @@ export const adminLogin = (req, res) => {
   res.json({ success: true, token, admin: name });
 };
 
-// POST /api/admin/grant-currency  { userId? | email?, bitAward?, bitWord?, bitPhrase? }
+// POST /api/admin/grant-currency  { userId? | email?, bitAward? (milk), cream?, iceCream? }
 // Dev/support tool — manually top up a user's wallet. Admin-gated only (same
 // code-word JWT as the feedback panel), not exposed to regular users. Accepts
 // either a userId (used by the Players tab's per-row action) or an email
 // (the original standalone form) to identify the target.
 export const grantCurrency = async (req, res) => {
-  const { userId, email, bitAward = 0, bitWord = 0, bitPhrase = 0 } = req.body;
+  const { userId, email, bitAward = 0, cream = 0, iceCream = 0 } = req.body;
 
   if (!userId && !email) {
     return res.status(400).json({ error: "userId or email is required." });
   }
   const amounts = {
     bitAward: Number(bitAward) || 0,
-    bitWord: Number(bitWord) || 0,
-    bitPhrase: Number(bitPhrase) || 0,
+    cream: Number(cream) || 0,
+    iceCream: Number(iceCream) || 0,
   };
-  if (!amounts.bitAward && !amounts.bitWord && !amounts.bitPhrase) {
+  if (!amounts.bitAward && !amounts.cream && !amounts.iceCream) {
     return res.status(400).json({ error: "At least one currency amount is required." });
   }
   // Grants only. Mongo would happily $inc a balance below zero; the wallet
   // columns now carry CHECK (>= 0), so a deduction would either be refused by
   // the database or silently clamp. Refusing it here says so plainly.
-  if (amounts.bitAward < 0 || amounts.bitWord < 0 || amounts.bitPhrase < 0) {
+  if (amounts.bitAward < 0 || amounts.cream < 0 || amounts.iceCream < 0) {
     return res.status(400).json({ error: "Amounts must be positive — this tool grants, it does not deduct." });
   }
 

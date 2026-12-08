@@ -15,7 +15,7 @@ import { wallet } from "../db/index.js";
  * Atomically decrements a user's bitAward balance, refusing if funds are
  * insufficient.
  *
- * @returns {Promise<{bitAward: number, bitWord: number, bitPhrase: number} | null>}
+ * @returns {Promise<{bitAward: number, cream: number, iceCream: number} | null>}
  *   Updated wallet on success, null if the user doesn't have enough bitAward.
  */
 export async function spendCurrency(userId, amount, tx) {

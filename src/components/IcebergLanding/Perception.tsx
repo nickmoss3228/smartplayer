@@ -6,6 +6,7 @@ import { canSpeak, hush, say } from './speech';
 import { useInView } from './useInView';
 import { EarIcon } from './EarIcon';
 import Outro from './Outro';
+import Rich from './Rich';
 
 /**
  * The second layer of the iceberg, perception: English has sounds Russian
@@ -177,7 +178,7 @@ export default function Perception() {
           {REASONS.map((pairs, r) => (
             <div key={r} className="ib-pc-reason">
               {/* no headings: the section title states the first reason, and the second opens with "Besides" */}
-              <p className="ib-pc-rtext">{reasons[r]?.text}</p>
+              <p className="ib-pc-rtext"><Rich text={reasons[r]?.text} /></p>
               <div className="ib-card ib-pc-pair" style={{ transitionDelay: `${r * 0.12}s` }}>
                 <div className="ib-pc-row">
                   {pairs.map((p, i) => pair(`${r}${i}`, p))}
@@ -232,7 +233,7 @@ export default function Perception() {
           </p>
         </div>
 
-        <Outro>{t('iceberg.perception.outro')}</Outro>
+        <Outro><Rich text={t('iceberg.perception.outro')} /></Outro>
       </div>
     </section>
   );

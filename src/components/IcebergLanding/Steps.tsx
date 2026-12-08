@@ -8,6 +8,9 @@ import Lazy3D from './Lazy3D';
 import AudioWords from './AudioWords';
 import { ComicShowcase } from './FeatureCarousel';
 import PhotoDeck from './PhotoDeck';
+import Rich from './Rich';
+import { AgainActor, ListenActor } from './StepActor';
+import { MilkIntro, PartLead, type PartKind } from './MilkIntro';
 
 const MarineSnow = lazy(() => import('./three/MarineSnow'));
 
@@ -28,6 +31,9 @@ const MarineSnow = lazy(() => import('./three/MarineSnow'));
  * card lights when it reaches the middle of the screen, and past the last one
  * the page breaks the surface and the claim stands in the open air.
  */
+
+/** The second card's parts, in their order in the locale files: split, slow, three times in a row. */
+const PART_KINDS: PartKind[] = ['split', 'slow', 'thrice'];
 
 interface Part {
   title: string;
@@ -94,6 +100,8 @@ export default function Steps() {
 
         <div className="ib-wrap">
           <h2 id="ib-steps-title" className="ib-kicker">{t('iceberg.steps.micro')}</h2>
+          {/* the penguin is back, leading: the iceberg becomes a glass of milk, he reaches for it */}
+          <MilkIntro />
 
           {/* the two problem groups, numbered "Problem 1" and "Problem 2" */}
           <ol className="dv-fix-list">
@@ -104,15 +112,22 @@ export default function Steps() {
                   <div className="dv-fix-body">
                     {forLabel(i) && <p className="dv-fix-for">{forLabel(i)}</p>}
                     <h3 className="dv-fix-title">{it.title}</h3>
-                    <p className="dv-fix-text">{it.text}</p>
+                    <p className="dv-fix-text"><Rich text={it.text} /></p>
                     {/* the first point's picture: hard words turning into what the ear gets */}
-                    {i === 0 && <AudioWords />}
+                    {i === 0 && (
+                      <div className="dv-fix-duo">
+                        <ListenActor className="dv-duo-penguin" />
+                        <AudioWords />
+                      </div>
+                    )}
                     {it.parts && (
                       <ul className="dv-fix-parts">
                         {it.parts.map((p, k) => (
                           <li key={k} className="dv-fix-part">
                             <h4 className="ib-h3">{p.title}</h4>
-                            <p>{p.text}</p>
+                            <p><Rich text={p.text} /></p>
+                            {/* the penguin leads each part, its picture beside him */}
+                            {PART_KINDS[k] && <PartLead kind={PART_KINDS[k]} />}
                           </li>
                         ))}
                       </ul>
@@ -133,10 +148,12 @@ export default function Steps() {
           {/* the last point is not a problem but what holds it all together, so it is a block of its own: everything else malako has, as a carousel */}
           {items[2] && (
             <div ref={afterRef} className={`dv-fix dv-fix-after${lit >= 2 ? ' lit' : ''}`}>
-              <article className="ib-card dv-fix-card">
+              <article className="ib-card dv-fix-card dv-has-actor">
+                {/* again and again: the penguin jumps, lands and jumps again */}
+                <AgainActor className="dv-fix-actor" />
                 <div className="dv-fix-body">
                   <h3 className="dv-fix-title">{items[2].title}</h3>
-                  <p className="dv-fix-text">{items[2].text}</p>
+                  <p className="dv-fix-text"><Rich text={items[2].text} /></p>
                   <PhotoDeck />
                 </div>
               </article>

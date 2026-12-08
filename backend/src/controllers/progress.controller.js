@@ -1,6 +1,7 @@
 // controllers/progress.controller.js
 import {
   db,
+  penguin,
   progress as progressRepo,
   stories as storiesRepo,
   userDocs,
@@ -8,6 +9,7 @@ import {
   wallet as walletRepo,
 } from "../db/index.js";
 import { updateAchievements } from "../helpers/updateAchievements.js";
+import { publicLook } from "./penguin.controller.js";
 import { applyLevelCompletion } from "../helpers/applyLevelCompletion.js";
 import {
   getStoryMeta,
@@ -22,10 +24,10 @@ import { LEGACY_VOCAB_KEYS } from "../config/vocabKeys.js";
 import { spendCurrency } from "../helpers/spendCurrency.js";
 import {
   QUIZ_PASS_BITAWARD,
-  PHRASE_REPEAT_BITPHRASE,
-  GOLDEN_PHRASE_BITPHRASE,
+  PHRASE_REPEAT_MILK,
+  GOLDEN_PHRASE_MILK,
   GOLDEN_PHRASE_DAILY_CAP,
-  GOLDEN_WORD_BITWORD,
+  GOLDEN_WORD_MILK,
 } from "../config/currency.js";
 import {
   isGoldenSegment,
@@ -679,7 +681,7 @@ async function placesOpenTo(places, user) {
 
 /**
  * The catalogue keys among `keys` that appear in at least one part `user` may
- * open. A word is only worth a BitWord (or a place in the learned set) if the
+ * open. A word is only worth a glass of milk (or a place in the learned set) if the
  * student could have met it; otherwise a script could claim the vocabulary of
  * every locked part. Legacy built-in keys predate per-part storage and have no
  * place to check, so they pass as before.
@@ -746,7 +748,7 @@ export async function completeVocabQuiz(req, res) {
     }
 
     // THE check this endpoint was missing. Without it every string in the body
-    // minted a BitWord and counted toward the wordsLearned achievement, so a
+    // paid a glass of milk and counted toward the wordsLearned achievement, so a
     // few thousand invented words bought a maxed achievement and a full wallet
     // in one request. Unknown words are dropped rather than 400'd: a rejection
     // would turn this into an oracle for probing the catalogue, and a student
@@ -789,25 +791,25 @@ export async function completeVocabQuiz(req, res) {
       // Golden words among the words learned just now: each pays once, ever,
       // because a word is only ever added once.
       const golden = await goldenWordsAmong(userId, added, tx);
-      const goldenPay = golden.length * GOLDEN_WORD_BITWORD;
+      const goldenPay = golden.length * GOLDEN_WORD_MILK;
       // awardCurrency returns null for a zero award, which is what a re-sent
       // round of already-learned words produces. The response still owes the
       // client its balance, as the known.length === 0 branch above gives it.
       const paid =
-        (await awardCurrency(userId, { bitWord: added.length + extraWords + goldenPay }, tx)) ??
+        (await awardCurrency(userId, { bitAward: added.length + extraWords + goldenPay }, tx)) ??
         (await walletRepo.get(userId, tx));
       // One toast: a golden word is the bigger news, and carries any surprise
       // doubling in its amount.
       const bonus = golden.length
         ? {
             kind: "goldenWord",
-            currency: "bitWord",
+            currency: "bitAward",
             amount: goldenPay + extraWords,
             word: golden[0],
             count: golden.length,
           }
         : extraWords
-          ? { kind: "surprise", currency: "bitWord", amount: extraWords }
+          ? { kind: "surprise", currency: "bitAward", amount: extraWords }
           : null;
       return { wallet: paid, bonus };
     });
@@ -855,9 +857,9 @@ export async function recordPhraseRepeat(req, res) {
     }
 
     // Capped per Moscow day, so a script posting repeats cannot mint without limit.
-    const bitPhrase = grantPhraseRepeat(userId, PHRASE_REPEAT_BITPHRASE[repeatCount] ?? 0);
-    let wallet = bitPhrase > 0
-      ? await awardCurrency(userId, { bitPhrase })
+    const milk = grantPhraseRepeat(userId, PHRASE_REPEAT_MILK[repeatCount] ?? 0);
+    let wallet = milk > 0
+      ? await awardCurrency(userId, { bitAward: milk })
       : await walletRepo.get(userId);
 
     const bonus = await findGoldenPhrase(req, repeatCount);
@@ -865,8 +867,8 @@ export async function recordPhraseRepeat(req, res) {
 
     res.json({
       wallet,
-      bitPhraseAwarded: bitPhrase,
-      bonus: bonus ? { kind: "golden", currency: "bitPhrase", amount: bonus.amount } : null,
+      milkAwarded: milk,
+      bonus: bonus ? { kind: "golden", currency: "bitAward", amount: bonus.amount } : null,
     });
   } catch (error) {
     console.error("Record phrase repeat error:", error);
@@ -874,10 +876,10 @@ export async function recordPhraseRepeat(req, res) {
   }
 }
 
-// A golden phrase: a segment that is secretly worth GOLDEN_PHRASE_BITPHRASE to
+// A golden phrase: a segment that is secretly worth GOLDEN_PHRASE_MILK to
 // this student when they repeat it (2x or 3x — a 1x cycle repeated nothing).
 // The segment context is optional so an older client still earns its ordinary
-// BitPhrase. Returns { amount, wallet } when one was found now, else null.
+// milk. Returns { amount, wallet } when one was found now, else null.
 // Every refusal is a silent null: the client must not learn which segments are
 // golden from error messages.
 const MAX_SEGMENT_INDEX = 999;
@@ -909,8 +911,8 @@ async function findGoldenPhrase(req, repeatCount) {
     );
     if (!isNew) return null;
 
-    const wallet = await awardCurrency(userId, { bitPhrase: GOLDEN_PHRASE_BITPHRASE }, tx);
-    return { amount: GOLDEN_PHRASE_BITPHRASE, wallet };
+    const wallet = await awardCurrency(userId, { bitAward: GOLDEN_PHRASE_MILK }, tx);
+    return { amount: GOLDEN_PHRASE_MILK, wallet };
   });
 }
 
@@ -952,6 +954,7 @@ export async function getPlayerRoom(req, res) {
       nickname: user.nickname ?? user.username,
       room: user.room,
       character: user.character,
+      penguin: publicLook(await penguin.find(user._id)),
     });
   } catch (error) {
     console.error("Get player room error:", error);

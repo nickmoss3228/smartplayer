@@ -616,7 +616,7 @@ const SchoolSign = ({ position, text }: { position: [number, number, number]; te
   </Html>
 );
 
-const NO_WALLET: WalletBalances = { bitAward: 0, bitWord: 0, bitPhrase: 0 };
+const NO_WALLET: WalletBalances = { bitAward: 0, cream: 0, iceCream: 0 };
 
 /** An hour that stands for each part of the day, for what people say: "Good
  *  morning!" through lessons, "Good evening!" after dark. */

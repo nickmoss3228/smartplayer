@@ -252,7 +252,7 @@ const Quiz: React.FC<QuizProps> = ({
         {passed && user && rewardAvailable && (
           <span className="mt-3 inline-flex h-8 items-center gap-1.5 self-center rounded-chip bg-amber-400/15 px-2.5 text-[13px] font-bold text-amber-300">
             <BitAwardIcon size={15} />
-            {t("quiz.end.reward", { amount: QUIZ_PASS_BITAWARD })}
+            {t("quiz.end.reward", { count: QUIZ_PASS_BITAWARD })}
           </span>
         )}
 

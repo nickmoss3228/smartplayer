@@ -14,19 +14,22 @@ import { Eyebrow, GREEN_INK, WATER } from '../../components/Guide/guideKit';
 import { FEATURES } from './tourFeatures';
 
 /** The points card has no screenshot: the three coins, as the app draws them. */
-const PointsPicture: React.FC = () => (
-  <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6">
-    {CURRENCIES.map(({ key, label, icon: CoinIcon, chipClasses }) => (
-      <span
-        key={key}
-        className={`inline-flex h-10 min-w-[180px] items-center gap-2.5 rounded-chip px-4 text-[15px] font-bold ${chipClasses}`}
-      >
-        <CoinIcon size={20} className="flex-none" />
-        {label}
-      </span>
-    ))}
-  </div>
-);
+const PointsPicture: React.FC = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2.5 px-6">
+      {CURRENCIES.map(({ key, labelKey, icon: CoinIcon, chipClasses }) => (
+        <span
+          key={key}
+          className={`inline-flex h-10 min-w-[180px] items-center gap-2.5 rounded-chip px-4 text-[15px] font-bold ${chipClasses}`}
+        >
+          <CoinIcon size={20} className="flex-none" />
+          {t(labelKey)}
+        </span>
+      ))}
+    </div>
+  );
+};
 
 export const FeatureTour: React.FC<{
   headingRef: React.Ref<HTMLHeadingElement>;

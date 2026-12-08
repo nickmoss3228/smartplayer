@@ -1,7 +1,7 @@
 // services/profileService.ts
 import axios from "axios";
 import { UserProfile } from "../types/Dashboard";
-import { CharacterState } from "../types/Character";
+import type { PenguinLook } from "../config/wardrobeCatalog";
 
 
 const authHeaders = (token: string) => ({
@@ -54,7 +54,7 @@ export interface PlayerListItem {
   id: string;
   username: string;
   nickname: string;
-  character: CharacterState;
+  penguin: PenguinLook;
   online: boolean;
 }
 

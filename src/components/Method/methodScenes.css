@@ -28,7 +28,7 @@
 .ap-stage { position: relative; width: 440px; height: 300px; transform-origin: top left; color: #eef4f8; animation: ap-in .4s ease backwards; }
 @keyframes ap-in { from { opacity: 0 } }
 .ap-scene { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.ap-mono { font-family: ui-monospace, 'Cascadia Mono', 'JetBrains Mono', Menlo, Consolas, monospace; }
+.ap-mono { font-family: var(--font-mono); }
 
 /* Shared: the speaker's sound arcs lighting up, as if the word were just said. */
 .ap-arc { opacity: .2; animation: ap-arc 3s infinite; }
