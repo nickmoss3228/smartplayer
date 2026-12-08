@@ -32,7 +32,7 @@ interface UseSchoolStateResult {
   setName: (name: string | null) => Promise<SchoolActionResult>;
 }
 
-const EMPTY_WALLET: WalletBalances = { bitAward: 0, bitWord: 0, bitPhrase: 0 };
+const EMPTY_WALLET: WalletBalances = { bitAward: 0, cream: 0, iceCream: 0 };
 
 function extractMessage(err: unknown, fallback: string): string {
   if (typeof err === "object" && err !== null && "response" in err) {

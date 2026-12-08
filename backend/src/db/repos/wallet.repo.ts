@@ -1,7 +1,8 @@
 // db/repos/wallet.repo.ts
 //
-// In-app currency. bitAward is the general balance (quiz completion); bitWord
-// and bitPhrase are earned by specific activities. See config/currency.js.
+// In-app currency: a ladder of three. bitAward is MILK (the historical name of
+// its column), earned for everything; cream and iceCream are made by churning
+// milk (and cream) up — exchange() below. See config/currency.js.
 //
 // ── The one idiom that must survive the migration ──────────────────────────
 //
@@ -26,7 +27,7 @@
 // correctness rested entirely on every caller going through this function; now
 // the database refuses an overdraft even if someone writes a direct UPDATE.
 
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, sql, type SQL } from "drizzle-orm";
 
 import { db } from "../client.js";
 import { users } from "../schema.js";
@@ -34,9 +35,10 @@ import type { Tx } from "../client.js";
 
 /** The three balances, as every caller expects to receive them. */
 export interface Wallet {
+  /** Milk. */
   bitAward: number;
-  bitWord: number;
-  bitPhrase: number;
+  cream: number;
+  iceCream: number;
 }
 
 export type Currency = keyof Wallet;
@@ -52,14 +54,14 @@ export type Currency = keyof Wallet;
  */
 const COLUMN = {
   bitAward: users.bitAward,
-  bitWord: users.bitWord,
-  bitPhrase: users.bitPhrase,
+  cream: users.cream,
+  iceCream: users.iceCream,
 } as const;
 
 const RETURNING = {
   bitAward: users.bitAward,
-  bitWord: users.bitWord,
-  bitPhrase: users.bitPhrase,
+  cream: users.cream,
+  iceCream: users.iceCream,
 } as const;
 
 function isCurrency(value: unknown): value is Currency {
@@ -141,8 +143,8 @@ export async function grantFrom(
 /**
  * Credit several balances at once — the awardCurrency() path.
  *
- * One statement rather than one per currency, so a quiz that mints both
- * bitAward and bitWord cannot half-pay if the process dies mid-way.
+ * One statement rather than one per currency, so a payout touching two
+ * balances cannot half-pay if the process dies mid-way.
  */
 export async function award(
   userId: string,
@@ -162,5 +164,40 @@ export async function award(
   if (Object.keys(set).length === 0) return get(userId, tx);
 
   const [row] = await tx.update(users).set(set).where(eq(users.id, userId)).returning(RETURNING);
+  return row ?? null;
+}
+
+/**
+ * Trade balances in ONE conditional UPDATE: take `cost`, add `gain`, refusing
+ * unless every balance in `cost` covers its part. Churning milk into cream is
+ * this. Same contract as spendFrom: null means declined (too little, or the
+ * user is gone), and the guard is part of the write.
+ */
+export async function exchange(
+  userId: string,
+  cost: Partial<Wallet>,
+  gain: Partial<Wallet>,
+  tx: Tx = db(),
+): Promise<Wallet | null> {
+  const set: Record<string, SQL> = {};
+  const guards: SQL[] = [];
+  const delta = new Map<Currency, number>();
+  for (const [currency, amount] of Object.entries(cost)) {
+    if (!isCurrency(currency) || !Number.isFinite(amount) || (amount as number) <= 0) return null;
+    delta.set(currency, (delta.get(currency) ?? 0) - (amount as number));
+    guards.push(gte(COLUMN[currency], amount as number) as SQL);
+  }
+  for (const [currency, amount] of Object.entries(gain)) {
+    if (!isCurrency(currency) || !Number.isFinite(amount) || (amount as number) <= 0) return null;
+    delta.set(currency, (delta.get(currency) ?? 0) + (amount as number));
+  }
+  if (guards.length === 0 || delta.size === 0) return null;
+  for (const [currency, d] of delta) set[currency] = sql`${COLUMN[currency]} + ${d}`;
+
+  const [row] = await tx
+    .update(users)
+    .set(set)
+    .where(and(eq(users.id, userId), ...guards))
+    .returning(RETURNING);
   return row ?? null;
 }

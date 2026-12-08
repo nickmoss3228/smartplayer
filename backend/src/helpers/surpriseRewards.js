@@ -69,7 +69,7 @@ let goldenWordOverride = null;
 
 /**
  * For the API suite: decide golden words with `pick(key, hard)` instead of the
- * HMAC, so suites asserting exact BitWord balances stay deterministic (the
+ * HMAC, so suites asserting exact milk balances stay deterministic (the
  * harness pins it to "never"). Pass null to restore.
  * @param {((key: string, hard: boolean) => boolean) | null} pick
  */

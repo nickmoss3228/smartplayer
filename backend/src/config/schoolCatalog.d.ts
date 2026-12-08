@@ -30,7 +30,7 @@ export function starterRoomIds(variantId: string): string[];
 // are the frontend's own types, restated minimally; the mirror test is what
 // holds the VALUES together.
 
-type Currency = "bitAward" | "bitWord" | "bitPhrase";
+type Currency = "bitAward" | "cream" | "iceCream";
 interface Rect { x: number; z: number; w: number; d: number }
 interface RoomSpec {
   id: string;

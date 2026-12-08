@@ -38,6 +38,8 @@ export type {
   StoryPart,
   StoryProgress,
   User,
+  UserHouse,
+  HouseEntry,
   UserEntitlement,
   UserSession,
 } from "./schema.js";
@@ -50,6 +52,8 @@ export type { UserDoc } from "./userDoc.js";
 
 export * as audit from "./repos/audit.repo.js";
 export * as fakePayments from "./repos/fakePayments.repo.js";
+export * as house from "./repos/house.repo.js";
+export * as penguin from "./repos/penguin.repo.js";
 export * as entitlements from "./repos/entitlements.repo.js";
 export * as payments from "./repos/payments.repo.js";
 export * as progress from "./repos/progress.repo.js";

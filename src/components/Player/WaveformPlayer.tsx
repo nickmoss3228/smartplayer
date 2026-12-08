@@ -117,7 +117,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     }, [onAudioComplete, setIsEnhancedSessionActive]);
 
 
-    // BitPhrase: fired by useSegmentEngine whenever a segment finishes its
+    // Milk per repeated phrase: fired by useSegmentEngine whenever a segment finishes its
     // full auto-repeat cycle. Guests simply don't earn currency yet — no
     // guest-side accrual/migration exists for the wallet (see currency plan).
     // The endpoint returns the updated wallet directly, so push it into the

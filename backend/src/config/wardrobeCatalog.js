@@ -1,0 +1,92 @@
+// config/wardrobeCatalog.js
+//
+// The penguin's wardrobe: the colours he can be and the hats, shoes and
+// clothes he can wear. It replaced the voxel character creator
+// (config/characterLook.js), and the penguin is now every learner's picture.
+// MIRRORED by src/config/wardrobeCatalog.ts (wardrobeCatalog.test.ts there
+// compares the two); the server prices everything from here and a client
+// never sends a price.
+//
+// Everything is bought, colours too, each in ONE currency by tier like the
+// house shop (config/houseCatalog.js): milk (bitAward) for small things, cream
+// for the middle, ice-cream for the rare. Blue, the colour he was made in, is
+// free and owned from the start. The prices are placeholders the user will tune.
+//
+// Slots: one colour, at most one hat, one pair of shoes, one outfit. The 3D
+// model (assets-src/mascot/build_penguin.py) has a prop named `wear_<id>` for
+// every item that is not a colour; the colours recolour his back (Clay.Body).
+
+export const WARDROBE_SLOTS = Object.freeze(["color", "hat", "shoes", "outfit"]);
+
+export const WARDROBE_ITEMS = Object.freeze([
+  // colours: `hex` is his back and flippers; the belly stays white
+  { id: "blue", slot: "color", hex: "#2b3a86", price: 0, currency: "bitAward", starter: true },
+  { id: "black", slot: "color", hex: "#25272e", price: 3, currency: "cream" },
+  { id: "pink", slot: "color", hex: "#e3789f", price: 4, currency: "cream" },
+  { id: "white", slot: "color", hex: "#dfe6ee", price: 3, currency: "iceCream" },
+  // hats
+  { id: "beanie", slot: "hat", price: 15, currency: "bitAward" },
+  { id: "cap", slot: "hat", price: 20, currency: "bitAward" },
+  { id: "santa", slot: "hat", price: 3, currency: "cream" },
+  { id: "tophat", slot: "hat", price: 5, currency: "cream" },
+  { id: "crown", slot: "hat", price: 4, currency: "iceCream" },
+  // shoes
+  { id: "rainboots", slot: "shoes", price: 15, currency: "bitAward" },
+  { id: "sneakers", slot: "shoes", price: 2, currency: "cream" },
+  { id: "valenki", slot: "shoes", price: 3, currency: "cream" },
+  { id: "skates", slot: "shoes", price: 3, currency: "iceCream" },
+  // clothes
+  { id: "scarf", slot: "outfit", price: 12, currency: "bitAward" },
+  { id: "bowtie", slot: "outfit", price: 15, currency: "bitAward" },
+  { id: "sweater", slot: "outfit", price: 4, currency: "cream" },
+  { id: "cape", slot: "outfit", price: 3, currency: "iceCream" },
+]);
+
+const BY_ID = new Map(WARDROBE_ITEMS.map((i) => [i.id, i]));
+
+export function getWardrobeItem(id) {
+  return typeof id === "string" ? BY_ID.get(id) ?? null : null;
+}
+
+/** What every penguin wears before anything is bought. */
+export const DEFAULT_PENGUIN_LOOK = Object.freeze({ color: "blue", hat: null, shoes: null, outfit: null });
+
+/** Owned from the start, never sold. */
+export const STARTER_ITEM_IDS = Object.freeze(WARDROBE_ITEMS.filter((i) => i.starter).map((i) => i.id));
+
+/**
+ * A look as sent by a client, checked: every slot present, each item of that
+ * slot and owned (`owned` includes the starters), colour never empty. Returns
+ * the clean look, or a string saying what is wrong.
+ */
+export function lookProblem(look, owned) {
+  if (!look || typeof look !== "object" || Array.isArray(look)) return "look must be an object";
+  const have = new Set([...STARTER_ITEM_IDS, ...owned]);
+  const clean = {};
+  for (const slot of WARDROBE_SLOTS) {
+    const id = look[slot];
+    if (id === null && slot !== "color") {
+      clean[slot] = null;
+      continue;
+    }
+    const item = getWardrobeItem(id);
+    if (!item || item.slot !== slot) return `unknown ${slot}`;
+    if (!have.has(item.id)) return `${item.id} is not owned`;
+    clean[slot] = item.id;
+  }
+  const extra = Object.keys(look).filter((k) => !WARDROBE_SLOTS.includes(k));
+  if (extra.length) return `unexpected field ${extra[0]}`;
+  return { look: clean };
+}
+
+/** A stored look made safe to show: unknown or unowned ids fall back to the default. */
+export function normalizeLook(stored, owned) {
+  const have = new Set([...STARTER_ITEM_IDS, ...owned]);
+  const out = { ...DEFAULT_PENGUIN_LOOK };
+  if (!stored || typeof stored !== "object") return out;
+  for (const slot of WARDROBE_SLOTS) {
+    const item = getWardrobeItem(stored[slot]);
+    if (item && item.slot === slot && have.has(item.id)) out[slot] = item.id;
+  }
+  return out;
+}

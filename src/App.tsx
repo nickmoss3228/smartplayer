@@ -25,6 +25,7 @@ import { HUB_ENABLED, SHOP_ENABLED } from './config/features';
 import { EntitlementsProvider } from './context/EntitlementsContext';
 import { CartProvider } from './context/CartContext';
 import { CharacterProvider } from './context/CharacterContext';
+import { PenguinProvider } from './context/PenguinContext';
 import { Layout } from "./Layout"
 import PageLoader from "./components/PageLoader/PageLoader";
 
@@ -44,15 +45,18 @@ const ForgotPassword = lazy(() => import("./auth/ForgetPassword/ForgetPassword")
 const List = lazy(() => import('./pages/List'));
 const DifficultyDetail = lazy(() => import('./modules/levelprogress/DifficultyDetail'));
 const AdminPanel = lazy(() => import("./components/Admin/AdminPanel"));
-const Room = lazy(() => import("./pages/Room"));
 const Players = lazy(() => import("./pages/Players"));
 const PlayerRoom = lazy(() => import("./pages/PlayerRoom"));
+const PenguinHouse = lazy(() => import("./pages/PenguinHouse"));
 const Kopilka = lazy(() => import("./pages/Kopilka"));
 const Onboarding = lazy(() => import("./modules/onboarding/OnboardingPage"));
 // The signed-in hub, behind HUB_ENABLED (config/features.ts).
 const Home = lazy(() => import("./pages/Home"));
 
 const Stories = lazy(() => import("./pages/Stories"));
+// Dev-only playground for the penguin mascot.
+// dev-only playground: not even bundled in production
+const MascotPreview = import.meta.env.DEV ? lazy(() => import("./pages/MascotPreview")) : null;
 // Public and unauthenticated on purpose — see the note in Legal.tsx.
 const Legal = lazy(() => import("./pages/Legal"));
 // A student's shared «Послушай себя» recording; opened by people without an account.
@@ -104,6 +108,7 @@ function App() {
         <EntitlementsProvider>
         <CartProvider>
         <CharacterProvider>
+        <PenguinProvider>
         <ProgressProvider>
           <Provider store={store}>
             <Router>
@@ -121,6 +126,7 @@ function App() {
                 <Route path="/"                element={HUB_ENABLED ? <LandingOrHub /> : <Homepage />} />
                 <Route path="/how-to-use" element={<HowToUse />} />
                 {import.meta.env.DEV && <Route path="/landing-old" element={<OldLanding />} />}
+                {import.meta.env.DEV && MascotPreview && <Route path="/mascot-preview" element={<MascotPreview />} />}
                 {/* A reordered landing to compare: hidden, not linked, noindex (see the component) */}
                 <Route path="/landing-demo" element={<LandingDemo />} />
                 <Route path="/legal/:docId" element={<Legal />} />
@@ -181,8 +187,12 @@ function App() {
                   element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
                 />
                 <Route
+                  path="/house"
+                  element={<ProtectedRoute><PenguinHouse /></ProtectedRoute>}
+                />
+                <Route
                   path="/room"
-                  element={<ProtectedRoute><Room /></ProtectedRoute>}
+                  element={<Navigate to="/house" replace />}
                 />
                 <Route
                   path="/players"
@@ -230,6 +240,7 @@ function App() {
             </Router>
           </Provider>
         </ProgressProvider>
+        </PenguinProvider>
         </CharacterProvider>
         </CartProvider>
         </EntitlementsProvider>

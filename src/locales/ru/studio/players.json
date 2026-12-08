@@ -30,9 +30,9 @@
   },
   "grant": {
     "open": "Начислить валюту",
-    "award": "Award",
-    "word": "Word",
-    "phrase": "Phrase",
+    "award": "Молоко",
+    "cream": "Сливки",
+    "iceCream": "Мороженое",
     "send": "Отправить"
   },
   "sharing": {

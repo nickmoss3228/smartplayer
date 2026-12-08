@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { grantPhraseRepeat, resetPhraseRepeatCap } from "./phraseRepeatCap.js";
-import { PHRASE_REPEAT_DAILY_BITPHRASE_CAP as CAP } from "../config/currency.js";
+import { PHRASE_REPEAT_DAILY_MILK_CAP as CAP } from "../config/currency.js";
 
 const noon = new Date("2026-11-17T09:00:00Z");
 

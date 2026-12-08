@@ -14,9 +14,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import * as THREE from "three";
-import { IoArrowUndoOutline, IoCheckmark, IoDiceOutline, IoSchoolOutline } from "react-icons/io5";
+import { IoArrowUndoOutline, IoCheckmark, IoDiceOutline } from "react-icons/io5";
 import { useCharacter } from "../../context/CharacterContext";
 import { buttonBase, buttonTone } from "../../components/ui/buttonStyles";
 import { Figure } from "./Figure";
@@ -201,7 +200,6 @@ const TABS: Tab[] = ["skin", "hair", "clothes", "extras"];
  *  title bar, so the card drops its heading and outer margin. */
 export const CharacterCreator = ({ inDialog = false }: { inDialog?: boolean }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { character, saveLook } = useCharacter();
   const saved = useMemo(() => resolveLook(character), [character]);
   const made = Boolean(character?.look);
@@ -409,16 +407,6 @@ export const CharacterCreator = ({ inDialog = false }: { inDialog?: boolean }) =
               </button>
             )}
             <div className="flex-1" />
-            {!dirty && made && (
-              <button
-                type="button"
-                onClick={() => navigate("/room?me=1")}
-                className={`${buttonBase} h-10 px-3.5 text-[13px] ${buttonTone.secondary}`}
-              >
-                <IoSchoolOutline size={16} />
-                {t("character.seeInSchool")}
-              </button>
-            )}
             <button
               type="button"
               onClick={save}

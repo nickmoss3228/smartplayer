@@ -34,17 +34,17 @@ describe('IcebergLandingDemo', () => {
     vi.unstubAllGlobals();
   });
 
-  it('puts the sections in the new order and keeps the footer last', async () => {
+  it('puts the problems before the solution and ends on the final berg with its footer', async () => {
     await act(async () => root.render(<MemoryRouter><IcebergLandingDemo /></MemoryRouter>));
-    const order = ['header.ib-hero', '.dv-final', '.dv-ascent', '.dv-z1', '.dv-z4', '.ib-rivals', 'footer'];
+    const order = ['header.ib-hero', '.dv-z1', '.dv-z4', '.dv-ascent', '.ib-rivals', '.dv-final', 'footer'];
     const els = order.map((sel) => container.querySelector(sel));
     els.forEach((el, i) => expect(el, order[i]).not.toBeNull());
     for (let i = 1; i < els.length; i++) {
       expect(els[i - 1]!.compareDocumentPosition(els[i]!) & Node.DOCUMENT_POSITION_FOLLOWING, order[i]).toBeTruthy();
     }
-    // the final section's footer moved out of it
+    // one footer, inside the final berg's water, as on the landing
     expect(container.querySelectorAll('footer')).toHaveLength(1);
-    expect(container.querySelector('.dv-final footer')).toBeNull();
+    expect(container.querySelector('.dv-final footer')).not.toBeNull();
     // «Вот почему ты не слышишь» leads to the first problem band, which exists on the page
     expect(container.querySelector('a.ib-down')?.getAttribute('href')).toBe('#ib-letter-title');
     expect(container.querySelector('#ib-letter-title')).not.toBeNull();

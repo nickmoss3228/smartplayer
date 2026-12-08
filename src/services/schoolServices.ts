@@ -54,8 +54,8 @@ export interface SchoolExterior {
 
 export interface WalletBalances {
   bitAward: number;
-  bitWord: number;
-  bitPhrase: number;
+  cream: number;
+  iceCream: number;
 }
 
 export interface SchoolResponse {

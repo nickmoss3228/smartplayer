@@ -1,5 +1,6 @@
 // controllers/user.controller.js
-import { userDocs, users as usersRepo } from "../db/index.js";
+import { penguin, userDocs, users as usersRepo } from "../db/index.js";
+import { publicLook } from "./penguin.controller.js";
 import { ownedStoryKeys } from "../config/entitlements.js";
 import { CURRENCY } from "../config/priceCatalog.js";
 import { getCatalog } from "../helpers/catalogStore.js";
@@ -194,12 +195,15 @@ export async function searchPlayers(req, res) {
     });
 
     const now = Date.now();
+    // the penguin is every player's picture (config/wardrobeCatalog.js)
+    const wardrobes = await penguin.findMany(users.map((u) => u._id));
     res.json({
       players: users.map((user) => ({
         id: user._id,
         username: user.username,
         nickname: user.nickname ?? user.username,
         character: user.character,
+        penguin: publicLook(wardrobes.get(user._id)),
         online: now - new Date(user.lastActiveAt).getTime() < ONLINE_THRESHOLD_MS,
       })),
     });

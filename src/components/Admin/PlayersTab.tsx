@@ -20,18 +20,15 @@ const formatListening = (seconds: number, t: (k: string, o?: Record<string, unkn
   return h > 0 ? t("admin.stats.duration.hm", { h, m }) : t("admin.stats.duration.m", { m });
 };
 
-// Three fields, one per currency. The backend has always accepted all three
-// (POST /api/admin/grant-currency), but this form hardcoded bitWord and
-// bitPhrase to 0, so only bitAward could ever be granted — which made the two
-// Dream School currencies that gate furniture and actions untestable without
-// curl.
+// Three fields, one per currency (milk, cream, ice-cream), matching
+// POST /api/admin/grant-currency.
 const GRANT_FIELDS = [
   { key: "bitAward" as const, labelKey: "players.grant.award", accent: "text-amber-600", ring: "focus:border-amber-400" },
-  { key: "bitWord" as const, labelKey: "players.grant.word", accent: "text-sky-600", ring: "focus:border-sky-400" },
-  { key: "bitPhrase" as const, labelKey: "players.grant.phrase", accent: "text-emerald-600", ring: "focus:border-emerald-400" },
+  { key: "cream" as const, labelKey: "players.grant.cream", accent: "text-orange-600", ring: "focus:border-orange-400" },
+  { key: "iceCream" as const, labelKey: "players.grant.iceCream", accent: "text-pink-600", ring: "focus:border-pink-400" },
 ];
 
-type GrantAmounts = { bitAward: number; bitWord: number; bitPhrase: number };
+type GrantAmounts = { bitAward: number; cream: number; iceCream: number };
 
 // Three bands, not a raw number. A score of 47 invites the reader to treat the
 // arithmetic as meaningful precision, which it is not — it is a heuristic whose
@@ -93,12 +90,12 @@ function GrantCurrencyForm({
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({
     bitAward: "0",
-    bitWord: "0",
-    bitPhrase: "0",
+    cream: "0",
+    iceCream: "0",
   });
   const [submitting, setSubmitting] = useState(false);
 
-  const reset = () => setValues({ bitAward: "0", bitWord: "0", bitPhrase: "0" });
+  const reset = () => setValues({ bitAward: "0", cream: "0", iceCream: "0" });
 
   if (!open) {
     return (
@@ -113,11 +110,11 @@ function GrantCurrencyForm({
 
   const amounts: GrantAmounts = {
     bitAward: Number(values.bitAward) || 0,
-    bitWord: Number(values.bitWord) || 0,
-    bitPhrase: Number(values.bitPhrase) || 0,
+    cream: Number(values.cream) || 0,
+    iceCream: Number(values.iceCream) || 0,
   };
   // The server rejects an all-zero grant, so disable rather than round-trip it.
-  const nothingToGrant = !amounts.bitAward && !amounts.bitWord && !amounts.bitPhrase;
+  const nothingToGrant = !amounts.bitAward && !amounts.cream && !amounts.iceCream;
 
   return (
     <form
@@ -298,7 +295,7 @@ const PlayersTab = ({ token }: { token: string }) => {
 
   const handleGrant = async (
     playerId: string,
-    amounts: { bitAward: number; bitWord: number; bitPhrase: number }
+    amounts: { bitAward: number; cream: number; iceCream: number }
   ) => {
     try {
       const wallet = await grantCurrency(token, { userId: playerId, ...amounts });
@@ -381,8 +378,8 @@ const PlayersTab = ({ token }: { token: string }) => {
 
             <div className="text-xs whitespace-nowrap flex items-center gap-2">
               <span className="text-amber-600 font-semibold">{player.wallet.bitAward}</span>
-              <span className="text-sky-600 font-semibold">{player.wallet.bitWord}</span>
-              <span className="text-emerald-600 font-semibold">{player.wallet.bitPhrase}</span>
+              <span className="text-orange-600 font-semibold">{player.wallet.cream}</span>
+              <span className="text-pink-600 font-semibold">{player.wallet.iceCream}</span>
             </div>
 
             <GrantCurrencyForm onGrant={(amounts) => handleGrant(player.id, amounts)} />

@@ -1,5 +1,7 @@
 // routes/progress.routes.js
 import { Router } from "express";
+import { buyHouseItem, churn, feed, getHouse, saveHouseLayout, stokeFire } from "../controllers/house.controller.js";
+import { buyWardrobeItem, getPenguin, setPenguinLook } from "../controllers/penguin.controller.js";
 import { authenticateToken, optionalAuth } from "../middleware/auth.js";
 import {
   publicQuizLimiter,
@@ -95,6 +97,17 @@ router.post("/progress/school/payroll",            authenticateToken, paySchoolP
 router.patch("/progress/school/look",              authenticateToken, setSchoolLook);
 router.post("/progress/school/exterior",          authenticateToken, buyExteriorStyle);
 router.patch("/progress/school/name",             authenticateToken, setSchoolName);
+
+// The penguin's house (also before the "/progress/:difficulty" catch-all).
+router.get("/progress/house",                      authenticateToken, getHouse);
+router.post("/progress/house/items",               authenticateToken, buyHouseItem);
+router.put("/progress/house/layout",               authenticateToken, saveHouseLayout);
+router.post("/progress/house/churn",               authenticateToken, churn);
+router.post("/progress/house/feed",                authenticateToken, feed);
+router.post("/progress/house/fire",                authenticateToken, stokeFire);
+router.get("/progress/penguin",                    authenticateToken, getPenguin);
+router.post("/progress/penguin/items",             authenticateToken, buyWardrobeItem);
+router.put("/progress/penguin/look",               authenticateToken, setPenguinLook);
 
 router.get("/progress/character",                  authenticateToken, getCharacter);
 router.post("/progress/character/purchase",        authenticateToken, purchaseCharacterItem);

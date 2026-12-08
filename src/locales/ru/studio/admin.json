@@ -50,9 +50,9 @@
     },
     "coins": {
       "title": "Монеты в обороте",
-      "award": "Award",
-      "word": "Word",
-      "phrase": "Phrase"
+      "award": "Молоко",
+      "cream": "Сливки",
+      "iceCream": "Мороженое"
     },
     "onboarding": {
       "englishLevel": "Уровень английского",

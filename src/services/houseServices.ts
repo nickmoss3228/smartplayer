@@ -1,0 +1,75 @@
+import axios from "axios";
+import { API_BASE } from "./apiClient";
+import type { HouseEntry } from "../config/houseCatalog";
+import type { WalletBalances } from "./schoolServices";
+
+/**
+ * The penguin's house (backend controllers/house.controller.js). Every call
+ * first lets the penguin drink what he is owed for the days since he last did
+ * (one glass of milk a day out of the bitAward balance), so what comes back is
+ * always today's state.
+ */
+export interface HouseState {
+  layout: HouseEntry[];
+  /** The last Moscow day ("YYYY-MM-DD") he has had his milk for. */
+  fedThrough: string;
+  /** The fridge ran out: he is hungry until the learner earns more milk. */
+  hungry: boolean;
+  /** Glasses of milk in the fridge (the bitAward balance). */
+  milk: number;
+  /** How many more days that feeds him. */
+  daysOfMilk: number;
+  /** Cream in the wallet. */
+  cream: number;
+  /** Ice-cream in the wallet. */
+  iceCream: number;
+  /** The fireplace has been stoked and the house is warm today. */
+  warm: boolean;
+  /** The last Moscow day ("YYYY-MM-DD") the house stays warm, or null when it never was. */
+  warmThrough: string | null;
+}
+
+export interface HouseResponse {
+  house: HouseState;
+  wallet: WalletBalances;
+}
+
+const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
+
+export const fetchHouse = async (token: string): Promise<HouseResponse> => {
+  const res = await axios.get(`${API_BASE}/api/progress/house`, auth(token));
+  return res.data;
+};
+
+/** Buy one thing and stand it at (x, z), turned `rot` quarters. The server prices it from its own catalog. */
+export const buyHouseItem = async (
+  token: string,
+  item: { itemId: string; x: number; z: number; rot: number },
+): Promise<HouseResponse> => {
+  const res = await axios.post(`${API_BASE}/api/progress/house/items`, item, auth(token));
+  return res.data;
+};
+
+/** Save moved and turned things. Only moves: the same things, by uid, must be in it. */
+export const saveHouseLayout = async (token: string, layout: HouseEntry[]): Promise<HouseResponse> => {
+  const res = await axios.put(`${API_BASE}/api/progress/house/layout`, { layout }, auth(token));
+  return res.data;
+};
+
+/** Churn milk up the ladder: milk -> cream, or cream + milk -> ice-cream. Costs are CHURN_COST. */
+export const churnMilk = async (token: string, to: 'cream' | 'iceCream'): Promise<HouseResponse> => {
+  const res = await axios.post(`${API_BASE}/api/progress/house/churn`, { to }, auth(token));
+  return res.data;
+};
+
+/** Feed the penguin with one unit of a currency; it covers FEED_DAYS days. */
+export const feedPenguin = async (token: string, currency: 'cream' | 'iceCream'): Promise<HouseResponse> => {
+  const res = await axios.post(`${API_BASE}/api/progress/house/feed`, { currency }, auth(token));
+  return res.data;
+};
+
+/** Stoke the fireplace: burns FIRE.fuel milk and keeps the house warm FIRE.days more days. 409 without a fireplace. */
+export const stokeFire = async (token: string): Promise<HouseResponse> => {
+  const res = await axios.post(`${API_BASE}/api/progress/house/fire`, {}, auth(token));
+  return res.data;
+};

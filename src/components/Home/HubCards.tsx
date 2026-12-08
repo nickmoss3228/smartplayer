@@ -209,7 +209,8 @@ export const WeekCard = ({ parts }: { parts: number }) => {
       <div className={`${card} px-3 py-2.5`}>
         <p className={eyebrow}>{t('hub.week.earned')}</p>
         <div ref={coinsRef} className="mt-1 flex flex-wrap gap-x-1 gap-y-0.5 -ml-1.5">
-          {CURRENCIES.map(({ key, label, icon: Icon, textClasses }, i) => {
+          {CURRENCIES.map(({ key, labelKey, icon: Icon, textClasses }, i) => {
+            const label = t(labelKey);
             const from = t(`hub.week.from.${key}`);
             const value = wallet ? wallet[key] : '–';
             const isOpen = open === key;

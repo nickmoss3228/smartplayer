@@ -11,7 +11,7 @@ import Linking from './Linking';
 import Rivals from './Rivals';
 import Bubbles from './Bubbles';
 import LayerBar from './LayerBar';
-import Steps from './Steps';
+import DemoSteps from './DemoSteps';
 import Fish from './Fish';
 import Lazy3D, { prefersStill } from './Lazy3D';
 import StickyCta from './StickyCta';
@@ -24,15 +24,12 @@ const MarineSnow = lazy(() => import('./three/MarineSnow'));
 const Iceberg3D = lazy(() => import('./three/Iceberg3D'));
 
 /**
- * A reordered copy of the landing at /landing-demo (hidden: not linked, not
- * indexed), to compare before deciding. Order: the hero; "Hear the difference
- * yourself" (the final berg, without the footer); the steps; the four problem
- * bands; Rivals; the footer. The seams the new neighbours create are smoothed in
- * landingDemo.css and in the first band's background below.
+ * A shorter copy of the landing at /landing-demo (hidden: not linked, not
+ * indexed), to compare before deciding. Same order as the landing (the hero, the
+ * four problem bands, the way up, Rivals, the final berg with the footer), so its
+ * seams are the landing's own; the sections are the short ones (DemoSteps,
+ * compact Rivals, the trims in landingDemo.css).
  */
-
-/** The first band normally fades up from the page colour; here it follows the steps, which end in the first water. */
-const firstBandWater = `linear-gradient(180deg, ${WATER[0]} 0, ${WATER[0]} 1px, transparent 180px), ${water(0)}`;
 
 export default function IcebergLandingDemo() {
   const { t } = useTranslation();
@@ -96,10 +93,29 @@ export default function IcebergLandingDemo() {
         </div>
       </header>
 
+      <LayerBar stops={layers} colors={WATER} label={t('iceberg.berg.listening')} until=".dv-ascent" />
       <StickyCta label={t('iceberg.cta.button')} />
 
-      {/* "Hear the difference yourself": the landing's last section, without its footer */}
+      {/* the problems first: the four bands, each one deeper */}
+      {sections.map((section, i) => (
+        <div key={LAYER_KEYS[i]}>
+          <div ref={zones[i]} className={`dv-zone dv-z${i + 1}${i > 0 ? ' dv-dark' : ''}`} style={{ background: water(i) }}>
+            <Fish count={i === 0 ? 4 : 3} seed={i * 5} />
+            {i > 0 && <Bubbles count={2 + i * 2} />}
+            {i > 0 && <Lazy3D className="dv-3d"><MarineSnow density={0.5 + i * 0.25} /></Lazy3D>}
+            {section}
+          </div>
+        </div>
+      ))}
+
+      {/* then the solution: the short steps rise out of the deepest water and break the surface */}
+      <DemoSteps />
+      <Rivals compact />
+
+      {/* "Hear the difference yourself": the whole berg, with the footer in its water, as on the landing */}
       <section id="ib-demo-final" className="ib-final dv-final">
+        <p className="ib-brand">{t('brand')}</p>
+        <Slogan className="ib-slogan" />
         <h2 className="ib-h2">{t('iceberg.cta.title')}</h2>
         <Link to={TRY_IT_PATH} state={TRY_IT_STATE} className="ib-cta">
           {t('iceberg.cta.button')}
@@ -109,43 +125,19 @@ export default function IcebergLandingDemo() {
           <Lazy3D className="dv-final-3d" still fallback={<BergDrawing />}>
             <Iceberg3D still={prefersStill()} />
           </Lazy3D>
-        </div>
-      </section>
-
-      {/* the berg's water, light, runs into the steps, which start in the deep */}
-      <div className="ib-demo-spacer ib-demo-spacer-down" aria-hidden="true" />
-      <Steps />
-
-      <LayerBar stops={layers} colors={WATER} label={t('iceberg.berg.listening')} until=".ib-rivals" />
-
-      {sections.map((section, i) => (
-        <div key={LAYER_KEYS[i]}>
-          <div
-            ref={zones[i]}
-            className={`dv-zone dv-z${i + 1}${i > 0 ? ' dv-dark' : ''}`}
-            style={{ background: i === 0 ? firstBandWater : water(i) }}
-          >
-            <Fish count={i === 0 ? 4 : 3} seed={i * 5} />
-            {i > 0 && <Bubbles count={2 + i * 2} />}
-            {i > 0 && <Lazy3D className="dv-3d"><MarineSnow density={0.5 + i * 0.25} /></Lazy3D>}
-            {section}
+          <div className="dv-final-notes">
+            <footer>
+              <p className="ib-micro">{t('howToUse.footer')}</p>
+              <nav className="ib-footer-nav" aria-label={t('iceberg.footer.label')}>
+                <Link to="/how-to-use" className="ib-micro">{t('iceberg.footer.howToUse')}</Link>
+                <Link to="/levels" className="ib-micro">{t('iceberg.footer.levels')}</Link>
+                <Link to="/legal/privacy" className="ib-micro">{t('iceberg.footer.privacy')}</Link>
+                <Link to="/legal/consent" className="ib-micro">{t('iceberg.footer.consent')}</Link>
+              </nav>
+            </footer>
           </div>
         </div>
-      ))}
-
-      {/* the deepest water rises to the page colour before Rivals */}
-      <div className="ib-demo-spacer ib-demo-spacer-up" aria-hidden="true" />
-      <Rivals />
-
-      <footer className="ib-demo-footer">
-        <p className="ib-micro">{t('howToUse.footer')}</p>
-        <nav className="ib-footer-nav" aria-label={t('iceberg.footer.label')}>
-          <Link to="/how-to-use" className="ib-micro">{t('iceberg.footer.howToUse')}</Link>
-          <Link to="/levels" className="ib-micro">{t('iceberg.footer.levels')}</Link>
-          <Link to="/legal/privacy" className="ib-micro">{t('iceberg.footer.privacy')}</Link>
-          <Link to="/legal/consent" className="ib-micro">{t('iceberg.footer.consent')}</Link>
-        </nav>
-      </footer>
+      </section>
     </div>
   );
 }

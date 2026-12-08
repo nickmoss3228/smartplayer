@@ -30,9 +30,9 @@
   },
   "grant": {
     "open": "Grant currency",
-    "award": "Award",
-    "word": "Word",
-    "phrase": "Phrase",
+    "award": "Milk",
+    "cream": "Cream",
+    "iceCream": "Ice-cream",
     "send": "Send"
   },
   "sharing": {

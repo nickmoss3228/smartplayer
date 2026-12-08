@@ -8,13 +8,13 @@
 // Behind HUB_ENABLED (config/features.ts).
 
 import type { ComponentType } from 'react';
-import { IoHeadsetOutline, IoHomeOutline, IoSchoolOutline } from 'react-icons/io5';
+import { IoHeadsetOutline, IoHomeOutline, IoSnowOutline } from 'react-icons/io5';
 import { JarIcon } from '../../modules/vocab/JarIcon';
 
 type TabIcon = ComponentType<{ size?: number; className?: string }>;
 
 export interface HubTab {
-  id: 'home' | 'levels' | 'words' | 'school';
+  id: 'home' | 'levels' | 'words' | 'house';
   /** A key under `tabs`. */
   labelKey: string;
   /** Outline in every state (design manifest §7): ink colour and the signal
@@ -56,10 +56,10 @@ export const HUB_TABS: HubTab[] = [
     isActive: (p) => startsWith(p, '/kopilka'),
   },
   {
-    id: 'school',
-    labelKey: 'tabs.school',
-    icon: IoSchoolOutline,
-    to: () => '/room',
-    isActive: (p) => startsWith(p, '/room', '/players'),
+    id: 'house',
+    labelKey: 'tabs.house',
+    icon: IoSnowOutline,
+    to: () => '/house',
+    isActive: (p) => startsWith(p, '/house'),
   },
 ];

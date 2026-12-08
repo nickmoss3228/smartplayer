@@ -4,6 +4,7 @@ import { ArrowRightIcon, SpeakerWaveIcon } from '@heroicons/react/24/outline';
 import { canSpeak, hush, say } from './speech';
 import { useInView } from './useInView';
 import Outro from './Outro';
+import Rich from './Rich';
 
 /**
  * The deepest layer of the iceberg: word linking. One phrase shown as it
@@ -84,13 +85,13 @@ export default function Linking() {
       <div className="ib-wrap">
         <h2 id="ib-link-title" className="ib-h2">{t('iceberg.link.title')}</h2>
         {/* <Trans> so a <br/> in the locale string starts a new line */}
-        <p className="ib-link-lead"><Trans t={t} i18nKey="iceberg.link.text" /></p>
+        <p className="ib-link-lead"><Trans t={t} i18nKey="iceberg.link.text" components={{ b: <b /> }} /></p>
 
         <div ref={cardsRef} className={`ib-lk-cards${cardsSeen ? ' in' : ''}`}>
           {types.map((ty, ti) => (
             <article key={ti} className="ib-card ib-lk-card" style={{ transitionDelay: `${ti * 0.1}s` }}>
               <h3 className="ib-h3">{ty.title}</h3>
-              <p className="ib-card-text">{ty.text}</p>
+              <p className="ib-card-text"><Rich text={ty.text} /></p>
               <div className="ib-lk-exs">
                 {TYPES[ti].map((ex, ei) => {
                   const texts = ex.speak ?? [plain(ex.seg)];
@@ -139,7 +140,7 @@ export default function Linking() {
           ))}
         </div>
 
-        <Outro><Trans t={t} i18nKey="iceberg.link.outro" /></Outro>
+        <Outro><Trans t={t} i18nKey="iceberg.link.outro" components={{ b: <b /> }} /></Outro>
       </div>
     </section>
   );

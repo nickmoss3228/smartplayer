@@ -10,10 +10,10 @@ import "./harness.js";
 import { getQuizAnswerKey } from "../../src/config/quizData.js";
 import { LEGACY_VOCAB_KEYS as VOCAB_KEY_SET } from "../../src/config/vocabKeys.js";
 import {
-  GOLDEN_PHRASE_BITPHRASE,
+  GOLDEN_PHRASE_MILK,
   GOLDEN_PHRASE_DAILY_CAP,
-  GOLDEN_WORD_BITWORD,
-  PHRASE_REPEAT_BITPHRASE,
+  GOLDEN_WORD_MILK,
+  PHRASE_REPEAT_MILK,
   QUIZ_PASS_BITAWARD,
 } from "../../src/config/currency.js";
 import { resetPhraseRepeatCap } from "../../src/helpers/phraseRepeatCap.js";
@@ -83,12 +83,12 @@ describe("surprise bonus", () => {
 
     const first = await api("POST", "/api/progress/vocab-complete", { token: u.token, body: { words } });
     assert.equal(first.status, 200);
-    assert.deepEqual(first.body.bonus, { kind: "surprise", currency: "bitWord", amount: 4 });
-    assert.equal(first.body.wallet.bitWord, 8);
+    assert.deepEqual(first.body.bonus, { kind: "surprise", currency: "bitAward", amount: 4 });
+    assert.equal(first.body.wallet.bitAward, 8);
 
     const resent = await api("POST", "/api/progress/vocab-complete", { token: u.token, body: { words } });
     assert.equal(resent.body.bonus, null);
-    assert.equal(resent.body.wallet.bitWord, 8);
+    assert.equal(resent.body.wallet.bitAward, 8);
   });
 });
 
@@ -102,12 +102,12 @@ describe("golden phrases", () => {
 
     const found = await repeat(u, { repeatCount: 3, ...FREE, segmentIndex: golden });
     assert.equal(found.status, 200);
-    assert.deepEqual(found.body.bonus, { kind: "golden", currency: "bitPhrase", amount: GOLDEN_PHRASE_BITPHRASE });
-    assert.equal(found.body.wallet.bitPhrase, PHRASE_REPEAT_BITPHRASE[3] + GOLDEN_PHRASE_BITPHRASE);
+    assert.deepEqual(found.body.bonus, { kind: "golden", currency: "bitAward", amount: GOLDEN_PHRASE_MILK });
+    assert.equal(found.body.wallet.bitAward, PHRASE_REPEAT_MILK[3] + GOLDEN_PHRASE_MILK);
 
     const again = await repeat(u, { repeatCount: 3, ...FREE, segmentIndex: golden });
     assert.equal(again.body.bonus, null);
-    assert.equal(again.body.wallet.bitPhrase, 2 * PHRASE_REPEAT_BITPHRASE[3] + GOLDEN_PHRASE_BITPHRASE);
+    assert.equal(again.body.wallet.bitAward, 2 * PHRASE_REPEAT_MILK[3] + GOLDEN_PHRASE_MILK);
   });
 
   it("do not pay for ordinary segments, 1x cycles, locked parts or bad input", async () => {
@@ -132,11 +132,11 @@ describe("golden phrases", () => {
     }
   });
 
-  it("still pay ordinary BitPhrase to a client that sends no segment", async () => {
+  it("still pay ordinary milk to a client that sends no segment", async () => {
     const u = await registerUser();
     const res = await repeat(u, { repeatCount: 2 });
     assert.equal(res.body.bonus, null);
-    assert.equal(res.body.wallet.bitPhrase, PHRASE_REPEAT_BITPHRASE[2]);
+    assert.equal(res.body.wallet.bitAward, PHRASE_REPEAT_MILK[2]);
   });
 
   it("stop at the daily cap", async () => {
@@ -165,17 +165,17 @@ describe("golden words", () => {
     assert.equal(first.status, 200);
     assert.deepEqual(first.body.bonus, {
       kind: "goldenWord",
-      currency: "bitWord",
-      amount: GOLDEN_WORD_BITWORD,
+      currency: "bitAward",
+      amount: GOLDEN_WORD_MILK,
       word: golden,
       count: 1,
     });
-    assert.equal(first.body.wallet.bitWord, 4 + GOLDEN_WORD_BITWORD);
+    assert.equal(first.body.wallet.bitAward, 4 + GOLDEN_WORD_MILK);
 
     // Learned already: no coin and no second golden payout.
     const again = await round(u, [golden]);
     assert.equal(again.body.bonus, null);
-    assert.equal(again.body.wallet.bitWord, 4 + GOLDEN_WORD_BITWORD);
+    assert.equal(again.body.wallet.bitAward, 4 + GOLDEN_WORD_MILK);
   });
 
   it("count several golden words, and fold a surprise into the same bonus", async () => {
@@ -188,8 +188,8 @@ describe("golden words", () => {
     assert.equal(res.body.bonus.kind, "goldenWord");
     assert.equal(res.body.bonus.count, 3);
     // 3 new words, doubled by the surprise, plus 3 golden payouts.
-    assert.equal(res.body.bonus.amount, 3 * GOLDEN_WORD_BITWORD + 3);
-    assert.equal(res.body.wallet.bitWord, 3 + 3 + 3 * GOLDEN_WORD_BITWORD);
+    assert.equal(res.body.bonus.amount, 3 * GOLDEN_WORD_MILK + 3);
+    assert.equal(res.body.wallet.bitAward, 3 + 3 + 3 * GOLDEN_WORD_MILK);
   });
 
   it("use the real per-student pick when not pinned", async () => {
@@ -202,6 +202,6 @@ describe("golden words", () => {
 
     const res = await round(u, [golden]);
     assert.equal(res.body.bonus?.kind, "goldenWord");
-    assert.equal(res.body.wallet.bitWord, 1 + GOLDEN_WORD_BITWORD);
+    assert.equal(res.body.wallet.bitAward, 1 + GOLDEN_WORD_MILK);
   });
 });

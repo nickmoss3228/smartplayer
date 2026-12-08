@@ -40,7 +40,7 @@ const TOTAL_STEPS = 3;
  *
  * Two questions about the student (their own estimate of their English, and
  * how much they already listen), then the tour: the player, the audio
- * vocabulary, the quizzes, the points, the school and the dashboard, on one
+ * vocabulary, the quizzes, the points, the penguin's house and the dashboard, on one
  * screen, with a link to the full guide. Nothing waits on a timer.
  *
  * «Пропустить» is on every question: it ends the flow with whatever was

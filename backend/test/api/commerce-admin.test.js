@@ -281,7 +281,7 @@ describe("admin", () => {
   it("records mutating admin actions in the audit log, attributed to the admin", async () => {
     const admin = await adminToken();
     const u = await registerUser();
-    await api("POST", "/api/admin/grant-currency", { token: admin, body: { userId: u.id, bitWord: 3 } });
+    await api("POST", "/api/admin/grant-currency", { token: admin, body: { userId: u.id, cream: 3 } });
 
     // The audit write happens after the response is sent.
     let entry;
@@ -389,7 +389,12 @@ describe("Story Builder → playback", () => {
       body: { words: [`${id}-word`] },
     });
     assert.equal(learned.status, 200);
-    assert.equal(learned.body.wallet.bitWord, 1, "a word from a freshly published story was not credited");
+    // The quiz pass paid its milk above; the word adds one glass on top.
+    assert.equal(
+      learned.body.wallet.bitAward,
+      right.body.wallet.bitAward + 1,
+      "a word from a freshly published story was not credited",
+    );
 
     const overview = await api("GET", "/api/progress/overview", { token: u.token });
     assert.ok(overview.body.easy.stories.some((s) => s.storyId === id));

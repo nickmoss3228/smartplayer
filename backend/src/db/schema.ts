@@ -152,9 +152,14 @@ export const users = pgTable(
     // The CHECKs are NEW. Mongo had nothing stopping a balance going negative;
     // the conditional-decrement in spendCurrency.js was the only guard, and a
     // guard living entirely in application code is one deploy from being wrong.
+    //
+    // Three currencies, a ladder (config/currency.js): milk is earned for
+    // everything; cream and ice-cream only by churning milk (and cream) up.
+    // Milk keeps its historical column name, bit_award, and key, bitAward.
+    // BitWord and BitPhrase were folded into it (migration 0014).
     bitAward: integer("bit_award").notNull().default(0),
-    bitWord: integer("bit_word").notNull().default(0),
-    bitPhrase: integer("bit_phrase").notNull().default(0),
+    cream: integer("cream").notNull().default(0),
+    iceCream: integer("ice_cream").notNull().default(0),
 
     // ── streak ──
     streakCurrent: integer("streak_current").notNull().default(0),
@@ -245,8 +250,8 @@ export const users = pgTable(
     uniqueIndex("users_phone_number_key").on(t.phoneNumber),
 
     check("users_bit_award_non_negative", sql`${t.bitAward} >= 0`),
-    check("users_bit_word_non_negative", sql`${t.bitWord} >= 0`),
-    check("users_bit_phrase_non_negative", sql`${t.bitPhrase} >= 0`),
+    check("users_cream_non_negative", sql`${t.cream} >= 0`),
+    check("users_ice_cream_non_negative", sql`${t.iceCream} >= 0`),
     check("users_school_stage_non_negative", sql`${t.schoolStage} >= 0`),
 
     check("users_ach_listening_time_tier", oneOf("achievement_listening_time", TIERS)),
@@ -430,6 +435,49 @@ export const userGoldenPhrase = pgTable(
     index("user_golden_phrase_user_found_idx").on(t.userId, t.foundAt),
   ],
 );
+
+// ── the penguin's house ─────────────────────────────────────────────────────
+
+/** One thing in the house: which catalog item, where on the floor grid, turned how many quarters. */
+export interface HouseEntry {
+  uid: string;
+  itemId: string;
+  x: number;
+  z: number;
+  rot: number;
+}
+
+// One row per learner, made the first time the house is read
+// (controllers/house.controller.js). The layout is checked against
+// config/houseCatalog.js on every write, so it is a small JSON document
+// rather than a table of its own: it is only ever read and written whole.
+export const userHouse = pgTable("user_house", {
+  userId: fk("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  layout: jsonb().$type<HouseEntry[]>().notNull(),
+  // The last Moscow day the penguin has had his milk for (helpers/penguinDrink.js).
+  fedThrough: date("fed_through").notNull(),
+  // The last Moscow day the fireplace keeps the house warm (it burns milk,
+  // config/houseCatalog.js FIRE); null: never lit.
+  warmThrough: date("warm_through"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
+
+// The penguin's wardrobe, one row per learner (config/wardrobeCatalog.js):
+// what he wears now and what has been bought. Replaced the voxel character
+// (users.character_*), which stays stored but is no longer shown.
+export const userPenguin = pgTable("user_penguin", {
+  userId: fk("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  // { color, hat, shoes, outfit }: item ids, null for an empty slot
+  look: jsonb().$type<{ color: string; hat: string | null; shoes: string | null; outfit: string | null }>().notNull(),
+  ownedItemIds: text("owned_item_ids").array().notNull().default(sql`'{}'::text[]`),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+});
 
 // ── progress ────────────────────────────────────────────────────────────────
 
@@ -1081,4 +1129,6 @@ export type NewPayment = typeof payment.$inferInsert;
 export type PaymentItem = typeof paymentItem.$inferSelect;
 export type AdminAuditLog = typeof adminAuditLog.$inferSelect;
 export type Feedback = typeof feedback.$inferSelect;
+export type UserHouse = typeof userHouse.$inferSelect;
+export type UserPenguin = typeof userPenguin.$inferSelect;
 export type FakePayment = typeof fakePayment.$inferSelect;

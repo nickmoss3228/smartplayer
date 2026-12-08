@@ -2,8 +2,9 @@ import React from "react";
 
 /**
  * The копилка: a jar with words inside. Drawn in react-icons' outline style
- * (24 box, round caps, currentColor) so it sits among io5 icons — it is also
- * BitWord's icon, since every new word in the jar earns one BitWord.
+ * (24 box, round caps, currentColor) so it sits among io5 icons — it used to
+ * be BitWord's icon (every new word in the jar once earned one BitWord; that
+ * coin is gone, words now pay milk).
  */
 export const JarIcon: React.FC<{ size?: number; className?: string }> = ({ size = 16, className }) => (
   <svg

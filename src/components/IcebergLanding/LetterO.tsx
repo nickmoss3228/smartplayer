@@ -4,6 +4,7 @@ import { SpeakerWaveIcon } from '@heroicons/react/24/outline';
 import { canSpeak, hush, say, type Lang } from './speech';
 import { useInView } from './useInView';
 import Outro from './Outro';
+import Rich from './Rich';
 
 /**
  * The letter "o" in Russian and in English. Russian: two sounds and one rule
@@ -229,7 +230,7 @@ export default function LetterO() {
           </article>
         </div>
 
-        <Outro>{t('iceberg.letter.outro')}</Outro>
+        <Outro><Rich text={t('iceberg.letter.outro')} /></Outro>
       </div>
     </section>
   );

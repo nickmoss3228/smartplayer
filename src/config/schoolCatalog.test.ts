@@ -324,7 +324,7 @@ describe('variant assignment', () => {
 
 describe('room economy', () => {
   it('prices everything in non-negative whole coins, in one currency', () => {
-    const currencies = ['bitAward', 'bitWord', 'bitPhrase'];
+    const currencies = ['bitAward'];
     for (const variant of SCHOOL_VARIANTS) {
       for (const spec of variant.rooms) {
         const where = `${variant.id}/${spec.id}`;
@@ -347,13 +347,10 @@ describe('room economy', () => {
     }
   });
 
-  it('spends all three currencies on every campus', () => {
-    // The whole point of per-room pricing. A variant that only ever charged
-    // BitAward would compile, pass everything else, and quietly make two
-    // currencies pointless.
+  it('prices every purchasable room in milk on every campus', () => {
     for (const variant of SCHOOL_VARIANTS) {
       const used = new Set(variant.rooms.filter((r) => !r.starter).map((r) => r.currency));
-      expect([...used].sort(), variant.id).toEqual(['bitAward', 'bitPhrase', 'bitWord']);
+      expect([...used], variant.id).toEqual(['bitAward']);
     }
   });
 

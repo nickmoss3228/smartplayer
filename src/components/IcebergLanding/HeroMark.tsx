@@ -90,7 +90,29 @@ const WAVE = (() => {
   return d;
 })();
 
-export default function HeroMark({ className = '' }: { className?: string }) {
+/** Once mode: where the glass stands full, just before everything fades (PLAY fractions 0.8 and 0.86). */
+const FULL_AT = HOLD + 0.82 * PLAY;
+/** And where it starts playing from: just before the berg begins to turn. */
+const START_AT = HOLD - 0.4;
+
+/**
+ * `play` switches to once mode (the "what to do about it" intro): the berg holds still
+ * until `play` turns true, then the turn, the glass and the pour run once and it stays
+ * on the full glass; a new `run` plays it again from the berg. Without `play` it loops as
+ * in the hero. `onFull` says when the glass is full.
+ */
+export default function HeroMark({
+  className = '',
+  play,
+  run = 0,
+  onFull,
+}: {
+  className?: string;
+  play?: boolean;
+  /** Once mode: bump it to play the turn and the pour again from the berg (the milk intro's loop). */
+  run?: number;
+  onFull?: () => void;
+}) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const still = prefersStill();
@@ -101,10 +123,46 @@ export default function HeroMark({ className = '' }: { className?: string }) {
   const still2 = `ib-mark-still-${id}`;
   const pour = `ib-mark-pour-${id}`;
 
-  // An inline SVG's clock starts with the document, so a mark mounted later would join mid-loop: start it at the berg.
+  const once = play !== undefined;
+  const fullCb = useRef(onFull);
   useEffect(() => {
-    try { svgRef.current?.setCurrentTime(0); } catch { /* no SMIL clock: nothing to reset */ }
-  }, []);
+    fullCb.current = onFull;
+  }, [onFull]);
+
+  // An inline SVG's clock starts with the document, so a mark mounted later would join mid-loop: start it at the berg.
+  // In once mode it waits there, paused, for `play`.
+  useEffect(() => {
+    const svg = svgRef.current;
+    try {
+      svg?.setCurrentTime(0);
+      if (once) svg?.pauseAnimations();
+    } catch { /* no SMIL clock: nothing to reset */ }
+  }, [once]);
+
+  // once mode: play from just before the turn, stop on the full glass
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!once || !play || !svg) return;
+    if (still) {
+      fullCb.current?.();
+      return;
+    }
+    let timer = 0;
+    try {
+      svg.setCurrentTime(START_AT);
+      svg.unpauseAnimations();
+      timer = window.setTimeout(() => {
+        try {
+          svg.setCurrentTime(FULL_AT);
+          svg.pauseAnimations();
+        } catch { /* nothing to stop */ }
+        fullCb.current?.();
+      }, (FULL_AT - START_AT) * 1000);
+    } catch {
+      fullCb.current?.();
+    }
+    return () => window.clearTimeout(timer);
+  }, [once, play, run, still]);
 
   return (
     <svg ref={svgRef} className={`ib-mark ${className}`} viewBox="0 0 100 100" aria-hidden="true" focusable="false">

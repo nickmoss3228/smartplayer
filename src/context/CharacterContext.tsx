@@ -95,7 +95,7 @@ export const CharacterProvider: React.FC<{ children: React.ReactNode }> = ({
         const data = await purchaseCharacterItem(token, itemId);
         if (seq === requestSeq.current) {
           setCharacter(data.character);
-          setWalletDirect({ bitWord: 0, bitPhrase: 0, ...wallet, bitAward: data.bitAward });
+          setWalletDirect({ cream: 0, iceCream: 0, ...wallet, bitAward: data.bitAward });
         }
         return { ok: true };
       } catch (err) {

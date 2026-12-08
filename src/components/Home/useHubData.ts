@@ -11,6 +11,8 @@
 import { useEffect, useState } from 'react';
 import { fetchAllDashboardData } from '../../services/dashboardServices';
 import { fetchSchool, type SchoolState, type WalletBalances } from '../../services/schoolServices';
+import { fetchHouse, type HouseState } from '../../services/houseServices';
+import { useWallet } from '../../context/WalletContext';
 import { fetchPublishedStory } from '../../services/storyServices';
 import { CHARACTER_COVER, type DifficultySlug } from '../../types/storyGroups';
 import type { DetailedProgressMap, OverviewData } from '../../types/Dashboard';
@@ -98,6 +100,35 @@ export const useHubSchool = () => {
       alive = false;
     };
   }, []);
+
+  return { ...state, failed };
+};
+
+export const useHubHouse = () => {
+  const [state, setState] = useState<{ house: HouseState; wallet: WalletBalances } | null>(null);
+  const [failed, setFailed] = useState(false);
+  // reading the house lets the penguin drink, so the balance in the navbar changes too
+  const { setWalletDirect } = useWallet();
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const t = token();
+      if (!t) return;
+      try {
+        const res = await fetchHouse(t);
+        if (!alive) return;
+        setState({ house: res.house, wallet: res.wallet });
+        setWalletDirect(res.wallet);
+      } catch {
+        // The card falls back to a plain way in.
+        if (alive) setFailed(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [setWalletDirect]);
 
   return { ...state, failed };
 };

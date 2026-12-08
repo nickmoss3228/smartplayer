@@ -103,7 +103,7 @@ export default function Speed() {
         </div>
 
         <Outro>
-          <Trans t={t} i18nKey="iceberg.speed.total" components={{ hi: <span className="ib-sp-ratio" /> }} values={{
+          <Trans t={t} i18nKey="iceberg.speed.total" components={{ hi: <span className="ib-sp-ratio" />, b: <b /> }} values={{
             ru: t('iceberg.speed.syllables', { count: TOTAL_RU }),
             en: t('iceberg.speed.syllables', { count: TOTAL_EN }),
             ratio: (TOTAL_RU / TOTAL_EN).toFixed(2),

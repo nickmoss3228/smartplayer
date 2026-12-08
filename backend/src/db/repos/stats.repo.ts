@@ -44,7 +44,7 @@ export interface LearnerSummary {
     listeningSeconds: number;
     byDifficulty: Record<Difficulty, { learners: number; parts: number }>;
   };
-  wallet: { bitAward: number; bitWord: number; bitPhrase: number };
+  wallet: { bitAward: number; cream: number; iceCream: number };
   onboarding: {
     englishLevel: Record<string, number>;
     listeningExperience: Record<string, number>;
@@ -81,8 +81,8 @@ export async function learnerSummary(tx: Tx = db()): Promise<LearnerSummary> {
         count(*) filter (where last_active_at > now() - interval '30 days') as active_last_30,
         coalesce(sum(total_listening_seconds), 0)                      as listening_seconds,
         coalesce(sum(bit_award), 0)                                    as bit_award,
-        coalesce(sum(bit_word), 0)                                     as bit_word,
-        coalesce(sum(bit_phrase), 0)                                   as bit_phrase
+        coalesce(sum(cream), 0)                                        as cream,
+        coalesce(sum(ice_cream), 0)                                    as ice_cream
       from users
     `)
   ).rows[0] as Record<string, unknown>;
@@ -174,7 +174,7 @@ export async function learnerSummary(tx: Tx = db()): Promise<LearnerSummary> {
       listeningSeconds: n(users.listening_seconds),
       byDifficulty,
     },
-    wallet: { bitAward: n(users.bit_award), bitWord: n(users.bit_word), bitPhrase: n(users.bit_phrase) },
+    wallet: { bitAward: n(users.bit_award), cream: n(users.cream), iceCream: n(users.ice_cream) },
     onboarding: { englishLevel: counts(levels), listeningExperience: counts(experience) },
     signupsByDay: signups.map((s) => ({ day: s.day, count: n(s.count) })),
   };

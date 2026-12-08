@@ -12,7 +12,7 @@ import { LEGACY_VOCAB_KEYS as VOCAB_KEY_SET } from "../../src/config/vocabKeys.j
 const LEGACY_VOCAB_KEYS = [...VOCAB_KEY_SET];
 import { SHOP_CATALOG as SHOP_ITEMS } from "../../src/config/shopCatalog.js";
 import { CHARACTER_CATALOG as CHARACTER_ITEMS } from "../../src/config/characterCatalog.js";
-import { PHRASE_REPEAT_DAILY_BITPHRASE_CAP, QUIZ_PASS_BITAWARD } from "../../src/config/currency.js";
+import { PHRASE_REPEAT_DAILY_MILK_CAP, QUIZ_PASS_BITAWARD } from "../../src/config/currency.js";
 import { grantPhraseRepeat, resetPhraseRepeatCap } from "../../src/helpers/phraseRepeatCap.js";
 import {
   buyBlocker,
@@ -331,18 +331,18 @@ describe("guest progress migration", () => {
 describe("vocabulary and phrase rewards", () => {
   const words = LEGACY_VOCAB_KEYS.slice(0, 4);
 
-  it("pays one BitWord per newly learned known word and ignores invented ones", async () => {
+  it("pays one glass of milk per newly learned known word and ignores invented ones", async () => {
     const u = await registerUser();
     const res = await api("POST", "/api/progress/vocab-complete", {
       token: u.token,
       body: { words: [...words, words[0].toUpperCase(), "definitely-not-a-real-key-xyz"] },
     });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.wallet.bitWord, words.length);
+    assert.equal(res.body.wallet.bitAward, words.length);
     assert.equal(res.body.learnedWords.length, words.length);
 
     const again = await api("POST", "/api/progress/vocab-complete", { token: u.token, body: { words } });
-    assert.equal(again.body.wallet.bitWord, words.length, "re-submitting learned words paid again");
+    assert.equal(again.body.wallet.bitAward, words.length, "re-submitting learned words paid again");
 
     const learned = await api("GET", "/api/progress/vocab-learned", { token: u.token });
     assert.deepEqual([...learned.body.learnedWords].sort(), [...words].sort());
@@ -355,7 +355,7 @@ describe("vocabulary and phrase rewards", () => {
         api("POST", "/api/progress/vocab-complete", { token: u.token, body: { words } }),
       ),
     );
-    assert.equal((await userRow(u.id)).bitWord, words.length);
+    assert.equal((await userRow(u.id)).bitAward, words.length);
   });
 
   it("refuses malformed word lists", async () => {
@@ -370,10 +370,10 @@ describe("vocabulary and phrase rewards", () => {
     const u = await registerUser();
     const once = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 1 } });
     const thrice = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 3 } });
-    assert.equal(once.body.wallet.bitPhrase, 0);
-    assert.equal(thrice.body.wallet.bitPhrase, 2);
-    assert.equal(once.body.bitPhraseAwarded, 0);
-    assert.equal(thrice.body.bitPhraseAwarded, 2);
+    assert.equal(once.body.wallet.bitAward, 0);
+    assert.equal(thrice.body.wallet.bitAward, 2);
+    assert.equal(once.body.milkAwarded, 0);
+    assert.equal(thrice.body.milkAwarded, 2);
     for (const repeatCount of [0, 4, "2", null]) {
       const res = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount } });
       assert.equal(res.status, 400);
@@ -384,16 +384,16 @@ describe("vocabulary and phrase rewards", () => {
     resetPhraseRepeatCap();
     const u = await registerUser();
     // The API runs in this process, so the cap can be filled through the helper.
-    grantPhraseRepeat(u.id, PHRASE_REPEAT_DAILY_BITPHRASE_CAP - 1);
+    grantPhraseRepeat(u.id, PHRASE_REPEAT_DAILY_MILK_CAP - 1);
 
     const partial = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 3 } });
-    assert.equal(partial.body.bitPhraseAwarded, 1);
-    assert.equal(partial.body.wallet.bitPhrase, 1);
+    assert.equal(partial.body.milkAwarded, 1);
+    assert.equal(partial.body.wallet.bitAward, 1);
 
     const capped = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 3 } });
     assert.equal(capped.status, 200);
-    assert.equal(capped.body.bitPhraseAwarded, 0);
-    assert.equal(capped.body.wallet.bitPhrase, 1);
+    assert.equal(capped.body.milkAwarded, 0);
+    assert.equal(capped.body.wallet.bitAward, 1);
     resetPhraseRepeatCap();
   });
 
@@ -654,7 +654,7 @@ describe("school", () => {
     const broke = await api("POST", "/api/progress/school/rooms", { token: u.token, body: { roomId: spec.id } });
     assert.equal(broke.status, 400);
 
-    await fundWallet(u.id, { bitAward: 5000, bitWord: 5000, bitPhrase: 5000 });
+    await fundWallet(u.id, { bitAward: 5000 });
     const results = await Promise.all(
       Array.from({ length: 6 }, () =>
         api("POST", "/api/progress/school/rooms", { token: u.token, body: { roomId: spec.id } }),
@@ -671,7 +671,7 @@ describe("school", () => {
   it("refuses unknown rooms, rooms whose parent is unbuilt, and bodies with no room", async () => {
     const u = await registerUser();
     await api("GET", "/api/progress/school", { token: u.token });
-    await fundWallet(u.id, { bitAward: 5000, bitWord: 5000, bitPhrase: 5000 });
+    await fundWallet(u.id, { bitAward: 5000 });
     const row = await userRow(u.id);
     const variant = getVariant(row.schoolVariantId);
     const locked = variant.rooms.find((r) => buyBlocker(variant.id, row.schoolOwnedRoomIds, r.id) === "locked");
@@ -702,7 +702,7 @@ describe("school", () => {
     await api("GET", "/api/progress/school", { token: u.token });
     const variantId = (await userRow(u.id)).schoolVariantId;
     await setUserColumns(u.id, { schoolOwnedRoomIds: wayTo(variantId, "lobby") });
-    await fundWallet(u.id, { bitAward: 5000, bitWord: 5000, bitPhrase: 5000 });
+    await fundWallet(u.id, { bitAward: 5000 });
 
     // Never sold on its own: before reception there is no way in to it.
     const early = await api("POST", "/api/progress/school/rooms", { token: u.token, body: { roomId: "forecourt" } });
@@ -717,8 +717,6 @@ describe("school", () => {
     const row = await userRow(u.id);
     assert.ok(row.schoolOwnedRoomIds.includes("forecourt"), "the forecourt was not stored");
     assert.equal(row[lobby.currency], 5000 - lobby.price, "charged for more than reception");
-    // bitPhrase untouched: the forecourt used to be priced in it.
-    if (lobby.currency !== "bitPhrase") assert.equal(row.bitPhrase, 5000);
   });
 
   it("gives an old save its forecourt, and will not sell it twice", async () => {
@@ -727,19 +725,19 @@ describe("school", () => {
     const variantId = (await userRow(u.id)).schoolVariantId;
     // Bought reception before the forecourt came with it.
     await setUserColumns(u.id, { schoolOwnedRoomIds: [...wayTo(variantId, "lobby"), "lobby"] });
-    await fundWallet(u.id, { bitPhrase: 5000 });
+    await fundWallet(u.id, { bitAward: 5000 });
 
     const school = (await api("GET", "/api/progress/school", { token: u.token })).body.school;
     assert.ok(school.ownedRoomIds.includes("forecourt"));
     const again = await api("POST", "/api/progress/school/rooms", { token: u.token, body: { roomId: "forecourt" } });
     assert.equal(again.status, 409);
-    assert.equal((await userRow(u.id)).bitPhrase, 5000);
+    assert.equal((await userRow(u.id)).bitAward, 5000);
   });
 
   it("buys an outside style once, at the catalog price, and puts it on", async () => {
     const u = await registerUser();
     await api("GET", "/api/progress/school", { token: u.token });
-    await fundWallet(u.id, { bitAward: 5000, bitWord: 5000, bitPhrase: 5000 });
+    await fundWallet(u.id, { bitAward: 5000 });
     const brick = getExteriorStyle("red-brick");
 
     const results = await Promise.all(
@@ -771,7 +769,7 @@ describe("school", () => {
     assert.equal(broke.status, 400, "bought with a price the client named");
     const after = await userRow(u.id);
     assert.deepEqual(after.schoolExteriorOwned, []);
-    assert.equal(after.bitWord, before.bitWord);
+    assert.equal(after.bitAward, before.bitAward);
   });
 
   it("wears only what is free or already bought, and swapping back costs nothing", async () => {
@@ -783,7 +781,7 @@ describe("school", () => {
     assert.equal((await look({ roofId: "flat" })).status, 200);
     assert.equal((await look({ roomId: "classroom", facadeId: "plaster" })).status, 400, "a room has no outside");
 
-    await fundWallet(u.id, { bitWord: 1000 });
+    await fundWallet(u.id, { bitAward: 1000 });
     assert.equal(
       (await api("POST", "/api/progress/school/exterior", { token: u.token, body: { styleId: "solar" } })).status,
       200,
@@ -792,7 +790,7 @@ describe("school", () => {
     const back = await look({ roofId: "solar" });
     assert.equal(back.status, 200);
     assert.equal(back.body.school.exterior.roofId, "solar");
-    assert.equal((await userRow(u.id)).bitWord, 1000 - getExteriorStyle("solar").price, "charged twice");
+    assert.equal((await userRow(u.id)).bitAward, 1000 - getExteriorStyle("solar").price, "charged twice");
   });
 
   it("names the school, refuses what will not fit on the sign, and shows it to visitors", async () => {
@@ -924,7 +922,7 @@ describe("profile and search", () => {
 describe("wallet", () => {
   it("starts empty and is private", async () => {
     const u = await registerUser();
-    assert.deepEqual(await wallet(u), { bitAward: 0, bitWord: 0, bitPhrase: 0 });
+    assert.deepEqual(await wallet(u), { bitAward: 0, cream: 0, iceCream: 0 });
     assert.equal((await api("GET", "/api/progress/wallet")).status, 401);
   });
 });

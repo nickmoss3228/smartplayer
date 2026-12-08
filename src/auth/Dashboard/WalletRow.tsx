@@ -38,10 +38,10 @@ const WalletRow: React.FC<WalletRowProps> = ({ compact = false }) => {
         className="flex flex-wrap items-center gap-2"
         aria-label={t("dashboard.wallet.title")}
       >
-        {CURRENCIES.map(({ key, label, icon: Icon, chipClasses }) => (
+        {CURRENCIES.map(({ key, labelKey, icon: Icon, chipClasses }) => (
           <li
             key={key}
-            title={label}
+            title={t(labelKey)}
             className={`flex items-center gap-1.5 h-9 pl-2 pr-3 rounded-[3px] ${chipClasses}`}
           >
             <Icon size={16} />
@@ -53,7 +53,7 @@ const WalletRow: React.FC<WalletRowProps> = ({ compact = false }) => {
               </span>
             )}
             {/* The name in ink: the currency tints are too light for small text. */}
-            <span className="text-[13px] font-semibold text-ink/80">{label}</span>
+            <span className="text-[13px] font-semibold text-ink/80">{t(labelKey)}</span>
           </li>
         ))}
       </ul>
@@ -82,7 +82,7 @@ const WalletRow: React.FC<WalletRowProps> = ({ compact = false }) => {
         {t("dashboard.wallet.title")}
       </h2>
       <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        {CURRENCIES.map(({ key, label, icon: Icon, chipClasses }) => (
+        {CURRENCIES.map(({ key, labelKey, icon: Icon, chipClasses }) => (
           <div
             key={key}
             className="bg-white rounded-card p-4 sm:p-5 flex flex-col gap-2
@@ -94,7 +94,7 @@ const WalletRow: React.FC<WalletRowProps> = ({ compact = false }) => {
             <p className="text-2xl sm:text-3xl font-extrabold text-black tracking-tight">
               {wallet?.[key] ?? 0}
             </p>
-            <span className="text-xs font-semibold text-black/50">{label}</span>
+            <span className="text-xs font-semibold text-black/50">{t(labelKey)}</span>
           </div>
         ))}
       </div>

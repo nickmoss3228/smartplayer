@@ -50,9 +50,9 @@
     },
     "coins": {
       "title": "Coins in circulation",
-      "award": "Award",
-      "word": "Word",
-      "phrase": "Phrase"
+      "award": "Milk",
+      "cream": "Cream",
+      "iceCream": "Ice-cream"
     },
     "onboarding": {
       "englishLevel": "English level",

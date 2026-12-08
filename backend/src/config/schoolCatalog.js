@@ -8,12 +8,9 @@
 // no per-slot placement: each room has exactly one authored home, and buying it
 // puts it there.
 //
-// Each room is priced in exactly ONE currency, by what the room is for:
-//
-//   bitAward  — the fabric of the school. The corridor, and every classroom.
-//   bitWord   — rooms you go to in order to read and listen: library, listening
-//               lab, assembly hall, reception.
-//   bitPhrase — rooms you go to in order to talk: courtyard, cafeteria, gym.
+// Every room is priced in milk (bitAward). Rooms used to be priced in BitWord
+// or BitPhrase by what they were for; those coins were folded into milk
+// (2026-12-06), and the prices kept their numbers.
 //
 // The forecourt costs nothing: it comes with reception (see `bundledWith`).
 //
@@ -103,24 +100,24 @@ const VARIANT_COURTYARD = {
         { when: ["classroomD", "musicRoom"], rect: { x: 28, z: 8, w: 9, d: 3 } },
       ],
     }),
-    room("library", "library", "bitWord", 30, { x: 12, z: 0, w: 7, d: 8 }),
-    room("lab", "lab", "bitWord", 120, { x: 0, z: 11, w: 8, d: 6 }),
-    room("courtyard", "courtyard", "bitPhrase", 60, { x: 8, z: 11, w: 11, d: 9 }, { outdoor: true }),
-    room("hall", "hall", "bitWord", 220, { x: -13, z: 0, w: 13, d: 11 }),
-    room("lobby", "lobby", "bitWord", 70, { x: 0, z: 17, w: 8, d: 7 }),
-    room("forecourt", "forecourt", "bitPhrase", 0, { x: 0, z: 24, w: 8, d: 4 }, { outdoor: true, bundledWith: "lobby" }),
+    room("library", "library", "bitAward", 30, { x: 12, z: 0, w: 7, d: 8 }),
+    room("lab", "lab", "bitAward", 120, { x: 0, z: 11, w: 8, d: 6 }),
+    room("courtyard", "courtyard", "bitAward", 60, { x: 8, z: 11, w: 11, d: 9 }, { outdoor: true }),
+    room("hall", "hall", "bitAward", 220, { x: -13, z: 0, w: 13, d: 11 }),
+    room("lobby", "lobby", "bitAward", 70, { x: 0, z: 17, w: 8, d: 7 }),
+    room("forecourt", "forecourt", "bitAward", 0, { x: 0, z: 24, w: 8, d: 4 }, { outdoor: true, bundledWith: "lobby" }),
     room("classroomB", "classroom", "bitAward", 420, { x: 19, z: 0, w: 9, d: 8 }),
-    room("cafeteria", "cafeteria", "bitPhrase", 160, { x: -13, z: 11, w: 13, d: 12 }),
+    room("cafeteria", "cafeteria", "bitAward", 160, { x: -13, z: 11, w: 13, d: 12 }),
     room("classroomC", "classroom", "bitAward", 700, { x: -24, z: 0, w: 11, d: 11 }),
-    room("gym", "gym", "bitPhrase", 200, { x: 8, z: 20, w: 11, d: 10 }),
+    room("gym", "gym", "bitAward", 200, { x: 8, z: 20, w: 11, d: 10 }),
     // The second ring. East of the courtyard and south of the cafeteria, plus
     // one classroom out past the north row on either side.
-    room("archive", "library", "bitWord", 450, { x: 19, z: 11, w: 9, d: 7 }),
-    room("staffRoom", "staff", "bitPhrase", 220, { x: 19, z: 18, w: 9, d: 7 }),
-    room("musicRoom", "music", "bitPhrase", 300, { x: 28, z: 11, w: 9, d: 8 }),
+    room("archive", "library", "bitAward", 450, { x: 19, z: 11, w: 9, d: 7 }),
+    room("staffRoom", "staff", "bitAward", 220, { x: 19, z: 18, w: 9, d: 7 }),
+    room("musicRoom", "music", "bitAward", 300, { x: 28, z: 11, w: 9, d: 8 }),
     room("office", "office", "bitAward", 550, { x: 28, z: 19, w: 9, d: 6 }),
-    room("studyHall", "library", "bitWord", 800, { x: -24, z: 11, w: 11, d: 9 }),
-    room("garden", "garden", "bitPhrase", 380, { x: -13, z: 23, w: 13, d: 8 }, { outdoor: true }),
+    room("studyHall", "library", "bitAward", 800, { x: -24, z: 11, w: 11, d: 9 }),
+    room("garden", "garden", "bitAward", 380, { x: -13, z: 23, w: 13, d: 8 }, { outdoor: true }),
     room("classroomD", "classroom", "bitAward", 850, { x: 28, z: 0, w: 9, d: 8 }),
     // Its north wall is the study hall, so its board hangs on the WEST wall
     // instead — the first room in the catalog to need boardFrameOf.
@@ -183,24 +180,24 @@ const VARIANT_QUAD = {
         { when: ["classroomD"], rect: { x: 31, z: 8, w: 10, d: 3 } },
       ],
     }),
-    room("library", "library", "bitWord", 30, { x: 12, z: 0, w: 8, d: 8 }),
-    room("lab", "lab", "bitWord", 120, { x: 12, z: 11, w: 8, d: 7 }),
-    room("courtyard", "courtyard", "bitPhrase", 60, { x: 0, z: 11, w: 12, d: 10 }, { outdoor: true }),
-    room("hall", "hall", "bitWord", 220, { x: -12, z: 0, w: 12, d: 8 }),
-    room("lobby", "lobby", "bitWord", 70, { x: 0, z: 21, w: 12, d: 7 }),
-    room("forecourt", "forecourt", "bitPhrase", 0, { x: 0, z: 28, w: 12, d: 4 }, { outdoor: true, bundledWith: "lobby" }),
+    room("library", "library", "bitAward", 30, { x: 12, z: 0, w: 8, d: 8 }),
+    room("lab", "lab", "bitAward", 120, { x: 12, z: 11, w: 8, d: 7 }),
+    room("courtyard", "courtyard", "bitAward", 60, { x: 0, z: 11, w: 12, d: 10 }, { outdoor: true }),
+    room("hall", "hall", "bitAward", 220, { x: -12, z: 0, w: 12, d: 8 }),
+    room("lobby", "lobby", "bitAward", 70, { x: 0, z: 21, w: 12, d: 7 }),
+    room("forecourt", "forecourt", "bitAward", 0, { x: 0, z: 28, w: 12, d: 4 }, { outdoor: true, bundledWith: "lobby" }),
     room("classroomB", "classroom", "bitAward", 420, { x: 20, z: 0, w: 9, d: 8 }),
-    room("cafeteria", "cafeteria", "bitPhrase", 160, { x: -12, z: 11, w: 12, d: 10 }),
+    room("cafeteria", "cafeteria", "bitAward", 160, { x: -12, z: 11, w: 12, d: 10 }),
     room("classroomC", "classroom", "bitAward", 700, { x: -24, z: 0, w: 12, d: 8 }),
-    room("gym", "gym", "bitPhrase", 200, { x: 20, z: 11, w: 11, d: 10 }),
+    room("gym", "gym", "bitAward", 200, { x: 20, z: 11, w: 11, d: 10 }),
     // The second ring hangs off the row below the corridor, and the west end
     // steps down past classroomC.
-    room("archive", "library", "bitWord", 450, { x: 12, z: 18, w: 8, d: 8 }),
-    room("staffRoom", "staff", "bitPhrase", 220, { x: -12, z: 21, w: 12, d: 8 }),
-    room("musicRoom", "music", "bitPhrase", 300, { x: 20, z: 21, w: 11, d: 8 }),
+    room("archive", "library", "bitAward", 450, { x: 12, z: 18, w: 8, d: 8 }),
+    room("staffRoom", "staff", "bitAward", 220, { x: -12, z: 21, w: 12, d: 8 }),
+    room("musicRoom", "music", "bitAward", 300, { x: 20, z: 21, w: 11, d: 8 }),
     room("office", "office", "bitAward", 550, { x: 20, z: 29, w: 11, d: 7 }),
-    room("studyHall", "library", "bitWord", 800, { x: -24, z: 8, w: 12, d: 8 }),
-    room("garden", "garden", "bitPhrase", 380, { x: 12, z: 28, w: 8, d: 8 }, { outdoor: true }),
+    room("studyHall", "library", "bitAward", 800, { x: -24, z: 8, w: 12, d: 8 }),
+    room("garden", "garden", "bitAward", 380, { x: 12, z: 28, w: 8, d: 8 }, { outdoor: true }),
     room("classroomD", "classroom", "bitAward", 850, { x: 31, z: 0, w: 10, d: 8 }),
     // Board on the WEST wall: the study hall is pressed against its north side.
     room("classroomE", "classroom", "bitAward", 1000, { x: -24, z: 16, w: 12, d: 8 }),
@@ -252,23 +249,23 @@ const VARIANT_TERRACE = {
     room("corridor", "corridor", "bitAward", 20, { x: -9, z: 8, w: 21, d: 3 }, {
       grows: [{ when: ["hall", "cafeteria"], rect: { x: 12, z: 8, w: 13, d: 3 } }],
     }),
-    room("library", "library", "bitWord", 30, { x: -9, z: 0, w: 9, d: 8 }),
-    room("lab", "lab", "bitWord", 120, { x: -9, z: 11, w: 9, d: 7 }),
-    room("courtyard", "courtyard", "bitPhrase", 60, { x: 0, z: 11, w: 12, d: 9 }, { outdoor: true }),
-    room("hall", "hall", "bitWord", 220, { x: 12, z: 0, w: 13, d: 8 }),
-    room("lobby", "lobby", "bitWord", 70, { x: 0, z: 20, w: 12, d: 7 }),
-    room("forecourt", "forecourt", "bitPhrase", 0, { x: 0, z: 27, w: 12, d: 4 }, { outdoor: true, bundledWith: "lobby" }),
+    room("library", "library", "bitAward", 30, { x: -9, z: 0, w: 9, d: 8 }),
+    room("lab", "lab", "bitAward", 120, { x: -9, z: 11, w: 9, d: 7 }),
+    room("courtyard", "courtyard", "bitAward", 60, { x: 0, z: 11, w: 12, d: 9 }, { outdoor: true }),
+    room("hall", "hall", "bitAward", 220, { x: 12, z: 0, w: 13, d: 8 }),
+    room("lobby", "lobby", "bitAward", 70, { x: 0, z: 20, w: 12, d: 7 }),
+    room("forecourt", "forecourt", "bitAward", 0, { x: 0, z: 27, w: 12, d: 4 }, { outdoor: true, bundledWith: "lobby" }),
     room("classroomB", "classroom", "bitAward", 420, { x: 25, z: 0, w: 9, d: 8 }),
-    room("cafeteria", "cafeteria", "bitPhrase", 160, { x: 12, z: 11, w: 13, d: 9 }),
+    room("cafeteria", "cafeteria", "bitAward", 160, { x: 12, z: 11, w: 13, d: 9 }),
     room("classroomC", "classroom", "bitAward", 700, { x: -21, z: 0, w: 12, d: 8 }),
-    room("gym", "gym", "bitPhrase", 200, { x: 12, z: 20, w: 13, d: 10 }),
+    room("gym", "gym", "bitAward", 200, { x: 12, z: 20, w: 13, d: 10 }),
     // The street keeps running east, and the west end steps down past the lab.
-    room("archive", "library", "bitWord", 450, { x: -9, z: 18, w: 9, d: 8 }),
-    room("staffRoom", "staff", "bitPhrase", 220, { x: 25, z: 11, w: 11, d: 8 }),
-    room("musicRoom", "music", "bitPhrase", 300, { x: 25, z: 19, w: 11, d: 8 }),
+    room("archive", "library", "bitAward", 450, { x: -9, z: 18, w: 9, d: 8 }),
+    room("staffRoom", "staff", "bitAward", 220, { x: 25, z: 11, w: 11, d: 8 }),
+    room("musicRoom", "music", "bitAward", 300, { x: 25, z: 19, w: 11, d: 8 }),
     room("office", "office", "bitAward", 550, { x: 25, z: 27, w: 11, d: 7 }),
-    room("studyHall", "library", "bitWord", 800, { x: -21, z: 8, w: 12, d: 8 }),
-    room("garden", "garden", "bitPhrase", 380, { x: -9, z: 26, w: 9, d: 8 }, { outdoor: true }),
+    room("studyHall", "library", "bitAward", 800, { x: -21, z: 8, w: 12, d: 8 }),
+    room("garden", "garden", "bitAward", 380, { x: -9, z: 26, w: 9, d: 8 }, { outdoor: true }),
     room("classroomD", "classroom", "bitAward", 850, { x: 34, z: 0, w: 12, d: 8 }),
     // Board on the WEST wall: the study hall is pressed against its north side.
     room("classroomE", "classroom", "bitAward", 1000, { x: -21, z: 16, w: 12, d: 8 }),
@@ -660,22 +657,22 @@ const style = (id, slot, currency, price) => ({ id, slot, currency, price });
 export const EXTERIOR_STYLES = [
   style("plaster", "facade", "bitAward", 0),
   style("white-render", "facade", "bitAward", 150),
-  style("terracotta", "facade", "bitPhrase", 250),
-  style("red-brick", "facade", "bitWord", 300),
-  style("yellow-brick", "facade", "bitWord", 300),
-  style("timber", "facade", "bitPhrase", 350),
+  style("terracotta", "facade", "bitAward", 250),
+  style("red-brick", "facade", "bitAward", 300),
+  style("yellow-brick", "facade", "bitAward", 300),
+  style("timber", "facade", "bitAward", 350),
   style("stone", "facade", "bitAward", 450),
 
   style("flat", "roof", "bitAward", 0),
   style("gravel", "roof", "bitAward", 150),
-  style("green", "roof", "bitPhrase", 350),
-  style("solar", "roof", "bitWord", 400),
+  style("green", "roof", "bitAward", 350),
+  style("solar", "roof", "bitAward", 400),
   style("red-tile", "roof", "bitAward", 500),
-  style("slate", "roof", "bitWord", 500),
+  style("slate", "roof", "bitAward", 500),
 
   style("white", "trim", "bitAward", 0),
-  style("navy", "trim", "bitWord", 80),
-  style("forest", "trim", "bitPhrase", 80),
+  style("navy", "trim", "bitAward", 80),
+  style("forest", "trim", "bitAward", 80),
   style("oxblood", "trim", "bitAward", 100),
 ];
 

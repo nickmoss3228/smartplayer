@@ -1,4 +1,4 @@
-import { lazy, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowDownIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/24/outline';
@@ -17,6 +17,8 @@ import Fish from './Fish';
 import Lazy3D, { prefersStill } from './Lazy3D';
 import StickyCta from './StickyCta';
 import HeroMark from './HeroMark';
+import DivingPenguin from './DivingPenguin';
+import penguinStill from '../Mascot/penguin-sit-still.webp';
 import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
 
 // three.js scenes, in their own chunks: fetched only when the first one nears the screen
@@ -147,6 +149,8 @@ export default function IcebergLanding() {
   const sections = [<LetterO key="letter" />, <Speed key="speed" />, <Perception key="perception" />, <Linking key="linking" />];
   const rootRef = useRef<HTMLDivElement>(null);
   const { heroClass, bergReady } = useHeroIntro();
+  const [penguinLive, setPenguinLive] = useState(false);
+  const onPenguinLive = useCallback((live: boolean) => setPenguinLive(live), []);
 
   // Pause every band that is off screen (.dv-idle in the CSS), so the page never animates more than what is in view.
   useEffect(() => {
@@ -190,8 +194,13 @@ export default function IcebergLanding() {
             <ArrowRightIcon aria-hidden="true" />
           </Link>
         </div>
-        <div className="ib-berg-wrap">
-          <Iceberg ready={bergReady} />
+        {/* the penguin sits on the berg's side until the reader scrolls on: then he dives and goes down out of sight */}
+        <div className="ib-berg-wrap dv-room">
+          <div className="dv-perch">
+            <Iceberg ready={bergReady} />
+            {/* still, until the live one takes over (and for good under reduced motion) */}
+            <img className={`dv-perch-still${penguinLive ? ' off' : ''}`} src={penguinStill} alt="" aria-hidden="true" draggable={false} />
+          </div>
         </div>
         <div className="ib-wrap ib-hero-foot">
           <a href="#ib-letter-title" className="ib-down">
@@ -203,6 +212,7 @@ export default function IcebergLanding() {
 
       <LayerBar stops={layers} colors={WATER} label={t('iceberg.berg.listening')} until=".dv-ascent" />
       <StickyCta label={t('iceberg.cta.button')} />
+      <DivingPenguin onLive={onPenguinLive} />
 
       {sections.map((section, i) => (
         <div key={LAYER_KEYS[i]}>
