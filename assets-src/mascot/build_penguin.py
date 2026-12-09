@@ -1052,6 +1052,9 @@ def main():
             if ob.name.startswith("wear_") and ob.name.split("_")[1] in penguin_wardrobe.HATS:
                 for hair in ("Hair_C", "Hair_L", "Hair_R"):
                     bpy.data.objects[hair].hide_render = True
+            if ob.name.split("_")[1] in penguin_wardrobe.SHOES:   # shoes hide his bare feet, as in the app
+                for foot in ("Foot_L", "Foot_R"):
+                    bpy.data.objects[foot].hide_render = True
     views = set(v for v in args.views.split(",") if v)
     if "expressions" in views:
         penguin_rig.expression_sheet(arm, out, args.scale)

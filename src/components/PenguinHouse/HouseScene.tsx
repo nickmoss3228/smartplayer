@@ -1,14 +1,15 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import houseUrl from './house.glb?url';
 import { makeClay } from '../Mascot/clayMaterials';
-import { Penguin } from '../Mascot/MascotScene';
 import { footprint, getHouseItem, type HouseEntry } from '../../config/houseCatalog';
 import type { MascotAction, MascotExpression } from '../Mascot/mascotClips';
 import type { PenguinLook } from '../../config/wardrobeCatalog';
 import { CELL, GHOST, ROOM, cellAt, entryWorld, fits, penguinSpot } from './houseGrid';
+import { isSeat, nearestFree, nearestSeat } from './houseWalk';
+import WalkingPenguin, { type WalkGoal } from './WalkingPenguin';
 
 /**
  * The penguin's house in 3D: the room and everything in the layout, from
@@ -243,6 +244,11 @@ function House(props: HouseSceneProps) {
 
   const picked = layout.find((e) => e.uid === selected) ?? null;
   const spot = penguinSpot(layout.filter((e) => e.uid !== GHOST));
+  // where a tap sent him (n: a new tap on the same place still counts); forgotten while editing
+  const [goal, setGoal] = useState<WalkGoal | null>(null);
+  useEffect(() => {
+    if (editing) setGoal(null);
+  }, [editing]);
   // in here he casts a real shadow like everything else (his own oval assumes he stands at the scene's origin)
   const penguinRef = useRef<THREE.Group>(null);
   const penguinReady = useCallback(() => {
@@ -286,7 +292,18 @@ function House(props: HouseSceneProps) {
       <primitive object={room} onClick={(e: ThreeEvent<MouseEvent>) => editing && e.delta < 6 && onSelect(null)} />
 
       {/* under everything: catches the drags (and a tap on bare floor lets go of the picked thing) */}
-      <mesh rotation-x={-Math.PI / 2} position={[ROOM.w / 2, 0.001, ROOM.d / 2]} onPointerMove={dragTo} visible={false}>
+      <mesh
+        rotation-x={-Math.PI / 2}
+        position={[ROOM.w / 2, 0.001, ROOM.d / 2]}
+        onPointerMove={dragTo}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          // looking round the room: a tap on the floor sends him there
+          if (editing || e.delta > 6) return;
+          const cell = nearestFree(layout, { x: e.point.x / CELL, z: e.point.z / CELL });
+          if (cell) setGoal((g) => ({ kind: 'floor', cell, n: (g?.n ?? 0) + 1 }));
+        }}
+        visible={false}
+      >
         <planeGeometry args={[60, 60]} />
         <meshBasicMaterial />
       </mesh>
@@ -315,25 +332,32 @@ function House(props: HouseSceneProps) {
             }}
             onTap={(e) => {
               e.stopPropagation();
-              if (!editing && entry.itemId === 'fridge') onFridge();
+              if (editing || e.delta > 6) return;
+              if (entry.itemId === 'fridge') return onFridge();
+              // a seat: he goes and sits on it; anything else: he walks up to it
+              const near = { x: e.point.x / CELL, z: e.point.z / CELL };
+              const seat = isSeat(entry.itemId) ? nearestSeat(layout, entry, near) : null;
+              if (seat) return setGoal((g) => ({ kind: 'seat', seat, n: (g?.n ?? 0) + 1 }));
+              const cell = nearestFree(layout, near);
+              if (cell) setGoal((g) => ({ kind: 'floor', cell, n: (g?.n ?? 0) + 1 }));
             }}
           />
         );
       })}
 
       {spot && !editing && (
-        <group
-          ref={penguinRef}
-          position={[(spot.x + 0.5) * CELL, 0, (spot.z + 0.5) * CELL]}
-          rotation-y={Math.atan2(SHOTS.inside.eye[0] - (spot.x + 0.5) * CELL, SHOTS.inside.eye[2] - (spot.z + 0.5) * CELL)}
+        <WalkingPenguin
+          home={spot}
+          layout={layout}
+          goal={goal}
+          penguin={penguin}
+          look={look}
+          onTap={onPenguinTap}
+          onReady={penguinReady}
+          groupRef={penguinRef}
           scale={PENGUIN_SCALE}
-          onClick={(e) => {
-            e.stopPropagation();
-            onPenguinTap();
-          }}
-        >
-          <Penguin {...penguin} look={look} still={false} shadow={false} onReady={penguinReady} />
-        </group>
+          lookAt={[SHOTS.inside.eye[0], SHOTS.inside.eye[2]]}
+        />
       )}
     </>
   );
