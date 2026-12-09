@@ -2,7 +2,7 @@
 //
 // The hub's way into the penguin's house: a miniature of his cabin (a Blender
 // render, house_mini in assets-src/mascot/build_house.py), the penguin in
-// front of it, and the glasses of milk left in the fridge. A tap anywhere opens /house. When the fridge is
+// front of it (HomePenguin: he greets the learner and keeps busy), and the glasses of milk left in the fridge. A tap anywhere opens /house. When the fridge is
 // empty he is sad and the card says so, with one way to a story to earn milk.
 //
 // A card with a link inside a link is invalid HTML, so the card is a box with
@@ -12,8 +12,9 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IoChevronForward, IoHeadsetOutline, IoTimeOutline } from 'react-icons/io5';
-import Mascot from '../Mascot/Mascot';
-import { usePenguin } from '../../context/PenguinContext';
+import HomePenguin from './HomePenguin';
+import { useAuth } from '../../context/AuthContext';
+import { useProfile } from '../../context/ProfileContext';
 import { MilkIcon } from '../ui/MilkIcon';
 import { useHubHouse } from './useHubData';
 import houseMini from '../../assets/house/house_mini.webp';
@@ -21,12 +22,13 @@ import houseMini from '../../assets/house/house_mini.webp';
 const PenguinHouseCard = () => {
   const { t } = useTranslation();
   const { house, failed } = useHubHouse();
-  const { look } = usePenguin();
+  const { user } = useAuth();
+  const { profile } = useProfile();
   const hungry = Boolean(house?.hungry);
   const running = Boolean(house) && !hungry && house!.daysOfMilk <= 2;
 
   return (
-    <div className="group relative flex h-full min-h-[220px] flex-col overflow-hidden rounded-card border border-line bg-[linear-gradient(to_bottom,#eaf5fb_0%,#d3e8f4_100%)]">
+    <div className="group relative flex h-full min-h-[250px] flex-col overflow-hidden rounded-card border border-line bg-[linear-gradient(to_bottom,#eaf5fb_0%,#d3e8f4_100%)]">
       <Link
         to="/house"
         aria-label={t('house.card.enter')}
@@ -48,12 +50,8 @@ const PenguinHouseCard = () => {
         className="pointer-events-none absolute bottom-4 right-1 w-[150px] origin-bottom transition-transform duration-300 group-hover:scale-[1.04] sm:w-[190px]"
       />
 
-      {house && !failed && (
-        // Mascot is `relative` itself, so a wrapper places it on the snow
-        <div className="pointer-events-none absolute bottom-0 right-[78px] w-[72px] sm:right-[100px] sm:w-[84px] [&_*]:!pointer-events-none">
-          <Mascot expression={hungry ? 'sad' : 'neutral'} action={hungry ? 'sad' : 'idle'} look={look} className="w-full" />
-        </div>
-      )}
+      {/* He greets the learner by name and keeps busy; above the stretched link, so a tap on him is his. */}
+      {house && !failed && <HomePenguin hungry={hungry} name={profile?.nickname?.trim() || undefined} userId={user?.id} />}
 
       <div className="pointer-events-none relative flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="min-w-0 pr-[148px] sm:pr-[188px]">

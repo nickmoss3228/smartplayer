@@ -4,6 +4,7 @@ import { IoCheckmark, IoChevronDown, IoClose, IoLockClosedOutline, IoPlay, IoRef
 import { QuizProps } from "../../types/Quiz";
 import { useQuestionAudio } from "./useQuestionAudio";
 import QuizConfetti from "./QuizConfetti";
+import QuizPenguin from "./QuizPenguin";
 import { playFanfare } from "../../utils/soundEffects";
 import { useAuth } from "../../context/AuthContext";
 import { CURRENCIES, QUIZ_PASS_BITAWARD } from "../../config/currencies";
@@ -230,6 +231,11 @@ const Quiz: React.FC<QuizProps> = ({
         <QuizConfetti active={celebrate} />
         <span className={micro}>{t("quiz.eyebrow", { n: partNumber })}</span>
 
+        <QuizPenguin
+          mood={passed ? (user && rewardAvailable ? "passedMilk" : "passed") : "failed"}
+          className="pointer-events-none mx-auto -mb-2 mt-1 w-[104px]"
+        />
+
         <div className="mt-6 flex justify-center gap-2.5" aria-hidden="true">
           {answers.map((a, i) => (
             <span
@@ -442,7 +448,14 @@ const Quiz: React.FC<QuizProps> = ({
         })}
       </div>
 
-      <div className="mb-4 mt-5 flex flex-col items-center gap-3">
+      <div className="relative mb-4 mt-5 flex flex-col items-center gap-3">
+        {/* beside the ring, out of the flow: he listens with the learner and reacts to the answer */}
+        <div className="pointer-events-none absolute -left-1 top-0 w-[76px] sm:left-2 sm:w-[92px]" aria-hidden="true">
+          <QuizPenguin
+            mood={current ? (current.correct ? "right" : "wrong") : audio.playing ? "listening" : "waiting"}
+            replay={index}
+          />
+        </div>
         {hasAudio && (
           <button
             type="button"

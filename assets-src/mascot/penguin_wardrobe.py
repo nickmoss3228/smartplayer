@@ -17,9 +17,9 @@ from mathutils import Euler, Vector
 M = None  # the build_penguin module, injected by it
 
 # ids of the 3D items, by slot (the colours have no geometry)
-HATS = ("beanie", "cap", "santa", "tophat", "crown")
+HATS = ("beanie", "cap", "santa", "tophat", "crown", "beret", "party", "viking")
 SHOES = ("rainboots", "sneakers", "valenki", "skates")
-OUTFITS = ("scarf", "bowtie", "sweater", "cape")
+OUTFITS = ("scarf", "bowtie", "sweater", "cape", "medal")
 
 _mats = {}
 
@@ -131,58 +131,208 @@ def build_hats(coll, cast):
         p = c + Vector((0.3 * math.cos(a), -0.3 * math.sin(a), 0.15))
         out.append(cone(f"wear_crown_point{k}", 0.075, 0.0, 0.16, p, gold, coll, verts=12))
         out.append(ball(f"wear_crown_gem{k}", 0.034, p + Vector((0, 0, 0.1)), gem, coll))
+
+    # beret: a soft flat disc tipped to his right, a band and a little stalk on top
+    plum, plum_dk = wmat("#5b3f78", 0.95), wmat("#432d5a", 0.95)
+    out.append(M.ellipsoid("wear_beret_cap", (0.52, 0.49, 0.13), plum, coll, base + Vector((0.07, 0.0, 0.13)),
+                           rotation=(0, math.radians(-12), 0), cuts=8))
+    out.append(ring("wear_beret_band", base + Vector((0, 0, 0.06)), 0.43, 0.41, 0.045, plum_dk, coll))
+    out.append(cone("wear_beret_stalk", 0.03, 0.012, 0.09, base + Vector((0.08, 0.0, 0.29)), plum_dk, coll, verts=12))
+
+    # party hat: an upright striped cone with a pompom
+    sun, pink, sky = wmat("#f2c94c"), wmat("#e0457b"), wmat("#3f7fd0")
+    ph, pr = 0.6, 0.32
+    pbot = base + Vector((0, 0.0, 0.01))
+    out.append(cone("wear_party_cone", pr, 0.01, ph, pbot + Vector((0, 0, ph / 2)), sun, coll, verts=32))
+    for k, f in enumerate((0.22, 0.5)):
+        out.append(ring(f"wear_party_stripe{k}", pbot + Vector((0, 0, ph * f)), pr * (1 - f) + 0.005,
+                        pr * (1 - f) + 0.005, 0.03, pink, coll))
+    out.append(ball("wear_party_pom", 0.08, pbot + Vector((0, 0, ph + 0.03)), sky, coll))
+
+    # viking helmet: a steel dome, a leather band and two horns curving up and out
+    steel, leather, horn = wmat("#9aa3ad", 0.45), wmat("#8a5a2b"), wmat("#f3ead8")
+    out.append(dome("wear_viking_dome", (0.49, 0.47, 0.37), base, steel, coll))
+    out.append(ring("wear_viking_band", base + Vector((0, 0, 0.03)), 0.49, 0.47, 0.06, leather, coll))
+    out.append(cone("wear_viking_ridge", 0.04, 0.04, 0.5, base + Vector((0, 0, 0.33)), leather, coll,
+                    rot=(math.radians(90), 0, 0), verts=12))
+    for side in (1, -1):
+        tag = "L" if side > 0 else "R"
+        a = math.radians(48)
+        root = base + Vector((side * 0.4, 0.0, 0.2))
+        axis = Vector((side * math.sin(a), 0, math.cos(a)))
+        out.append(cone(f"wear_viking_horn_{tag}", 0.085, 0.015, 0.36, root + axis * 0.18, horn, coll,
+                        rot=(0, side * a, 0), verts=16))
     return out
 
 
 # ── shoes: built round each foot, in the foot's own frame ─────────────────
+#
+# One shape for all of them, so they read as shoes and not as planks: a sole
+# cut to a rounded footprint (wide at the toes, narrow at the heel) and an
+# upper lofted from the sole's edge up and in to an opening round the leg,
+# which sits over the heel. Each pair then adds its own trim: a shaft, laces,
+# a stripe, a blade.
+
+LEG_LOCAL = Vector((0.0, 0.23))   # the leg, in the foot's frame (toes towards -Y)
+OPENING = 0.105                   # the opening round the leg
+SKATE_LIFT = 0.14                 # the skate boot stands this high on its blade
+
 
 def place_on_foot(ob, side):
     ob.location = Vector((side * M.FOOT_X, M.FOOT_Y, 0.0)) + ob.location
     ob.rotation_euler = Euler((0, 0, math.radians(side * 15)))
 
 
-def shaft(name, side, r, top, mat, coll):
-    """A boot's leg, up round the penguin's leg (world frame, not the foot's)."""
-    ob = cone(name, r, r * 0.92, top - 0.06, Vector((side * 0.245, -0.06, 0.06 + (top - 0.06) / 2)), mat, coll)
+def footprint(scale=1.0, n=48):
+    """The sole's outline, counter-clockwise: an egg with the wide end at the toes."""
+    pts = []
+    for k in range(n):
+        s = 2 * math.pi * k / n
+        rx = (0.265 + 0.075 * -math.sin(s)) * scale
+        pts.append(Vector((rx * math.cos(s), -0.085 + 0.465 * scale * math.sin(s))))
+    return pts
+
+
+def _ray_hit(poly, origin, d):
+    """Where a ray from `origin` along `d` leaves the closed polygon `poly` (2D)."""
+    best = None
+    for i in range(len(poly)):
+        p, q = poly[i], poly[(i + 1) % len(poly)]
+        e = q - p
+        den = d.x * e.y - d.y * e.x
+        if abs(den) < 1e-9:
+            continue
+        w = p - origin
+        t = (w.x * e.y - w.y * e.x) / den
+        u = (w.x * d.y - w.y * d.x) / den
+        if t > 0 and 0 <= u <= 1 and (best is None or t < best):
+            best = t
+    return origin + d * best
+
+
+def shoe_sole(name, side, mat, coll, thick=0.06, scale=1.04):
+    tag = "L" if side > 0 else "R"
+    bm = bmesh.new()
+    bottom = [bm.verts.new((v.x, v.y, 0.0)) for v in footprint(scale)]
+    face = bm.faces.new(bottom)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[face])
+    for v in [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]:
+        v.co.z = thick
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = M.mesh_object(f"{name}_{tag}", bm, mat, coll, subsurf=1)
+    bev = ob.modifiers.new("bevel", "BEVEL")
+    bev.width, bev.segments = 0.02, 3
+    ob.modifiers.move(len(ob.modifiers) - 1, 0)   # bevel before the subdivision
+    place_on_foot(ob, side)
     return ob
 
 
-def shoe_body(prefix, side, upper, sole, coll, high=0.15):
+def shoe_upper(name, side, mat, coll, base=0.05, top=0.26, toe=0.15, n=40):
+    """The upper: rings from the sole's edge to the opening, high at the heel, low over the toes."""
     tag = "L" if side > 0 else "R"
-    so = M.rounded_box(f"{prefix}_sole_{tag}", (0.7, 1.0, 0.07), Vector((0, -0.02, 0.035)), sole, coll, bevel=0.03)
-    up = M.ellipsoid(f"{prefix}_upper_{tag}", (0.33, 0.48, high), upper, coll, Vector((0, -0.04, 0.07)), cuts=8)
-    for ob in (so, up):
+    edge = footprint(1.0, n=64)
+    rows = []
+    # (how far in from the edge to the opening, height at the toe end, height at the heel end)
+    for t, zt, zh in ((0.0, base, base), (0.12, toe * 0.8, top * 0.62), (0.32, toe, top * 0.82),
+                      (0.6, toe * 1.15, top * 0.95), (0.85, top * 0.96, top), (1.0, top, top)):
+        row = []
+        for k in range(n + 1):
+            a = 2 * math.pi * k / n
+            d = Vector((math.cos(a), math.sin(a)))
+            far = _ray_hit(edge, LEG_LOCAL, d)
+            near = LEG_LOCAL + d * OPENING
+            p = far.lerp(near, t)
+            front = max(0.0, -d.y)          # 1 straight towards the toes
+            z = zh + (zt - zh) * front ** 0.8
+            row.append(Vector((p.x, p.y, z)))
+        rows.append(row)
+    ob = grid_mesh(f"{name}_{tag}", rows, mat, coll, closed=True, thickness=0.018)
+    place_on_foot(ob, side)
+    return ob
+
+
+def leg_world(side):
+    return Vector((side * 0.24, -0.05, 0.0))
+
+
+def shaft(name, side, r, bottom, top, mat, coll, flare=1.08):
+    """A boot's leg, up round the penguin's leg (world frame, not the foot's)."""
+    tag = "L" if side > 0 else "R"
+    c = leg_world(side) + Vector((0, 0, (bottom + top) / 2))
+    return cone(f"{name}_{tag}", r, r * flare, top - bottom, c, mat, coll, verts=28)
+
+
+def cuff(name, side, r, z, thick, mat, coll):
+    tag = "L" if side > 0 else "R"
+    c = leg_world(side) + Vector((0, 0, z))
+    return ring(f"{name}_{tag}", c, r, r, thick, mat, coll)
+
+
+def laces(name, side, mat, coll, count=3, z0=0.17, rise=0.03, width=0.17):
+    """Short bars across the top of the foot, in front of the opening."""
+    tag = "L" if side > 0 else "R"
+    out = []
+    for k in range(count):
+        y = LEG_LOCAL.y - OPENING - 0.06 - 0.075 * k
+        z = z0 + rise * (count - 1 - k) / max(1, count - 1)
+        ob = M.rounded_box(f"{name}{k}_{tag}", (width - 0.02 * k, 0.03, 0.022), Vector((0, y, z)), mat, coll,
+                           bevel=0.009, rotation=(math.radians(-28), 0, 0))
         place_on_foot(ob, side)
-    return [so, up]
+        out.append(ob)
+    return out
 
 
 def build_shoes(coll):
     out = []
     for side in (1, -1):
         tag = "L" if side > 0 else "R"
-        # rain boots: yellow, a tall shaft
-        y, ys = wmat("#4fae5a"), wmat("#2f7d3b")   # green: yellow would vanish into his feet
-        out += shoe_body("wear_rainboots", side, y, ys, coll)
-        out.append(shaft(f"wear_rainboots_shaft_{tag}", side, 0.12, 0.36, y, coll))
-        # sneakers: white with a red sole and a stripe
-        w, r = wmat("#f4f5f7"), wmat("#e04b4b")
-        out += shoe_body("wear_sneakers", side, w, r, coll, high=0.13)
-        st = M.rounded_box(f"wear_sneakers_stripe_{tag}", (0.04, 0.5, 0.06), Vector((side * 0.31, -0.04, 0.09)), r, coll,
-                           bevel=0.015)
-        place_on_foot(st, side)
-        out.append(st)
-        # valenki: grey felt boots, tall and soft
-        f, fs = wmat("#8e8a86", 0.95), wmat("#6f6b67", 0.95)
-        out += shoe_body("wear_valenki", side, f, fs, coll, high=0.16)
-        out.append(shaft(f"wear_valenki_shaft_{tag}", side, 0.14, 0.42, f, coll))
-        # skates: a white boot and a steel blade under it
-        sk, steel = wmat("#f4f5f7"), wmat("#b9c3cf", 0.3)
-        out += shoe_body("wear_skates", side, sk, sk, coll)
-        out.append(shaft(f"wear_skates_shaft_{tag}", side, 0.12, 0.28, sk, coll))
-        bl = M.rounded_box(f"wear_skates_blade_{tag}", (0.035, 0.95, 0.07), Vector((0, -0.03, -0.03)), steel, coll,
-                           bevel=0.012)
-        place_on_foot(bl, side)
-        out.append(bl)
+
+        # rain boots: glossy green, a tall shaft with a rolled rim, a darker sole
+        g, gs = wmat("#4fae5a", 0.3), wmat("#2f7d3b", 0.5)
+        out.append(shoe_sole("wear_rainboots_sole", side, gs, coll))
+        out.append(shoe_upper("wear_rainboots_upper", side, g, coll, top=0.24, toe=0.16))
+        out.append(shaft("wear_rainboots_shaft", side, 0.115, 0.18, 0.4, g, coll))
+        out.append(cuff("wear_rainboots_rim", side, 0.128, 0.4, 0.022, gs, coll))
+
+        # sneakers: white with a red sole, a red toe cap, laces and a collar
+        w, r, grey = wmat("#f4f5f7"), wmat("#e04b4b"), wmat("#8f98a3")
+        out.append(shoe_sole("wear_sneakers_sole", side, r, coll, thick=0.075))
+        out.append(shoe_upper("wear_sneakers_upper", side, w, coll, top=0.22, toe=0.14))
+        out += laces("wear_sneakers_lace", side, grey, coll, z0=0.17)
+        out.append(cuff("wear_sneakers_collar", side, OPENING + 0.005, 0.225, 0.028, r, coll))
+
+        # valenki: soft grey felt, tall and wide, no separate sole, a turned-down top
+        f, fd = wmat("#8e8a86", 0.97), wmat("#77736f", 0.97)
+        out.append(shoe_sole("wear_valenki_sole", side, fd, coll, thick=0.05, scale=1.02))
+        out.append(shoe_upper("wear_valenki_upper", side, f, coll, top=0.26, toe=0.17))
+        out.append(shaft("wear_valenki_shaft", side, 0.135, 0.2, 0.42, f, coll, flare=1.05))
+        out.append(cuff("wear_valenki_fold", side, 0.15, 0.405, 0.035, fd, coll))
+
+        # skates: a white boot laced up the front, a steel blade on two posts, curled at the toe;
+        # the whole boot stands on the blade, SKATE_LIFT above the ground (his feet are hidden in shoes)
+        sk, steel, lace = wmat("#f4f5f7"), wmat("#b9c3cf", 0.3), wmat("#9aa3ad")
+        skate = []
+        skate.append(shoe_sole("wear_skates_sole", side, sk, coll, thick=0.05))
+        skate.append(shoe_upper("wear_skates_upper", side, sk, coll, top=0.24, toe=0.15))
+        skate += laces("wear_skates_lace", side, lace, coll, count=2, z0=0.17)
+        for k, y in enumerate((-0.3, 0.17)):
+            post = M.rounded_box(f"wear_skates_post{k}_{tag}", (0.07, 0.08, 0.1), Vector((0, y, -0.05)), steel,
+                                 coll, bevel=0.012)
+            place_on_foot(post, side)
+            skate.append(post)
+        plate = M.rounded_box(f"wear_skates_blade_{tag}", (0.03, 0.82, 0.05), Vector((0, -0.08, -0.115)), steel, coll,
+                              bevel=0.012)
+        place_on_foot(plate, side)
+        skate.append(plate)
+        curl = [Vector((0, -0.47, -0.115)), Vector((0, -0.55, -0.1)), Vector((0, -0.59, -0.05)),
+                Vector((0, -0.57, -0.01))]
+        cu = M.tube(f"wear_skates_curl_{tag}", curl, 0.02, steel, coll, ring=8, subsurf=1)
+        place_on_foot(cu, side)
+        skate.append(cu)
+        for ob in skate:
+            ob.location.z += SKATE_LIFT
+        out += skate
+        out.append(shaft("wear_skates_shaft", side, 0.115, 0.18 + SKATE_LIFT, 0.4, sk, coll, flare=1.04))
     return out
 
 
@@ -265,6 +415,21 @@ def build_outfits(coll, cast):
                       ring=8, subsurf=1))
     cfront, _n = cast((0.0, -5.0, M.zt(t_neck)), (0, 1, 0))
     out.append(ball("wear_cape_clasp", 0.05, cfront + Vector((0, -0.07, 0)), clasp, coll))
+
+    # medal: a ribbon round the neck, two straps down the chest to a gold disc
+    ribbon, gold, gold_dk = wmat("#3f7fd0"), wmat("#f2b630", 0.45), wmat("#d99a1e", 0.45)
+    out.append(M.tube("wear_medal_ribbon", shell_rows(t_neck - 0.015, t_neck - 0.015, 0.015, rows=1, n=36)[0], 0.026, ribbon, coll,
+                      ring=8, subsurf=1))
+    mc, _n = cast((0.0, -5.0, M.zt(0.5)), (0, 1, 0))
+    disc = mc + Vector((0, -0.06, 0))
+    for side in (1, -1):
+        tag = "L" if side > 0 else "R"
+        top, _n = cast((side * 0.13, -5.0, M.zt(t_neck - 0.01)), (0, 1, 0))
+        out.append(M.tube(f"wear_medal_strap_{tag}", [top + Vector((0, -0.03, 0)), disc + Vector((side * 0.03, 0, 0.11))],
+                          0.024, ribbon, coll, ring=8, subsurf=1))
+    out.append(cone("wear_medal_disc", 0.12, 0.12, 0.035, disc, gold, coll, rot=(math.radians(90), 0, 0), verts=32))
+    out.append(cone("wear_medal_boss", 0.07, 0.07, 0.02, disc + Vector((0, -0.022, 0)), gold_dk, coll,
+                    rot=(math.radians(90), 0, 0), verts=24))
     return out
 
 

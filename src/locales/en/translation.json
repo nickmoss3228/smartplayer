@@ -492,6 +492,11 @@
     "phoneNumberOptional": "Phone number (optional)"
   },
   "onboarding": {
+    "guide": {
+      "level": "Hi! I'm the malako penguin. Let's find the right first story for you.",
+      "listening": "I love listening in my headphones. How often do you listen to English?",
+      "tour": "All set! Here's what you'll find. And come and see my house: I furnish it with the milk you earn."
+    },
     "stepOf": "Step {{n}} of {{total}}",
     "next": "Next",
     "back": "Back",
@@ -2567,7 +2572,11 @@
       "scarf": "Scarf",
       "bowtie": "Bow tie",
       "sweater": "Sweater",
-      "cape": "Cape"
+      "cape": "Cape",
+      "beret": "Beret",
+      "party": "Party hat",
+      "viking": "Viking helmet",
+      "medal": "Medal"
     }
   },
   "house": {
@@ -2580,7 +2589,29 @@
       "days_other": "enough for {{count}} days",
       "hungry": "The fridge is empty and he's hungry. Listen to a story to feed him.",
       "listen": "Listen to a story",
-      "running": "The milk is running out soon"
+      "running": "The milk is running out soon",
+      "pet": "Pet the penguin",
+      "say": {
+        "morning": "Good morning, {{name}}!",
+        "morningPlain": "Good morning!",
+        "day": "Hi, {{name}}! Good to see you",
+        "dayPlain": "Hi! Good to see you",
+        "evening": "Good evening, {{name}}!",
+        "eveningPlain": "Good evening!",
+        "night": "Can't sleep, {{name}}? Let's listen to something",
+        "nightPlain": "Can't sleep? Let's listen to something",
+        "back": "Welcome back, {{name}}! I missed you",
+        "backPlain": "Welcome back! I missed you",
+        "hungry": "{{name}}, I'm hungry… Shall we listen to a story?",
+        "hungryPlain": "I'm hungry… Shall we listen to a story?",
+        "tap": {
+          "tickles": "Hee-hee, that tickles!",
+          "dance": "Shall we dance?",
+          "listen": "Let's go listen to stories!",
+          "visit": "Come and visit my house",
+          "hungry": "Feed me some milk: listen to a story"
+        }
+      }
     },
     "page": {
       "back": "Back",
@@ -2591,7 +2622,7 @@
       "rotate": "Turn",
       "close": "Close",
       "buy": "Buy for {{price}}",
-      "hint": "Tap the fridge to see the milk, or tap the penguin",
+      "hint": "Tap the floor and the penguin walks there, tap a sofa or chair and he sits. The fridge shows the milk",
       "editHint": "Drag things to move them; pick one to turn it",
       "placeHint": "Drag it into place, then buy it",
       "noRoom": "There is no room for it",

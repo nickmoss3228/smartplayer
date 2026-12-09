@@ -10,7 +10,8 @@
 // the house warm for a week; the room says so, and can be seen from outside.
 //
 // Modes:
-// - look:  the room as it is; tap the fridge to see the milk, tap the penguin to cheer him up,
+// - look:  the room as it is; tap the floor and he walks there (a seat: he sits on it,
+//          PenguinHouse/WalkingPenguin.tsx), tap the fridge to see the milk, tap the penguin to make him jump,
 //         open the dairy, stoke the fire, look from inside or outside;
 // - edit:  drag things a cell at a time, turn the picked one, Done saves (moves only);
 // - shop:  the catalog; picking something affordable drops a ghost of it into the room...
@@ -169,7 +170,8 @@ const PenguinHouse = () => {
   const ghostFits = ghost ? fits(draft, ghost) : false;
 
   const penguin = useMemo<{ action: MascotAction; expression: MascotExpression; replay: number }>(() => {
-    if (cheering) return { action: 'cheer', expression: hungry ? 'surprised' : 'happy', replay: cheer };
+    // a tap on him: a happy jump, or, hungry, a hopeful little cheer
+    if (cheering) return hungry ? { action: 'cheer', expression: 'surprised', replay: cheer } : { action: 'jump', expression: 'happy', replay: cheer };
     return hungry ? { action: 'sad', expression: 'sad', replay: 0 } : { action: 'idle', expression: 'neutral', replay: 0 };
   }, [cheering, hungry, cheer]);
 

@@ -19,6 +19,7 @@ import {
 } from '../../services/onboardingServices';
 import { LevelQuestion, ListeningQuestion } from './ChoiceStep';
 import { FeatureTour } from './FeatureTour';
+import { OnboardingGuide } from './OnboardingGuide';
 import { onboardingDestination, skipDestination } from './destination';
 import { clearResume, loadResume, saveResume } from './resume';
 import {
@@ -246,6 +247,10 @@ const OnboardingPage: React.FC = () => {
             animate={{ opacity: 1, x: 0 }}
             transition={motionEnter}
           >
+            <OnboardingGuide
+              step={step === 0 ? 'level' : step === 1 ? 'listening' : 'tour'}
+              answer={step === 0 ? level : step === 1 ? listening : null}
+            />
             {step === 0 && (
               <LevelQuestion value={level} onChange={setLevel} headingRef={headingRef} />
             )}

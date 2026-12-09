@@ -120,15 +120,18 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
   }, [scene, wearKey]);
 
   // the wardrobe: wear_<id>_* pieces of what he has on, his colour on back and flippers;
-  // a hat hides the tuft of hair it would poke through
+  // a hat hides the tuft of hair it would poke through, shoes hide his bare feet
+  // (the webbed toes are wider than any shoe, and skates stand him on a blade)
   const lookKey = look ? `${look.color},${look.hat},${look.shoes},${look.outfit}` : '';
   useEffect(() => {
     const [color, hat, shoes, outfit] = lookKey ? lookKey.split(',') : [];
     const on = new Set([hat, shoes, outfit].filter((id) => id && id !== 'null'));
+    const shod = Boolean(shoes) && shoes !== 'null';
     scene.traverse((o) => {
       const m = /^wear_([a-z]+)_/.exec(o.name);
       if (m) o.visible = on.has(m[1]);
       else if (/^Hair_/.test(o.name)) o.visible = !hat || hat === 'null';
+      else if (/^Foot_[LR]$/.test(o.name)) o.visible = !shod;
     });
     const hex = getWardrobeItem(color)?.hex ?? PENGUIN_BODY;
     for (const name of ['Clay.Body', 'Clay.Blue']) {
