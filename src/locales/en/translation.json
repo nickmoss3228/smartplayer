@@ -2272,15 +2272,15 @@
       "linking": {
         "title": "Linking",
         "lines": [
-          "As in any language, in English words,",
-          "especially short ones, merge",
+          "In English,",
+          "words are short, they merge",
           "into one sound, and we can’t",
           "split the phrase into words"
         ]
       }
     },
     "speed": {
-      "title": "English fits the same thought into fewer syllables than Russian does.",
+      "title": "English fits any thought into fewer syllables than Russian does.",
       "syllables_one": "{{count}} syllable",
       "syllables_other": "{{count}} syllables",
       "total": "Across the three sentences: {{ru}} in Russian and {{en}} in English, <hi>{{ratio}}</hi> times as many. The same meaning, <b>heard sooner in English</b>."
@@ -2323,7 +2323,7 @@
         "count": "and the spelling won’t tell you which",
         "rule": " "
       },
-      "outro": "<b>Learning words through their spelling is the most thankless path.</b> The brain will always swap the letter “O” for a familiar Russian sound and build distorted neural connections.",
+      "outro": "<b>Learning words through their spelling is the most thankless path.</b> A Russian brain will always swap the letter “O” for a familiar Russian sound and build distorted neural connections.",
       "sounds_one": "{{count}} sound",
       "sounds_other": "{{count}} sounds",
       "oneLetter": "One letter —",
@@ -2345,7 +2345,7 @@
           "text": "Where words meet, <b>sounds disappear</b> because a “lazy tongue” has no time to say them. Sometimes two neighbouring sounds turn into a third."
         }
       ],
-      "outro": "In texts and subtitles there are always spaces between words, so you can’t go wrong. <b>In speech there are none…</b>",
+      "outro": "In texts and subtitles there are always spaces between words, so you can’t go wrong. <b>In speech there are no breaks…</b>",
       "result": "As a result:"
     },
     "steps": {
@@ -2378,7 +2378,7 @@
           ]
         },
         {
-          "title": "Reinforce the new neural connections",
+          "title": "Let’s reinforce the new neural connections",
           "short": "Making it stick",
           "text": "For new neural connections to grow strong and stay, they have to be <b>used again and again</b>."
         }
