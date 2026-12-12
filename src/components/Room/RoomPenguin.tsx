@@ -217,8 +217,6 @@ interface Props {
   facing?: number;
   /** Kept by the page across rooms (he is made afresh in each): the milk in him. */
   memory?: { glasses: number };
-  /** The fridge (he wanders over for a glass of milk now and then), and its door. */
-  fridge?: FridgeSpot;
   onFridge?: (open: boolean) => void;
   /** Things he picks by himself now and then (warming up at the fire, a look out of the window). */
   pastimes?: readonly RoomGoal[];
@@ -226,6 +224,8 @@ interface Props {
   onFull?: (full: boolean) => void;
   /** Glasses he has in him now (each wears off after a while). */
   onGlasses?: (glasses: number) => void;
+  /** A glass came out of the fridge into his flipper (the page takes it off the milk). */
+  onDrink?: () => void;
   /** An activity's cue, as that move starts. */
   onCue?: (cue: string) => void;
   /** His sounds (footsteps, flaps, his voice), panned: -1 left of the view, 1 right. */
@@ -242,7 +242,7 @@ export interface PenguinTrack {
   moving: boolean;
 }
 
-export default function RoomPenguin({ home, facing, memory, walk, seats, goal, penguin, look, wander, onTap, onReady, track, route, free = () => true, fridge, onFridge, pastimes = [], onFull, onGlasses, onCue, onSound, carrying = false, cold = false }: Props) {
+export default function RoomPenguin({ home, facing, memory, walk, seats, goal, penguin, look, wander, onTap, onReady, track, route, free = () => true, onFridge, pastimes = [], onFull, onGlasses, onDrink, onCue, onSound, carrying = false, cold = false }: Props) {
   const camera = useThree((st) => st.camera);
   // the glass of milk: in his flipper or not, how full, and the clip he plays at the fridge
   const [holding, setHolding] = useState(false);
@@ -265,6 +265,8 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
   fullCb.current = onFull;
   const glassesCb = useRef(onGlasses);
   glassesCb.current = onGlasses;
+  const drinkCb = useRef(onDrink);
+  drinkCb.current = onDrink;
   const cueCb = useRef(onCue);
   cueCb.current = onCue;
   const soundCb = useRef(onSound);
@@ -553,6 +555,7 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
         // the glass pops into his flipper; the clip picks up as he draws it in
         s.choreStep = 2;
         setHolding(true);
+        drinkCb.current?.();
         choreSet({ action: 'drink', from: DRINK_FROM, face: 'happy' }, true);
       } else if (k === 2 && t >= FRIDGE_SHUT) {
         s.choreStep = 3;
@@ -612,7 +615,6 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
           const r = Math.random();
           if (r < 0.32) send({ kind: 'floor', to: wanderSpot(walk, s.pos, free), n: 0 });
           else if (r < 0.47 && seats.length) send({ kind: 'seat', seat: pick(seats), n: 0, nap: Math.random() < 0.35 });
-          else if (r < 0.55 && fridge && s.glasses < ROUND_FROM) send({ kind: 'fridge', fridge, n: 0 });
           else if (r < 0.75 && pastimes.length) send(pick(pastimes));
           else {
             setFidget((f) => ({ action: pick(FIDGETS), n: (f?.n ?? 0) + 1 }));

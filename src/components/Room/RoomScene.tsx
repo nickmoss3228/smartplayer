@@ -75,6 +75,10 @@ export interface RoomSceneProps {
   hungry?: boolean;
   /** Days of milk left in his fridge, when known. */
   daysOfMilk?: number;
+  /** Glasses in the fridge (the milk balance); each glass he drinks takes one. Left out: a fridge that never runs out (the preview). */
+  milk?: number;
+  /** He took a glass out of the fridge: the page charges it. */
+  onDrink?: () => void;
 }
 
 const PATHS = makePaths(
@@ -317,7 +321,7 @@ function CameraRig({ track, range, start }: { track: { current: PenguinTrack }; 
   return null;
 }
 
-export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady, controls = false, controlsClassName = 'bottom-3', snowAfter, giftAfter, fireAfter, hungry = false, daysOfMilk }: RoomSceneProps) {
+export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady, controls = false, controlsClassName = 'bottom-3', snowAfter, giftAfter, fireAfter, hungry = false, daysOfMilk, milk, onDrink }: RoomSceneProps) {
   const [goal, setGoal] = useState<RoomGoal | null>(null);
   const track = useRef<PenguinTrack>({ x: HOME.x, z: HOME.z, moving: false });
   const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
@@ -516,6 +520,9 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   useEffect(() => {
     if (hungry) note('hungry');
   }, [hungry, note]);
+  const milkRef = useRef(milk);
+  milkRef.current = milk;
+  const fridgeEmpty = useCallback(() => milkRef.current !== undefined && milkRef.current <= 0, []);
   const onGlasses = useCallback(
     (n: number) => {
       if (n > glassesRef.current) {
@@ -645,11 +652,13 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   // milk is in the kitchen, the fire in the living room: off he goes there first
   const onCommand = useCallback(
     (c: RoomCommand) => {
+      // no milk, no glass: he stays put, and the note says why
+      if (c === 'drink' && fridgeEmpty()) return note('fridgeEmpty');
       const need = NEEDS_ROOM[c];
       if (need && need !== roomRef.current) goRoom(need, () => act(c));
       else act(c);
     },
-    [goRoom, act],
+    [goRoom, act, fridgeEmpty, note],
   );
 
   const walkTo = useCallback((to: Floor) => {
@@ -661,11 +670,14 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       const r = ROOMS[roomRef.current];
       const seat = r.seats.find((s) => s.id === id);
       if (seat) return setGoal((g) => ({ kind: 'seat', seat, n: (g?.n ?? 0) + 1 }));
-      if (id === FRIDGE_PIECE?.id && FRIDGE) return setGoal((g) => ({ kind: 'fridge', fridge: FRIDGE, n: (g?.n ?? 0) + 1 }));
+      if (id === FRIDGE_PIECE?.id && FRIDGE) {
+        if (fridgeEmpty()) return note('fridgeEmpty');
+        return setGoal((g) => ({ kind: 'fridge', fridge: FRIDGE, n: (g?.n ?? 0) + 1 }));
+      }
       const p = r.pieces.find((q) => q.id === id);
       if (p) walkTo({ x: p.x + 0.2, z: p.z + 0.9 });
     },
-    [walkTo],
+    [walkTo, fridgeEmpty, note],
   );
   const onFloor = useCallback((p: THREE.Vector3) => walkTo({ x: p.x, z: p.z }), [walkTo]);
   const onSpot = useCallback(
@@ -730,13 +742,13 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
             track={track}
             route={here.paths.route}
             free={here.paths.free}
-            fridge={room === 'kitchen' ? FRIDGE : undefined}
             onFridge={onFridge}
             pastimes={room === 'kitchen' ? K_PASTIMES : cold || fireState === 'dying' ? COLD_PASTIMES : PASTIMES}
             carrying={room === 'living' && fireState === 'carrying'}
             cold={cold}
             onFull={setFull}
             onGlasses={onGlasses}
+            onDrink={onDrink}
             onCue={onCue}
             onSound={play}
           />

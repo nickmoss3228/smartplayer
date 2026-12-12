@@ -461,6 +461,10 @@ export const userHouse = pgTable("user_house", {
   // The last Moscow day the fireplace keeps the house warm (it burns milk,
   // config/houseCatalog.js FIRE); null: never lit.
   warmThrough: date("warm_through"),
+  // Milk given back for the furniture of the old 3D house when it was replaced
+  // by the new room (migration 0016_furniture_refund), so the house can say
+  // once where that milk came from. 0: nothing was refunded.
+  furnitureRefund: integer("furniture_refund").notNull().default(0),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

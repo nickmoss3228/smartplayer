@@ -13,7 +13,7 @@ import { LuAnnoyed, LuFlame, LuFrown, LuGift, LuHeartPulse, LuLaugh, LuMeh, LuMi
 
 export type FireState = 'burning' | 'dying' | 'cold' | 'fetching' | 'carrying';
 
-export type NoteKind = 'fireDying' | 'fireOut' | 'fetching' | 'fireLit' | 'drank' | 'full' | 'snow' | 'gift' | 'giftOpen' | 'hungry';
+export type NoteKind = 'fireDying' | 'fireOut' | 'fetching' | 'fireLit' | 'drank' | 'full' | 'snow' | 'gift' | 'giftOpen' | 'hungry' | 'fridgeEmpty';
 
 export interface RoomNote {
   id: number;
@@ -91,8 +91,9 @@ const NOTE_ICON: Record<NoteKind, IconType> = {
   gift: LuGift,
   giftOpen: LuGift,
   hungry: LuMilk,
+  fridgeEmpty: LuMilk,
 };
-const NOTE_BAD: Partial<Record<NoteKind, boolean>> = { fireOut: true, hungry: true, fireDying: true };
+const NOTE_BAD: Partial<Record<NoteKind, boolean>> = { fireOut: true, hungry: true, fireDying: true, fridgeEmpty: true };
 
 const FIRE_LEVEL: Record<FireState, number> = { burning: 100, dying: 8, cold: 0, fetching: 0, carrying: 0 };
 

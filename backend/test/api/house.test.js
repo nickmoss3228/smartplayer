@@ -1,12 +1,15 @@
-// test/api/house.test.js — the penguin's house: first read, buying, saving a
-// layout, and the daily drink. Days pass by moving user_house.fed_through back.
+// test/api/house.test.js — the penguin's house: first read, the closed furniture
+// shop and its refund, saving a layout, and the daily drink. Days pass by moving
+// user_house.fed_through back. Furniture can no longer be bought, so the tests
+// that need it put it in the layout directly (furnish).
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { after, before, describe, it } from "node:test";
 
 // The harness MUST be the first project import — see its header.
 import "./harness.js";
-import { FIRE, getHouseItem } from "../../src/config/houseCatalog.js";
+import { FIRE, HOUSE_ITEMS, getHouseItem } from "../../src/config/houseCatalog.js";
 import { CHURN_COST, FEED_DAYS } from "../../src/config/currency.js";
 import { dayBefore, moscowDay } from "../../src/helpers/moscowDay.js";
 import { api, db, fundWallet, registerUser, schema, startServer, stopServer, userRow } from "./harness.js";
@@ -36,6 +39,15 @@ async function setFedThrough(u, day) {
   await db().update(schema.userHouse).set({ fedThrough: day }).where(eq(schema.userHouse.userId, u.id));
 }
 
+/** Put things in his house as the old shop would have: the fridge plus `entries`. */
+async function furnish(u, entries) {
+  const { eq } = await import("drizzle-orm");
+  await get(u);
+  const layout = [{ uid: "fridge", itemId: "fridge", x: 0, z: 0, rot: 0 }, ...entries];
+  await db().update(schema.userHouse).set({ layout }).where(eq(schema.userHouse.userId, u.id));
+  return layout;
+}
+
 async function storedFedThrough(u) {
   const { eq } = await import("drizzle-orm");
   const [row] = await db().select().from(schema.userHouse).where(eq(schema.userHouse.userId, u.id));
@@ -63,95 +75,33 @@ describe("first read", () => {
   });
 });
 
-describe("buying", () => {
-  it("charges the catalog price and adds the item where asked", async () => {
-    const u = await richUser(100);
-    const res = await buy(u, { itemId: "plant", x: 3, z: 4, rot: 1 });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    const price = getHouseItem("plant").price;
-    assert.equal(res.body.wallet.bitAward, 100 - price);
-    assert.equal(res.body.house.milk, 100 - price);
-    assert.equal(res.body.house.layout.length, 2);
-    const added = res.body.house.layout[1];
-    assert.match(added.uid, /^[a-z0-9]{1,16}$/);
-    assert.deepEqual({ ...added, uid: undefined }, { uid: undefined, itemId: "plant", x: 3, z: 4, rot: 1 });
-    assert.equal(await balance(u), 100 - price);
-
-    const again = await get(u);
-    assert.equal(again.body.house.layout.length, 2);
-  });
-
-  it("refuses an unknown item and the starter fridge, charging nothing", async () => {
-    const u = await richUser(100);
-    for (const itemId of ["no-such-thing", "fridge", undefined, 5]) {
-      const res = await buy(u, { itemId, x: 4, z: 4, rot: 0 });
-      assert.equal(res.status, 404, String(itemId));
-    }
-    assert.equal(await balance(u), 100);
-  });
-
-  it("refuses a spot that overlaps a solid item or leaves the grid, charging nothing", async () => {
-    const u = await richUser(500);
-    const bad = [
-      { itemId: "plant", x: 0, z: 0, rot: 0 }, // on the fridge
-      { itemId: "sofa", x: 6, z: 0, rot: 0 }, // 3 wide at x=6 leaves the 8 wide floor
-      { itemId: "table", x: 7, z: 7, rot: 1 }, // turned, it is 1 x 2 at z=7
-      { itemId: "plant", x: 8, z: 0, rot: 0 },
-      { itemId: "plant", x: -1, z: 0, rot: 0 },
-      { itemId: "plant", x: 1.5, z: 0, rot: 0 },
-      { itemId: "plant", x: 1, z: 1, rot: 4 },
-      { itemId: "plant", x: "1", z: 1, rot: 0 },
-      { itemId: "plant" },
-    ];
-    for (const body of bad) {
+describe("the furniture shop", () => {
+  it("is closed: every purchase gets a 410 and charges nothing", async () => {
+    const u = await richUser(500, { cream: 10, iceCream: 10 });
+    for (const body of [
+      { itemId: "plant", x: 3, z: 4, rot: 1 },
+      { itemId: "table", x: 4, z: 4, rot: 0 },
+      { itemId: "no-such-thing", x: 4, z: 4, rot: 0 },
+      {},
+    ]) {
       const res = await buy(u, body);
-      assert.equal(res.status, 400, JSON.stringify(body));
+      assert.equal(res.status, 410, JSON.stringify(body));
     }
-    assert.equal(await balance(u), 500);
+    const row = await userRow(u.id);
+    assert.deepEqual([row.bitAward, row.cream, row.iceCream], [500, 10, 10]);
     assert.equal((await get(u)).body.house.layout.length, 1);
-
-    // Two solid things cannot share a cell either.
-    assert.equal((await buy(u, { itemId: "plant", x: 4, z: 4, rot: 0 })).status, 200);
-    assert.equal((await buy(u, { itemId: "stool", x: 4, z: 4, rot: 0 })).status, 400);
-  });
-
-  it("charges furniture in its own tier, not in milk", async () => {
-    const table = getHouseItem("table");
-    assert.equal(table.currency, "cream");
-    const u = await richUser(500, { cream: table.price });
-    const res = await buy(u, { itemId: "table", x: 4, z: 4, rot: 0 });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body.wallet, { bitAward: 500, cream: 0, iceCream: 0 });
-    // and no amount of milk buys it once the cream is gone
-    assert.equal((await buy(u, { itemId: "table", x: 2, z: 2, rot: 0 })).status, 400);
-  });
-
-  it("refuses when the balance is too low, charging nothing", async () => {
-    const u = await richUser(getHouseItem("plant").price - 1);
-    const res = await buy(u, { itemId: "plant", x: 2, z: 2, rot: 0 });
-    assert.equal(res.status, 400);
-    assert.equal(await balance(u), getHouseItem("plant").price - 1);
-    assert.equal((await get(u)).body.house.layout.length, 1);
-  });
-
-  it("lets a rug lie under a solid item, but not under another rug", async () => {
-    const u = await richUser(500);
-    assert.equal((await buy(u, { itemId: "rug", x: 2, z: 2, rot: 0 })).status, 200);
-    assert.equal((await buy(u, { itemId: "plant", x: 2, z: 2, rot: 0 })).status, 200);
-    assert.equal((await buy(u, { itemId: "rug", x: 0, z: 0, rot: 0 })).status, 200); // under the fridge
-    const before = await balance(u);
-    assert.equal((await buy(u, { itemId: "rug", x: 3, z: 3, rot: 0 })).status, 400);
-    assert.equal(await balance(u), before);
   });
 });
 
 describe("saving a layout", () => {
   async function furnished() {
     const u = await richUser(200, { cream: 10 });
-    const a = await buy(u, { itemId: "plant", x: 2, z: 2, rot: 0 });
-    const b = await buy(u, { itemId: "table", x: 4, z: 4, rot: 0 });
-    assert.equal(b.status, 200);
-    return { u, layout: b.body.house.layout, wallet: b.body.wallet, a };
+    await furnish(u, [
+      { uid: "plant1", itemId: "plant", x: 2, z: 2, rot: 0 },
+      { uid: "table1", itemId: "table", x: 4, z: 4, rot: 0 },
+    ]);
+    const res = await get(u);
+    return { u, layout: res.body.house.layout, wallet: res.body.wallet };
   }
 
   it("moves and rotates items", async () => {
@@ -251,13 +201,13 @@ describe("the daily drink", () => {
     assert.equal(await balance(u), 3);
   });
 
-  it("settles the drink before a purchase", async () => {
+  it("settles the drink before a layout save", async () => {
     const u = await richUser(20);
-    await get(u);
+    const layout = await furnish(u, [{ uid: "plant1", itemId: "plant", x: 2, z: 2, rot: 0 }]);
     await setFedThrough(u, daysAgo(2));
-    const res = await buy(u, { itemId: "plant", x: 2, z: 2, rot: 0 });
-    assert.equal(res.status, 200);
-    assert.equal(res.body.wallet.bitAward, 20 - 2 - getHouseItem("plant").price);
+    const res = await save(u, layout);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.wallet.bitAward, 18);
     assert.equal(res.body.house.hungry, false);
   });
 });
@@ -355,6 +305,38 @@ describe("feeding", () => {
   });
 });
 
+const drink = (u) => api("POST", "/api/progress/house/drink", { token: u.token });
+
+describe("a glass in his room", () => {
+  it("comes out of the fridge: one milk less, one more day fed ahead, the days it lasts unchanged", async () => {
+    const u = await richUser(10);
+    const before = (await get(u)).body.house;
+    const res = await drink(u);
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.house.milk, 9);
+    assert.equal(res.body.wallet.bitAward, 9);
+    assert.equal(await balance(u), 9);
+    assert.equal(res.body.house.fedThrough, daysAhead(1));
+    assert.equal(res.body.house.daysOfMilk, before.daysOfMilk);
+    const twice = await drink(u);
+    assert.equal(twice.body.house.milk, 8);
+    assert.equal(twice.body.house.fedThrough, daysAhead(2));
+  });
+
+  it("an empty fridge gives nothing and charges nothing", async () => {
+    const u = await richUser(0);
+    await get(u);
+    const res = await drink(u);
+    assert.equal(res.status, 402);
+    assert.equal(await balance(u), 0);
+    assert.equal(await storedFedThrough(u), moscowDay());
+  });
+
+  it("needs a login", async () => {
+    assert.equal((await api("POST", "/api/progress/house/drink")).status, 401);
+  });
+});
+
 const stoke = (u) => api("POST", "/api/progress/house/fire", { token: u.token });
 
 async function setWarmThrough(u, day) {
@@ -364,10 +346,8 @@ async function setWarmThrough(u, day) {
 
 describe("the fireplace", () => {
   async function withFireplace(glasses) {
-    const fp = getHouseItem("fireplace");
-    const u = await richUser(glasses, { cream: fp.price });
-    const res = await buy(u, { itemId: "fireplace", x: 3, z: 0, rot: 0 });
-    assert.equal(res.status, 200, JSON.stringify(res.body));
+    const u = await richUser(glasses);
+    await furnish(u, [{ uid: "fire1", itemId: "fireplace", x: 3, z: 0, rot: 0 }]);
     return u;
   }
 
@@ -409,5 +389,72 @@ describe("the fireplace", () => {
     assert.equal((await stoke(u)).status, 402);
     assert.equal(await balance(u), FIRE.fuel - 1);
     assert.equal((await get(u)).body.house.warm, false);
+  });
+});
+
+// ── the furniture refund (migration NNNN_furniture_refund) ───────────────────
+// The migration already ran on this database before the suite started; here
+// its refund statement is run again on houses furnished for the test. It finds
+// only them, since every other house was emptied the first time.
+// Found by name, not number: the number differs between branches.
+const MIGRATIONS = new URL("../../src/db/migrations/", import.meta.url);
+const REFUND_FILE = fs.readdirSync(MIGRATIONS).find((f) => f.endsWith("_furniture_refund.sql"));
+const REFUND_SQL = fs.readFileSync(new URL(REFUND_FILE, MIGRATIONS), "utf8").split("--> statement-breakpoint").pop();
+
+/** What an item is worth in milk: its price, with cream and ice-cream turned into milk by the churn rates. */
+function milkOf(item) {
+  const cream = CHURN_COST.cream.bitAward;
+  const perUnit = {
+    bitAward: 1,
+    cream,
+    iceCream: CHURN_COST.iceCream.cream * cream + CHURN_COST.iceCream.bitAward,
+  };
+  return item.price * perUnit[item.currency];
+}
+
+async function runRefund() {
+  const { sql } = await import("drizzle-orm");
+  await db().execute(sql.raw(REFUND_SQL));
+}
+
+describe("the furniture refund", () => {
+  it("froze every item's milk value as the catalog and churn rates give it", () => {
+    const frozen = Object.fromEntries([...REFUND_SQL.matchAll(/\('([a-z]+)', (\d+)\)/g)].map((m) => [m[1], Number(m[2])]));
+    const sold = HOUSE_ITEMS.filter((i) => !i.starter);
+    assert.deepEqual(frozen, Object.fromEntries(sold.map((i) => [i.id, milkOf(i)])));
+    assert.equal(frozen.table, 20);
+    assert.equal(frozen.slide, 300);
+  });
+
+  it("gives the furniture back in milk, leaves only the fridge, and says how much", async () => {
+    const u = await richUser(5, { cream: 1, iceCream: 1 });
+    await furnish(u, [
+      { uid: "a", itemId: "plant", x: 2, z: 2, rot: 0 },
+      { uid: "b", itemId: "plant", x: 3, z: 2, rot: 0 },
+      { uid: "c", itemId: "table", x: 4, z: 4, rot: 0 },
+      { uid: "d", itemId: "pool", x: 5, z: 5, rot: 0 },
+    ]);
+    const bare = await richUser(9);
+    await get(bare);
+
+    await runRefund();
+
+    const owed = 2 * milkOf(getHouseItem("plant")) + milkOf(getHouseItem("table")) + milkOf(getHouseItem("pool"));
+    assert.equal(owed, 8 + 8 + 20 + 240);
+    const row = await userRow(u.id);
+    // only milk goes up: the cream and ice-cream in the wallet stay as they were
+    assert.deepEqual([row.bitAward, row.cream, row.iceCream], [5 + owed, 1, 1]);
+    const { house } = (await get(u)).body;
+    assert.deepEqual(house.layout, [{ uid: "fridge", itemId: "fridge", x: 0, z: 0, rot: 0 }]);
+    assert.equal(house.furnitureRefund, owed);
+
+    // a house with nothing to give back is left alone
+    assert.equal(await balance(bare), 9);
+    assert.equal((await get(bare)).body.house.furnitureRefund, 0);
+
+    // and running it again gives nothing twice
+    await runRefund();
+    assert.equal(await balance(u), 5 + owed);
+    assert.equal((await get(u)).body.house.furnitureRefund, owed);
   });
 });

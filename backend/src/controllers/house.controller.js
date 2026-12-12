@@ -32,6 +32,8 @@ function serializeHouse(row, wallet, hungry) {
     // the fireplace: warm while it has milk to burn, through warmThrough
     warm: Boolean(row.warmThrough) && row.warmThrough >= moscowDay(),
     warmThrough: row.warmThrough ?? null,
+    // milk given back for the old house's furniture (migration 0016), 0 if none
+    furnitureRefund: row.furnitureRefund ?? 0,
   };
 }
 
@@ -67,7 +69,14 @@ export async function getHouse(req, res) {
   }
 }
 
+// The furniture shop of the old 3D house is closed: the new room has no
+// furniture to buy yet, and what was bought was refunded in milk (migration
+// 0016_furniture_refund). A page still open from before gets a clear 410 and
+// is charged nothing. FURNITURE_SHOP_OPEN brings the code below back.
+const FURNITURE_SHOP_OPEN = false;
+
 export async function buyHouseItem(req, res) {
+  if (!FURNITURE_SHOP_OPEN) return res.status(410).json({ message: "The furniture shop is closed" });
   try {
     const userId = req.user._id;
     const { itemId, x, z, rot } = req.body ?? {};
@@ -169,6 +178,32 @@ export async function feed(req, res) {
     res.status(out.status).json(out.body);
   } catch (error) {
     console.error("feed error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+
+// POST /progress/house/drink
+// A glass of milk he drinks in his room (the learner gave it to him: the Drink
+// button, or a tap on the fridge). It comes out of the fridge, so the milk goes
+// down by one, and it is a day's milk drunk early: he is fed one more day
+// ahead, so the days the milk lasts stay the same. An empty fridge is a 402
+// and charges nothing.
+export async function drinkGlass(req, res) {
+  try {
+    const userId = req.user._id;
+    const out = await db().transaction(async (tx) => {
+      const open = await openHouse(userId, tx);
+      if (!open) return { status: 404, body: { message: "User not found" } };
+      const wallet = await walletRepo.spend(userId, 1, tx);
+      if (!wallet) return { status: 402, body: { message: "The fridge is empty", wallet: open.wallet } };
+      const fedThrough = fedAfterFeeding(open.row.fedThrough, moscowDay(), FEED_DAYS.bitAward);
+      await house.save(userId, { fedThrough }, tx);
+      open.row.fedThrough = fedThrough;
+      return { status: 200, body: { house: serializeHouse(open.row, wallet, false), wallet } };
+    });
+    res.status(out.status).json(out.body);
+  } catch (error) {
+    console.error("drinkGlass error:", error);
     res.status(500).json({ message: "Server error" });
   }
 }
