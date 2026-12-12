@@ -1,6 +1,6 @@
 // routes/progress.routes.js
 import { Router } from "express";
-import { buyHouseItem, churn, feed, getHouse, saveHouseLayout, stokeFire } from "../controllers/house.controller.js";
+import { buyHouseItem, churn, drinkGlass, feed, getHouse, saveHouseLayout, stokeFire } from "../controllers/house.controller.js";
 import { buyWardrobeItem, getPenguin, setPenguinLook } from "../controllers/penguin.controller.js";
 import { authenticateToken, optionalAuth } from "../middleware/auth.js";
 import {
@@ -104,6 +104,7 @@ router.post("/progress/house/items",               authenticateToken, buyHouseIt
 router.put("/progress/house/layout",               authenticateToken, saveHouseLayout);
 router.post("/progress/house/churn",               authenticateToken, churn);
 router.post("/progress/house/feed",                authenticateToken, feed);
+router.post("/progress/house/drink",               authenticateToken, drinkGlass);
 router.post("/progress/house/fire",                authenticateToken, stokeFire);
 router.get("/progress/penguin",                    authenticateToken, getPenguin);
 router.post("/progress/penguin/items",             authenticateToken, buyWardrobeItem);

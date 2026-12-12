@@ -2727,6 +2727,10 @@
         "unmute": "Turn on: {{name}}"
       }
     },
+    "refund": {
+      "text": "The furniture from his old house came back to you as milk: +{{count}}",
+      "ok": "Got it"
+    },
     "status": {
       "title": "How he's doing",
       "fire": {
@@ -2777,7 +2781,8 @@
         "snow": "It's snowing outside",
         "gift": "A present under the tree",
         "giftOpen": "He opened the present",
-        "hungry": "His milk ran out: he's hungry"
+        "hungry": "His milk ran out: he's hungry",
+        "fridgeEmpty": "The fridge is empty: listen to a story for more milk"
       }
     }
   },

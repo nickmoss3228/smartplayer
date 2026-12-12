@@ -6,26 +6,40 @@
 // ask him to do things (drink, sit, nap, warm up by the fire...). Left alone he
 // potters about by himself.
 // When he has no milk left he is hungry and sad, and the page points at a story.
+// Every glass he drinks here comes out of the fridge: the milk goes down by one.
+// Once, after the old house was replaced, it says how much milk the furniture
+// bought for it came back as.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { IoArrowBack, IoHeadsetOutline } from 'react-icons/io5';
+import { IoArrowBack, IoClose, IoHeadsetOutline } from 'react-icons/io5';
 import { MilkIcon } from '../components/ui/MilkIcon';
 import { CURRENCIES } from '../config/currencies';
 import { useWallet } from '../context/WalletContext';
 import { usePenguin } from '../context/PenguinContext';
-import { fetchHouse, type HouseState } from '../services/houseServices';
+import { drinkMilk, fetchHouse, type HouseState } from '../services/houseServices';
+import { useAuth } from '../context/AuthContext';
 import type { MascotAction, MascotExpression } from '../components/Mascot/mascotClips';
 import RoomScene from '../components/Room/RoomScene';
 
 const token = () => localStorage.getItem('token') ?? '';
+const refundSeenKey = (userId: string) => `malako.house.refundSeen.${userId}`;
+function refundSeen(userId?: string) {
+  try {
+    return !userId || localStorage.getItem(refundSeenKey(userId)) === '1';
+  } catch {
+    return true;
+  }
+}
 
 const PenguinHouse = () => {
   const { t } = useTranslation();
   const { setWalletDirect } = useWallet();
   const { look } = usePenguin();
+  const { user } = useAuth();
   const [house, setHouse] = useState<HouseState | null>(null);
+  const [refundClosed, setRefundClosed] = useState(false);
   const [cheer, setCheer] = useState(0);
   const [cheering, setCheering] = useState(false);
   const cheerTimer = useRef<number | undefined>(undefined);
@@ -49,6 +63,35 @@ const PenguinHouse = () => {
 
   useEffect(() => () => window.clearTimeout(cheerTimer.current), []);
 
+  // a glass out of the fridge: the milk goes down at once, then the server's count
+  const onDrink = useCallback(async () => {
+    setHouse((h) => (h ? { ...h, milk: Math.max(0, h.milk - 1) } : h));
+    try {
+      const res = await drinkMilk(token());
+      setHouse(res.house);
+      setWalletDirect(res.wallet);
+    } catch {
+      try {
+        const res = await fetchHouse(token());
+        setHouse(res.house);
+        setWalletDirect(res.wallet);
+      } catch {
+        /* offline: the next visit settles it */
+      }
+    }
+  }, [setWalletDirect]);
+
+  const refund = house?.furnitureRefund ?? 0;
+  const showRefund = refund > 0 && !refundClosed && !refundSeen(user?.id);
+  const closeRefund = () => {
+    setRefundClosed(true);
+    try {
+      if (user?.id) localStorage.setItem(refundSeenKey(user.id), '1');
+    } catch {
+      /* private mode: it may show again next time */
+    }
+  };
+
   const hungry = Boolean(house?.hungry);
   const penguin = useMemo<{ action: MascotAction; expression: MascotExpression; replay: number }>(() => {
     if (cheering) return hungry ? { action: 'cheer', expression: 'surprised', replay: cheer } : { action: 'jump', expression: 'happy', replay: cheer };
@@ -67,7 +110,7 @@ const PenguinHouse = () => {
   return (
     // full screen between the navbar and the tab bar: the room is the page
     <div className="fixed inset-x-0 top-13 bottom-(--tabbar-h) overflow-hidden bg-[#140c08]">
-      <RoomScene penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} onPenguinTap={onPenguinTap} controls />
+      <RoomScene penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls />
 
       {/* over the room's top edge: back, title, the balances */}
       <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center gap-2 [&>*]:pointer-events-auto">
@@ -96,6 +139,21 @@ const PenguinHouse = () => {
           </div>
         )}
       </div>
+
+      {showRefund && (
+        <div role="status" className="absolute inset-x-3 top-30 z-20 mx-auto flex max-w-[560px] items-center gap-3 rounded-card bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
+          <MilkIcon size={22} className="flex-none text-[#3b82b8]" />
+          <p className="m-0 flex-1 text-[14px] font-semibold leading-snug text-ink">{t('house.refund.text', { count: refund })}</p>
+          <button
+            type="button"
+            onClick={closeRefund}
+            aria-label={t('house.refund.ok')}
+            className="flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-dim hover:bg-black/5 hover:text-ink"
+          >
+            <IoClose size={20} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {hungry && (
         <div className="absolute inset-x-3 bottom-17 z-10 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-card bg-white/90 px-4 py-3 shadow-sm backdrop-blur">

@@ -27,6 +27,8 @@ export interface HouseState {
   warm: boolean;
   /** The last Moscow day ("YYYY-MM-DD") the house stays warm, or null when it never was. */
   warmThrough: string | null;
+  /** Milk given back for the old house's furniture when the new room replaced it; 0 if none. */
+  furnitureRefund: number;
 }
 
 export interface HouseResponse {
@@ -69,6 +71,12 @@ export const feedPenguin = async (token: string, currency: 'cream' | 'iceCream')
 };
 
 /** Stoke the fireplace: burns FIRE.fuel milk and keeps the house warm FIRE.days more days. 409 without a fireplace. */
+/** A glass he drinks in his room: one milk out of the fridge, a day fed ahead. 402 when the fridge is empty. */
+export const drinkMilk = async (token: string): Promise<HouseResponse> => {
+  const res = await axios.post(`${API_BASE}/api/progress/house/drink`, {}, auth(token));
+  return res.data;
+};
+
 export const stokeFire = async (token: string): Promise<HouseResponse> => {
   const res = await axios.post(`${API_BASE}/api/progress/house/fire`, {}, auth(token));
   return res.data;
