@@ -4,6 +4,11 @@
 // Mounted once above the Router (see App.tsx) so the navbar, dashboard, house
 // and hub card all show the same look, and dressing him in the wardrobe
 // updates them at once. Signed out, he wears the default look.
+//
+// For now everyone sees the plain penguin: the new (v2) body has no fitted
+// hats, shoes or clothes yet, so the wardrobe is off and the look saved on the
+// server (and what was bought) is kept but not shown. Set WARDROBE_ON to bring
+// it back once the pieces fit.
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useAuth } from "./AuthContext";
 import { useWallet } from "./WalletContext";
@@ -36,6 +41,9 @@ const PenguinContext = createContext<PenguinContextValue>({
   wear: async () => ({ ok: false }),
   refresh: async () => {},
 });
+
+/** Off until the wardrobe pieces are refitted to the new body. */
+export const WARDROBE_ON = false;
 
 const failure = (err: unknown, fallback: string): PenguinActionResult => {
   const res = (err as { response?: { status?: number; data?: { message?: string; currency?: string } } })?.response;
@@ -121,7 +129,7 @@ export const PenguinProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   return (
-    <PenguinContext.Provider value={{ look, ownedItemIds, loading, buy, wear, refresh }}>
+    <PenguinContext.Provider value={{ look: WARDROBE_ON ? look : DEFAULT_PENGUIN_LOOK, ownedItemIds, loading, buy, wear, refresh }}>
       {children}
     </PenguinContext.Provider>
   );

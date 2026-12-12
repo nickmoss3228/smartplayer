@@ -57,6 +57,8 @@ const Stories = lazy(() => import("./pages/Stories"));
 // Dev-only playground for the penguin mascot.
 // dev-only playground: not even bundled in production
 const MascotPreview = import.meta.env.DEV ? lazy(() => import("./pages/MascotPreview")) : null;
+const RoomPreview = import.meta.env.DEV ? lazy(() => import("./pages/RoomPreview")) : null;
+const Room2DPreview = import.meta.env.DEV ? lazy(() => import("./pages/Room2DPreview")) : null;
 // Public and unauthenticated on purpose — see the note in Legal.tsx.
 const Legal = lazy(() => import("./pages/Legal"));
 // A student's shared «Послушай себя» recording; opened by people without an account.
@@ -127,6 +129,8 @@ function App() {
                 <Route path="/how-to-use" element={<HowToUse />} />
                 {import.meta.env.DEV && <Route path="/landing-old" element={<OldLanding />} />}
                 {import.meta.env.DEV && MascotPreview && <Route path="/mascot-preview" element={<MascotPreview />} />}
+                {import.meta.env.DEV && RoomPreview && <Route path="/room-preview" element={<RoomPreview />} />}
+                {import.meta.env.DEV && Room2DPreview && <Route path="/room2d-preview" element={<Room2DPreview />} />}
                 {/* A reordered landing to compare: hidden, not linked, noindex (see the component) */}
                 <Route path="/landing-demo" element={<LandingDemo />} />
                 <Route path="/legal/:docId" element={<Legal />} />

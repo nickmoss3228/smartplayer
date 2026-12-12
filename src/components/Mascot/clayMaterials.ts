@@ -17,14 +17,16 @@ const BELLY_PACK = 4.0;
 const STRIPE_W = 0.02;
 
 export const PENGUIN_COLORS = {
-  body: '#2B3A86',
-  belly: '#EFE4CC',
-  stripe: '#EDB61C',
-  nose: '#E3202F',
-  feet: '#F2891E',
-  eye: '#F7F4EE',
-  pupil: '#121216',
-  brow: '#161D4A',
+  // v2 (Dec 2026): the bright plush penguin, as in assets-src/mascot/build_penguin.py COLORS.
+  // The belly has no edge line any more: the stripe takes the belly's colour.
+  body: '#3F7FEA',
+  belly: '#F1F4FE',
+  stripe: '#F1F4FE',
+  nose: '#F6A623',
+  feet: '#F6A623',
+  eye: '#FFFFFF',
+  pupil: '#1A2D6E',
+  brow: '#1D3577',
   mouth: '#5A1020',
   tongue: '#EC6A82',
 } as const;
@@ -118,7 +120,7 @@ ${belly ? `
 ` : ''}
   diffuseColor.rgb *= mix(0.94, 1.06, clayNoise(vClayPos * 3.5));`,
     );
-    // relief: fine grit + soft dents (+ the stripe's rolled coil), as a bump on the normal
+    // relief: fine grit + soft dents, as a bump on the normal (v2's belly has no rolled edge)
     frag = frag.replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
@@ -128,7 +130,6 @@ ${belly ? `
     float h = clayNoise(vClayPos * 70.0) * 0.010 * clayLod(px, 70.0)
             + clayNoise(vClayPos * 140.0) * 0.005 * clayLod(px, 140.0)
             + clayNoise(vClayPos * 7.0) * 0.02 * clayLod(px, 7.0);
-    ${belly ? `h += (1.0 - smoothstep(0.0, ${STRIPE_W.toFixed(3)}, abs(bellyDist()))) * vBelly.y * 0.012;` : ''}
     h *= uGrain;
     vec3 sx = dFdx(-vViewPosition);
     vec3 sy = dFdy(-vViewPosition);
@@ -158,9 +159,10 @@ function gloss(color: string, roughness: number) {
 
 /** Material by the name it has in the GLB (Blender's material names). */
 export function makePenguinMaterials(): Record<string, THREE.Material> {
-  const blue = clay({ color: PENGUIN_COLORS.body });
+  // v2 is plush, not clay: a softer grain and more sheen on the body and flippers
+  const blue = clay({ color: PENGUIN_COLORS.body, sheen: 0.7, grain: 0.15 });
   return {
-    'Clay.Body': clay({ color: PENGUIN_COLORS.body, belly: true }),
+    'Clay.Body': clay({ color: PENGUIN_COLORS.body, belly: true, sheen: 0.7, grain: 0.15 }),
     'Clay.Blue': blue,
     'Clay.Nose': clay({ color: PENGUIN_COLORS.nose, roughness: 0.65, sheen: 0.2, grain: 0.7 }),
     'Clay.Feet': clay({ color: PENGUIN_COLORS.feet, roughness: 0.78 }),
@@ -184,4 +186,126 @@ export function makePenguinMaterials(): Record<string, THREE.Material> {
     'Clay.GlassRim': clay({ color: '#1e4f7a', roughness: 0.5, sheen: 0.1, grain: 0.2 }),
     'Clay.Milk': clay({ color: '#ffffff', roughness: 0.45, sheen: 0.1, grain: 0.1 }),
   };
+}
+
+// ── The cartoon look: the 2D penguin (Room2D/PenguinPuppet) in 3D ──────────────
+//
+// Flat cel shading in three tones (a shadow, a mid, a light: the puppet's sh / base
+// / hi), the puppet's palette, and a near-black outline round each part (an
+// inflated back-facing copy, see makeOutline). Same material names as the plush
+// set, so the GLB needs no change.
+
+/** The 2D puppet's palette (PenguinPuppet COLORS): a deeper blue that sits in the cabin. */
+export const PENGUIN_TOON_COLORS = {
+  body: '#2d5aa8',
+  belly: '#dde2ec',
+  nose: '#df9a2c',
+  feet: '#d6922a',
+  eye: '#eceff5',
+  pupil: '#11204f',
+  brow: '#1a2348',
+  cheek: '#d48797',
+  mouth: '#7a1f2c',
+  tongue: '#ef7d93',
+  outline: '#141414',
+} as const;
+
+let toonRamp: THREE.DataTexture | null = null;
+/** Three hard steps of light: shadow, mid, lit. */
+function toonGradient() {
+  if (toonRamp) return toonRamp;
+  const t = new THREE.DataTexture(new Uint8Array([105, 185, 255]), 3, 1, THREE.RedFormat);
+  t.minFilter = THREE.NearestFilter;
+  t.magFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.needsUpdate = true;
+  toonRamp = t;
+  return t;
+}
+
+/** How much of its own colour a cartoon part keeps whatever the light (the 2D puppet's flat colours). */
+const TOON_SELF = 0.24;
+
+function toon(color: string, belly = false) {
+  const mat = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
+  const uniforms = { uBellyColor: { value: new THREE.Color(PENGUIN_TOON_COLORS.belly) } };
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    if (belly) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec3 color;\nvarying vec2 vBelly;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBelly = color.rg;');
+    }
+    let frag = shader.fragmentShader.replace(
+      '#include <common>',
+      `#include <common>\n${belly ? 'varying vec2 vBelly;\nuniform vec3 uBellyColor;' : ''}`,
+    );
+    if (belly) {
+      frag = frag.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+  float bd = (vBelly.x - 0.5) / ${BELLY_PACK.toFixed(1)};
+  float aa = max(fwidth(bd) * 0.8, 1e-4);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uBellyColor, 1.0 - smoothstep(-aa, aa, bd));`,
+      );
+    }
+    // its own colour, a little, so the fire's orange tints it rather than repaints it
+    frag = frag.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+  totalEmissiveRadiance += diffuseColor.rgb * ${TOON_SELF.toFixed(2)};`,
+    );
+    shader.fragmentShader = frag;
+  };
+  mat.customProgramCacheKey = () => (belly ? 'toon-belly' : 'toon');
+  return mat;
+}
+
+/** Toon for anything else he wears (the wardrobe's pieces). */
+export function makeToon(color: string): THREE.MeshToonMaterial {
+  return toon(color);
+}
+
+/** The cartoon set, by the GLB's material names; props keep their plush materials. */
+export function makeToonPenguinMaterials(): Record<string, THREE.Material> {
+  const C = PENGUIN_TOON_COLORS;
+  return {
+    ...makePenguinMaterials(),
+    'Clay.Body': toon(C.body, true),
+    'Clay.Blue': toon(C.body),
+    'Clay.Nose': toon(C.nose),
+    'Clay.Feet': toon(C.feet),
+    'Clay.Eye': toon(C.eye),
+    'Clay.Tongue': toon(C.tongue),
+    'Clay.Brow': toon(C.brow),
+    'Clay.Cheek': toon(C.cheek),
+    // the pupils keep a glossy highlight, like the 2D eyes' shine
+    'Gloss.Pupil': gloss(C.pupil, 0.15),
+    'Gloss.Mouth': toon(C.mouth),
+  };
+}
+
+/** The parts that get an outline, by material name (not the cheeks, brows, pupils or mouth). */
+export const OUTLINED: ReadonlySet<string> = new Set(['Clay.Body', 'Clay.Blue', 'Clay.Nose', 'Clay.Feet', 'Clay.Eye']);
+
+/**
+ * The outline: the part drawn again, pushed out along its normals by `thick`
+ * (model units, after skinning) and showing only its back faces, in near-black.
+ */
+export function makeOutlineMaterial(thick: number) {
+  const mat = new THREE.MeshBasicMaterial({ color: PENGUIN_TOON_COLORS.outline, side: THREE.BackSide });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uThick = { value: thick };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uThick;').replace(
+      '#include <skinning_vertex>',
+      `#include <skinning_vertex>
+#ifdef USE_SKINNING
+  transformed += normalize(objectNormal) * uThick;
+#else
+  transformed += normalize(normal) * uThick;
+#endif`,
+    );
+  };
+  mat.customProgramCacheKey = () => `outline-${thick}`;
+  return mat;
 }

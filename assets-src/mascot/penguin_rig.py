@@ -27,7 +27,7 @@ LID_OPEN = 100    # degrees the lids are rolled back into the head when fully op
 # the everyday eye (and the lid mesh's rest): the upper lid rests over the top of the
 # eye, so he has eyelids, not bare eyeballs. Wide eyes roll it back past this. There is
 # no lower lid (the user asked for upper lids only).
-LID_REST_UP = -50
+LID_REST_UP = -92   # v2: the eyes rest wide open, the lid rolled back out of sight (v1: -50)
 BLINK_UP = 92                 # shut: the half-shell turned down over the whole front of the eye
 SIDES = (("L", 1), ("R", -1))
 
@@ -148,6 +148,7 @@ def bone_layout(info):
 
 PART_BONES = {
     "Eye_L": "head", "Eye_R": "head", "Pupil_L": "pupil_L", "Pupil_R": "pupil_R",
+    "Glint_L": "pupil_L", "Glint_R": "pupil_R",
     "LidUp_L": "lidUp_L", "LidUp_R": "lidUp_R",
     "Brow_L": "brow_L", "Brow_R": "brow_R",
     "Mouth": "head", "Tongue": "tongue", "Tail": "tail",     # Mouth: the throat, fixed in the face
@@ -184,7 +185,9 @@ def rig(coll, info, mats):
     # rigid parts ride their bones
     vl.update()
     for ob_name, bone in PART_BONES.items():
-        ob = bpy.data.objects[ob_name]
+        ob = bpy.data.objects.get(ob_name)
+        if ob is None:   # a part this design leaves out (v2 has no hair)
+            continue
         mw = ob.matrix_world.copy()
         ob.parent = arm
         ob.parent_type = "BONE"
@@ -527,6 +530,20 @@ def make_actions(arm, info):
     clip(poser, "face_talking", FACE_BONES, [
         (f, face(info, jaw=j, lift=j * 0.12, smile=0.3, brow=(0.012 if j > 18 else 0.0, 2)))
         for f, j in syllables], loop=True)
+    # pleading: puppy eyes for the hub card, when he wants you to come in. Eyes wide open
+    # and looking up at us, huge pupils, the brows' inner ends high, a small wobbly frown
+    # that trembles. 1.2 s loop.
+    def puppy(ph):
+        w = math.sin(ph)
+        return face(info, smile=-0.35 + 0.08 * w, up=-114, pupil=1.42,
+                    gaze={"L": (-14, 0, 3), "R": (-14, 0, -3)}, brow=(0.03 + 0.004 * w, 24))
+    clip(poser, "face_pleading", FACE_BONES, [(f, puppy(2 * math.pi * f / 36)) for f in range(0, 37, 6)], loop=True)
+    # crying: eyes squeezed shut, brows up and in, the beak open in a wail that catches
+    # on each sob (the jaw drops and snaps up). 1.2 s loop.
+    sobs = [(0, 14), (5, 34), (9, 16), (14, 36), (18, 12), (26, 30), (32, 18), (36, 14)]
+    clip(poser, "face_crying", FACE_BONES, [
+        (f, face(info, jaw=j, lift=j * 0.15, smile=-1.0, wide=1.15, up=-8, tilt=-24, brow=(0.014, 28)))
+        for f, j in sobs], loop=True)
     # blink: only the upper lids come down (the lower ones stay put); the app closes the
     # lids over any open-eyed face
     blink_bones = [b for b in FACE_BONES if b.startswith("lid")]
@@ -848,6 +865,165 @@ def make_actions(arm, info):
         (40, {}),
     ])
 
+    # ---- the room's own moves (2026-12-12): what he does at home between walks
+
+    # patBelly: after a glass of milk (or two). Leans back, both flippers come round
+    # to the front of his belly and pat it twice, a contented little bounce. One shot,
+    # 1.6 s, ends at rest.
+    def pat(k, lean=-6):
+        return merge({"hips": {"scl": (1.02 + 0.02 * k, 1.02 + 0.02 * k, 0.98 - 0.02 * k)},
+                      "chest": {"rot": (lean, 0, 0)}, "head": {"rot": (-8, 0, 0)},
+                      "hand_L": {"rot": (0, 0, 0)}, "hand_R": {"rot": (0, 0, 0)},
+                      "tail": {"rot": (-8, 0, 0)}}, fl(24, 24, 58 + 14 * k))
+    clip(poser, "patBelly", B, [
+        (0, {}),
+        (8, pat(0)),
+        (13, pat(1)), (18, pat(0)),
+        (23, pat(1)), (28, pat(0)),
+        (36, merge(pat(0, -3), {"root": {"loc": (0, 0, 0.03)}})),
+        (48, {}),
+    ])
+
+    # sleep: dozing where he sits (the armchair). The sitting pose, slumped: the head
+    # nods forward onto his chest, the flippers rest on his belly, slow deep breaths,
+    # the toes still. 3.2 s loop.
+    def dozing(ph):
+        c = math.cos(ph)
+        out = dict(seated)
+        out.update({"hips": {"scl": (1.05 + 0.02 * c, 1.05 + 0.02 * c, 0.93 + 0.02 * c)},
+                    "chest": {"rot": (8 + 2 * c, 0, 3)},
+                    "head": {"rot": (20 + 3 * c, 4, 8)},
+                    "toe_L": {"rot": (-6, 0, 0)}, "toe_R": {"rot": (-6, 0, 0)},
+                    "tail": {"rot": (-20, 0, 0)}})
+        out.update(fl(10 + 2 * c, 10 + 2 * c, 30))
+        out["leg_L"] = {"rot": (-76, 0, 6), "loc": SIT_LEG}
+        out["leg_R"] = {"rot": (-76, 0, -6), "loc": SIT_LEG}
+        return out
+    clip(poser, "sleep", B, [(f, dozing(2 * math.pi * f / 96)) for f in range(0, 97, 8)], loop=True)
+
+    # warm: at the fire, flippers held out to it, rubbing his hands (the hand bones
+    # turn against each other), a happy little rock from foot to foot. 2 s loop.
+    def warming(ph):
+        s, c = math.sin(ph), math.cos(ph)
+        rub = 18 * math.sin(2 * ph)
+        return merge({"root": {"rot": (0, 0, 3 * s)},
+                      "hips": {"scl": (1.0, 1.0, 1.0 + 0.012 * c)},
+                      "chest": {"rot": (6, 0, 0)}, "head": {"rot": (-4, 0, -3 * s)},
+                      "hand_L": {"rot": (rub, 0, 0)}, "hand_R": {"rot": (-rub, 0, 0)},
+                      "leg_L": {"rot": (-6 * max(0.0, s), 0, 0)}, "leg_R": {"rot": (-6 * max(0.0, -s), 0, 0)},
+                      "toe_L": {"rot": (-10 * max(0.0, s), 0, 0)}, "toe_R": {"rot": (-10 * max(0.0, -s), 0, 0)},
+                      "tail": {"rot": (0, 0, 8 * s)}}, fl(34, 34, 62))
+    clip(poser, "warm", B, [(f, warming(2 * math.pi * f / 60)) for f in range(0, 61, 5)], loop=True)
+
+    # stretch: a big morning stretch. Up on his toes, flippers high, leaning back,
+    # a wobble at the top, then a shake-out back to rest. One shot, 2 s.
+    tall = merge({"root": {"loc": (0, 0, 0.06)}, "hips": {"scl": (0.94, 0.94, 1.1)},
+                  "chest": {"rot": (-10, 0, 0)}, "head": {"rot": (-18, 0, 0)},
+                  "foot_L": {"rot": (20, 0, 0)}, "foot_R": {"rot": (20, 0, 0)},
+                  "toe_L": {"rot": (-24, 0, 0)}, "toe_R": {"rot": (-24, 0, 0)}}, fl(155, 155, 6))
+    clip(poser, "stretch", B, [
+        (0, {}),
+        (8, merge({"hips": {"loc": (0, 0, -0.04), "scl": (1.05, 1.05, 0.93)}, "chest": {"rot": (8, 0, 0)}}, fl(20, 20, -10))),
+        (20, tall),
+        (28, merge(tall, {"root": {"loc": (0, 0, 0.07), "rot": (0, 0, 4)}, "head": {"rot": (-20, 0, 6)}})),
+        (36, merge(tall, {"root": {"loc": (0, 0, 0.06), "rot": (0, 0, -4)}, "head": {"rot": (-20, 0, -6)}})),
+        (44, merge({"hips": {"scl": (1.04, 1.04, 0.95)}, "chest": {"rot": (4, 0, 0)}}, fl(40))),
+        (49, merge({"root": {"rot": (0, 0, 3)}}, fl(25, 30))),
+        (54, merge({"root": {"rot": (0, 0, -3)}}, fl(30, 25))),
+        (60, {}),
+    ])
+
+    # ---- the hub card's moods (2026-12-12): loops that make you want to tap him
+    # His flippers are shorter than his belly is wide, so to meet in front the
+    # shoulders slide forward round the belly (as in the drink). Poses for flipper_L
+    # from a numeric search over rotations and slides (tips within 1.5 cm of the
+    # target, nothing inside the body); flipper_R mirrors them.
+    CLAP_SHUT = ((-75, 50, -60), (-0.3, -0.45, 0.0))   # tips touching, in front of the chest
+    CLAP_OPEN = ((-70, 80, 0), (-0.15, -0.3, 0.05))     # tips apart, ready to clap
+    CLASP = ((-45, 50, -30), (-0.3, -0.45, 0.0))        # held together at the top of the belly
+
+    def mix(a, b, k):
+        return tuple(x + (y - x) * k for x, y in zip(a, b))
+
+    def flips(pose_a, pose_b=None, k=0.0):
+        rot, loc = pose_a
+        if pose_b:
+            rot, loc = mix(pose_a[0], pose_b[0], k), mix(pose_a[1], pose_b[1], k)
+        return {"flipper_L": {"rot": rot, "loc": loc},
+                "flipper_R": {"rot": (rot[0], -rot[1], -rot[2]), "loc": (-loc[0], loc[1], loc[2])}}
+
+    # clap: happy little hops, clapping in front of his chest at the top of every hop,
+    # head bobbing. 1 s loop (two claps).
+    def clapping(k, up):
+        # k: 1 flippers together, 0 apart; up: 0 crouched, 1 at the top of the hop
+        return merge({"root": {"loc": (0, 0, 0.16 * up)},
+                      "hips": {"scl": (1.0 + 0.05 * (1 - up), 1.0 + 0.05 * (1 - up), 0.93 + 0.11 * up)},
+                      "chest": {"rot": (-4 * up, 0, 0)}, "head": {"rot": (-10 * up + 4 * (1 - up), 0, 0)},
+                      "foot_L": {"rot": (16 * up, 0, 0)}, "foot_R": {"rot": (16 * up, 0, 0)},
+                      "toe_L": {"rot": (14 * up, 0, 0)}, "toe_R": {"rot": (14 * up, 0, 0)}},
+                     flips(CLAP_OPEN, CLAP_SHUT, k))
+    clip(poser, "clap", B, [
+        (0, clapping(0, 0)), (5, clapping(0.4, 0.7)), (8, clapping(1, 1)), (11, clapping(0.3, 0.6)),
+        (15, clapping(0, 0)), (20, clapping(0.4, 0.7)), (23, clapping(1, 1)), (26, clapping(0.3, 0.6)),
+        (30, clapping(0, 0)),
+    ], loop=True)
+
+    # groove: a bouncy party dance, the kind the dancing animals do online. On the beat
+    # he bounces; he steps to one side swinging both flippers across and up that way,
+    # hips popping, head bobbing the other way; then the other side; then two quick
+    # "raise the roof" pumps with both flippers high. 2 s loop (4 beats at 120 bpm).
+    def sway(side, bob):
+        lift, plant = ("L", "R") if side > 0 else ("R", "L")
+        return merge({"root": {"loc": (0.07 * side, 0, 0.05 * bob), "rot": (0, 0, 9 * side)},
+                      "hips": {"rot": (0, -10 * side, 6 * side), "scl": (1.0 + 0.03 * (1 - bob), 1.0 + 0.03 * (1 - bob), 1.0 - 0.05 * (1 - bob))},
+                      "chest": {"rot": (-3, 6 * side, -8 * side)}, "head": {"rot": (-6 * bob, -10 * side, 10 * side)},
+                      f"leg_{lift}": {"rot": (-18, 0, 0)}, f"foot_{lift}": {"rot": (-10, 0, 0)},
+                      f"leg_{plant}": {"rot": (4, 0, 0)},
+                      "tail": {"rot": (0, 0, -14 * side)}},
+                     fl(118 if side > 0 else 40, 40 if side > 0 else 118, 18))
+    def pump(up):
+        return merge({"root": {"loc": (0, 0, 0.09 * up)},
+                      "hips": {"scl": (1.0 + 0.05 * (1 - up), 1.0 + 0.05 * (1 - up), 1.0 - 0.08 * (1 - up) + 0.03 * up)},
+                      "chest": {"rot": (-6 * up, 0, 0)}, "head": {"rot": (-12 * up, 0, 0)},
+                      "hand_L": {"rot": (0, 0, 20 * up)}, "hand_R": {"rot": (0, 0, -20 * up)},
+                      "tail": {"rot": (0, 0, 0)}}, fl(110 + 50 * up, 110 + 50 * up, 10))
+    clip(poser, "groove", B, [
+        (0, sway(1, 0)), (8, sway(1, 1)), (15, sway(-1, 0)), (23, sway(-1, 1)),
+        (30, pump(0)), (37, pump(1)), (45, pump(0)), (52, pump(1)), (60, sway(1, 0)),
+    ], loop=True)
+
+    # cry: sitting on the floor, hugging himself and sobbing. Shoulders heave on each
+    # sob (the chest jerks up and the head drops), the hug tightens with it, the legs
+    # kick a little; a slow rock from side to side. 2.4 s loop. (The tears are the app's.)
+    def sobbing(ph):
+        sob = max(0.0, math.sin(3 * ph)) ** 2           # three sobs a lap
+        out = dict(seated)
+        out.update({"root": {"loc": (0, 0, -0.23 + 0.02 * sob), "rot": (0, 0, 5 * math.sin(ph))},
+                    "hips": {"scl": (1.05 - 0.02 * sob, 1.05 - 0.02 * sob, 0.93 + 0.05 * sob)},
+                    "chest": {"rot": (12 - 8 * sob, 0, 0)},
+                    "head": {"rot": (16 - 12 * sob, 0, 6 * math.sin(ph))},
+                    "tail": {"rot": (-20, 0, 0)}})
+        out.update(flips(CLASP, CLAP_OPEN, 0.25 * (1 - sob)))
+        kick = 12 * math.sin(2 * ph)
+        out["leg_L"] = {"rot": (-76 + kick, 0, 6), "loc": SIT_LEG}
+        out["leg_R"] = {"rot": (-76 - kick, 0, -6), "loc": SIT_LEG}
+        return out
+    clip(poser, "cry", B, [(f, sobbing(2 * math.pi * f / 72)) for f in range(0, 73, 3)], loop=True)
+
+    # plead: close to us, flippers clasped in front of his chest and wringing a little,
+    # swaying gently from side to side, head tilted, bobbing up on his toes now and then
+    # as if to say "please?". 2 s loop.
+    def begging(ph):
+        s = math.sin(ph)
+        bob = max(0.0, math.sin(2 * ph))
+        return merge({"root": {"rot": (0, 0, 4 * s), "loc": (0, 0, 0.03 * bob)},
+                      "hips": {"scl": (1.0, 1.0, 1.0 + 0.02 * bob)},
+                      "chest": {"rot": (6, 3 * s, 0)}, "head": {"rot": (-12, 0, 12 + 4 * s)},
+                      "foot_L": {"rot": (10 * bob, 0, 0)}, "foot_R": {"rot": (10 * bob, 0, 0)},
+                      "toe_L": {"rot": (-14 * bob, 0, 0)}, "toe_R": {"rot": (-14 * bob, 0, 0)},
+                      "tail": {"rot": (0, 0, 8 * s)}}, flips(CLASP, CLAP_OPEN, 0.12 + 0.12 * math.sin(4 * ph)))
+    clip(poser, "plead", B, [(f, begging(2 * math.pi * f / 60)) for f in range(0, 61, 5)], loop=True)
+
     arm.animation_data.action = None
     poser.reset(B + FACE_BONES)
     print(f"actions in {time.time() - t:.1f}s:", [a.name for a in bpy.data.actions])
@@ -971,7 +1147,9 @@ def action_sheet(arm, out, scale):
                          ("dive", (0, 7, 12, 24)), ("wave", (8, 15, 22, 29)), ("sad", (0, 30, 44, 58)),
                          ("sit", (0, 18, 36, 54)), ("walk", (0, 8, 16, 24)), ("jump", (8, 13, 19, 29)),
                          ("sitDown", (8, 17, 23, 30)), ("standUp", (0, 8, 16, 23)),
-                         ("listen", (0, 18, 36, 54)), ("phone", (0, 18, 36, 54)), ("reach", (0, 12, 24, 36)), ("drink", (20, 30, 47, 90))):
+                         ("listen", (0, 18, 36, 54)), ("phone", (0, 18, 36, 54)), ("reach", (0, 12, 24, 36)), ("drink", (20, 30, 47, 90)),
+                         ("patBelly", (8, 13, 23, 36)), ("sleep", (0, 24, 48, 72)), ("warm", (0, 15, 30, 45)),
+                         ("stretch", (8, 20, 28, 49))):
         if only and name not in only:
             continue
         for f in frames:

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE_MOVES, MISSED_AFTER, greetingMove, idleDelay, nextMove, pickGreeting } from './penguinGreeting';
+import { HAPPY_ROUTINES, IDLE_MOVES, MISSED_AFTER, SAD_ROUTINES, greetingMove, idleDelay, nextMove, nextRoutine, pickGreeting } from './penguinGreeting';
+import { ACTIONS, EXPRESSIONS, ONE_SHOT } from '../Mascot/mascotClips';
 
 const at = (h: number) => new Date(2026, 11, 9, h, 30);
 
@@ -42,5 +43,31 @@ describe('moves', () => {
   it('pauses 6 to 11 seconds between moves', () => {
     expect(idleDelay(() => 0)).toBe(6000);
     expect(idleDelay(() => 0.9999)).toBeLessThanOrEqual(11000);
+  });
+});
+
+describe('the card show', () => {
+  it('never plays the same routine twice running', () => {
+    for (const routines of [HAPPY_ROUTINES, SAD_ROUTINES]) {
+      for (const last of routines) {
+        for (const r of [0, 0.3, 0.6, 0.9999]) expect(nextRoutine(routines, last, () => r)).not.toBe(last);
+      }
+    }
+  });
+
+  it('uses only clips the model has, one-shots marked as such', () => {
+    for (const beat of [...HAPPY_ROUTINES, ...SAD_ROUTINES].flat()) {
+      expect(ACTIONS).toContain(beat.action);
+      expect(EXPRESSIONS).toContain(beat.expression);
+      expect(Boolean(beat.once)).toBe(ONE_SHOT.has(beat.action));
+      expect(beat.ms).toBeGreaterThan(0);
+    }
+  });
+
+  it('brings him back from a close-up within the same routine', () => {
+    for (const routine of SAD_ROUTINES) {
+      const spots = routine.map((b) => b.spot).filter(Boolean);
+      if (spots.includes('close')) expect(spots[spots.length - 1]).toBe('home');
+    }
   });
 });

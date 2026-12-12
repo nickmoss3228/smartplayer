@@ -830,6 +830,10 @@
       "characterEdit": "Edit",
       "characterCreate": "Create",
       "openSchool": "Open the school",
+      "penguin": "Penguin",
+      "penguinHint": "lives in his house",
+      "penguinTitle": "Your penguin",
+      "penguinText": "He lives in his house and drinks the milk you earn by listening. Hats and clothes are coming later.",
       "openHouse": "Penguin's house",
       "editorClose": "Close",
       "name": "Name",
@@ -2590,6 +2594,11 @@
       "hungry": "The fridge is empty and he's hungry. Listen to a story to feed him.",
       "listen": "Listen to a story",
       "running": "The milk is running out soon",
+      "mood": {
+        "happy": "Happy",
+        "low": "Milk running out",
+        "hungry": "Hungry"
+      },
       "pet": "Pet the penguin",
       "say": {
         "morning": "Good morning, {{name}}!",
@@ -2690,6 +2699,86 @@
       "bottle": "Bottle",
       "jug": "Jug",
       "churn": "Churn"
+    },
+    "rooms": {
+      "kitchen": "Kitchen",
+      "living": "Living room",
+      "toKitchen": "Go to the kitchen",
+      "toLiving": "Go to the living room"
+    },
+    "actions": {
+      "label": "What should he do?",
+      "drink": "Drink milk",
+      "sit": "Sit in the armchair",
+      "sleep": "Take a nap",
+      "warm": "Warm up by the fire",
+      "window": "Look out of the window",
+      "dance": "Dance",
+      "music": "Listen to music",
+      "stretch": "Stretch",
+      "wave": "Wave",
+      "full": "He's full — no more milk for now",
+      "sound": {
+        "title": "Sound",
+        "music": "Music",
+        "ambience": "Fire and wind",
+        "penguin": "Penguin",
+        "mute": "Turn off: {{name}}",
+        "unmute": "Turn on: {{name}}"
+      }
+    },
+    "status": {
+      "title": "How he's doing",
+      "fire": {
+        "title": "Fireplace",
+        "burning": "Burning",
+        "dying": "Dying down",
+        "cold": "Out, he's cold",
+        "fetching": "He went for a log",
+        "carrying": "Bringing a log"
+      },
+      "milk": {
+        "title": "Milk",
+        "none": "Ready for a glass",
+        "some_one": "{{count}} glass in him",
+        "some_other": "{{count}} glasses in him",
+        "full": "Full up",
+        "out": "No milk left: listen to a story",
+        "days_one": "Fridge: milk for {{count}} more day",
+        "days_other": "Fridge: milk for {{count}} more days"
+      },
+      "mood": {
+        "title": "Mood",
+        "happy": "Happy",
+        "content": "Content",
+        "meh": "So-so",
+        "sad": "Sad",
+        "miserable": "Miserable"
+      },
+      "why": {
+        "warm": "warm",
+        "cold": "cold",
+        "fed": "had milk",
+        "hungry": "hungry",
+        "fun": "something nice happened"
+      },
+      "notes": "What happened",
+      "quiet": "All quiet so far",
+      "justNow": "just now",
+      "minutesAgo_one": "{{count}} min ago",
+      "minutesAgo_other": "{{count}} min ago",
+      "note": {
+        "fireDying": "The fire is dying down",
+        "fireOut": "The fire went out: he's cold and shivering",
+        "fetching": "He went to fetch a log",
+        "fireLit": "The fire is burning again",
+        "drank": "He drank a glass of milk",
+        "full": "He's full of milk",
+        "snow": "It's snowing outside",
+        "gift": "A present under the tree",
+        "giftOpen": "He opened the present",
+        "hungry": "His milk ran out: he's hungry"
+      }
     }
   },
   "hub": {

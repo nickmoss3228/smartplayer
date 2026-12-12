@@ -8,10 +8,10 @@ import * as THREE from 'three';
  * families and keep only the tracks of the right family in each clip: then a
  * face clip and a body clip play at the same time without touching each other.
  */
-export const EXPRESSIONS = ['neutral', 'excited', 'crazy', 'surprised', 'mischievous', 'happy', 'smiling', 'sad', 'talking'] as const;
+export const EXPRESSIONS = ['neutral', 'excited', 'crazy', 'surprised', 'mischievous', 'happy', 'smiling', 'sad', 'talking', 'pleading', 'crying'] as const;
 export type MascotExpression = (typeof EXPRESSIONS)[number];
 
-export const ACTIONS = ['idle', 'cheer', 'dance', 'happy', 'curious', 'swim', 'dive', 'wave', 'sad', 'sit', 'sitDown', 'standUp', 'walk', 'jump', 'listen', 'phone', 'reach', 'drink'] as const;
+export const ACTIONS = ['idle', 'cheer', 'dance', 'happy', 'curious', 'swim', 'dive', 'wave', 'sad', 'sit', 'sitDown', 'standUp', 'walk', 'jump', 'listen', 'phone', 'reach', 'drink', 'patBelly', 'sleep', 'warm', 'stretch', 'clap', 'groove', 'cry', 'plead'] as const;
 
 /** Props the model carries, hidden unless a scene wears them (Blender objects named prop_<name>_*). */
 export const PROPS = ['headphones', 'phone', 'glass'] as const;
@@ -19,11 +19,11 @@ export type MascotProp = (typeof PROPS)[number];
 export type MascotAction = (typeof ACTIONS)[number];
 
 /** Played once; the others loop. */
-export const ONE_SHOT: ReadonlySet<MascotAction> = new Set(['cheer', 'curious', 'dive', 'wave', 'sitDown', 'standUp', 'jump', 'drink']);
+export const ONE_SHOT: ReadonlySet<MascotAction> = new Set(['cheer', 'curious', 'dive', 'wave', 'sitDown', 'standUp', 'jump', 'drink', 'patBelly', 'stretch']);
 /** After a one-shot ends: back to idle, or hold the last pose (the dive holds its streamlined pose until the swim takes over). */
 export const HOLDS_LAST_POSE: ReadonlySet<MascotAction> = new Set(['curious', 'dive', 'sitDown', 'drink']);
 /** Expressions whose eyes are open enough to blink over. */
-export const BLINKS: ReadonlySet<MascotExpression> = new Set(['neutral', 'excited', 'crazy', 'surprised', 'mischievous', 'smiling', 'sad', 'talking']);
+export const BLINKS: ReadonlySet<MascotExpression> = new Set(['neutral', 'excited', 'crazy', 'surprised', 'mischievous', 'smiling', 'sad', 'talking', 'pleading']);
 
 export const FACE_BONES: ReadonlySet<string> = new Set([
   'eye_L', 'eye_R', 'pupil_L', 'pupil_R', 'lidUp_L', 'lidUp_R',
