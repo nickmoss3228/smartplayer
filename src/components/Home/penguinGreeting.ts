@@ -66,6 +66,56 @@ export const TAP_MOVES: readonly Move[] = [
 
 export const TAP_LINES = ['tickles', 'dance', 'listen', 'visit'] as const;
 
+/**
+ * The card's show: he is never still for long. A routine is a few beats played
+ * in order; between routines a short breath, then another routine (never the
+ * same one twice running). `ms` is how long a looping beat lasts; a one-shot
+ * (`once`) lasts until its clip ends. `spot` moves him: 'close' walks him up to
+ * the glass, big in the frame, looking at you; 'home' takes him back.
+ */
+export type Spot = 'home' | 'close';
+export interface Beat extends Move {
+  ms: number;
+  once?: boolean;
+  spot?: Spot;
+}
+export type Routine = readonly Beat[];
+
+/** Happy: a party. The dances, clapping and jumps go round and round. */
+export const HAPPY_ROUTINES: readonly Routine[] = [
+  [{ action: 'groove', expression: 'excited', ms: 4000 }],
+  [{ action: 'clap', expression: 'happy', ms: 2600 }, { action: 'jump', expression: 'happy', ms: 1400, once: true }],
+  [{ action: 'dance', expression: 'crazy', ms: 3400 }],
+  [{ action: 'happy', expression: 'smiling', ms: 2400 }, { action: 'cheer', expression: 'excited', ms: 1400, once: true }],
+  [{ action: 'wave', expression: 'smiling', ms: 1600, once: true }, { action: 'groove', expression: 'happy', ms: 3000 }],
+];
+
+/** Hungry or about to be: he sits down and cries, or walks up close and pleads with big eyes. */
+export const SAD_ROUTINES: readonly Routine[] = [
+  [
+    { action: 'sad', expression: 'sad', ms: 1800 },
+    { action: 'sitDown', expression: 'sad', ms: 1000, once: true },
+    { action: 'cry', expression: 'crying', ms: 5600 },
+    { action: 'standUp', expression: 'sad', ms: 1000, once: true },
+  ],
+  [
+    { action: 'walk', expression: 'sad', ms: 1900, spot: 'close' },
+    { action: 'plead', expression: 'pleading', ms: 5200, spot: 'close' },
+    { action: 'walk', expression: 'sad', ms: 1900, spot: 'home' },
+  ],
+  [{ action: 'wave', expression: 'sad', ms: 1600, once: true }, { action: 'sad', expression: 'sad', ms: 2400 }],
+];
+
+/** The breath between routines. */
+export const breath = (sad: boolean): Beat =>
+  sad ? { action: 'sad', expression: 'sad', ms: 900 } : { action: 'idle', expression: 'smiling', ms: 700 };
+
+/** The next routine, never the one just played. `rand` is Math.random, injectable for tests. */
+export function nextRoutine(routines: readonly Routine[], last: Routine | null, rand: () => number = Math.random): Routine {
+  const pool = routines.length > 1 && last ? routines.filter((r) => r !== last) : routines;
+  return pool[Math.floor(rand() * pool.length) % pool.length];
+}
+
 /** The next move, never the same one twice in a row. `rand` is Math.random, injectable for tests. */
 export function nextMove(moves: readonly Move[], last: Move | null, rand: () => number = Math.random): Move {
   const pool = moves.length > 1 && last ? moves.filter((m) => m.action !== last.action) : moves;

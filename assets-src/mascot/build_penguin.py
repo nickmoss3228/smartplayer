@@ -26,22 +26,24 @@ import penguin_wardrobe  # noqa: E402  (hats, shoes and clothes)
 # ----------------------------------------------------------------------------
 # Proportions (Blender units; the character faces -Y, up is +Z)
 # ----------------------------------------------------------------------------
-H = 2.0          # height of the body egg (head + body are one form)
-Z0 = 0.25        # bottom of the egg above the ground: the visible legs
-W = 0.54         # half width of the egg at its widest
-D_FRONT = 0.54   # half depth towards the belly
-D_BACK = 0.47    # half depth towards the back
-LEAN = 0.17      # how far the head leans forward (the hunch)
+# v2 (reference-v2/proportions.webp): one chubby pear, no neck, widest low down,
+# as wide as 0.64 of his height; the face sits inside a rounded dome on top
+H = 1.86         # height of the body (head + body are one form)
+Z0 = 0.09        # bottom of the body above the ground: the feet peek out under it
+W = 0.78         # half width at the widest
+D_FRONT = 0.68   # half depth towards the belly
+D_BACK = 0.62    # half depth towards the back
+LEAN = 0.03      # a hint of forward lean at the top
 
 COLORS = {
-    "body": "#2B3A86",
-    "belly": "#EFE4CC",
-    "stripe": "#EDB61C",
-    "nose": "#E3202F",
-    "feet": "#F2891E",
-    "eye": "#F7F4EE",
-    "pupil": "#121216",
-    "brow": "#161D4A",
+    "body": "#3F7FEA",
+    "belly": "#F1F4FE",
+    "stripe": "#F1F4FE",   # v2 has no edge line round the belly: the line takes the belly's colour
+    "nose": "#F6A623",
+    "feet": "#F6A623",
+    "eye": "#FFFFFF",
+    "pupil": "#1A2D6E",
+    "brow": "#1D3577",
     "snow": "#EEF3F9",
     "sky": "#C4D8EE",
 }
@@ -279,11 +281,12 @@ def ellipsoid(name, radii, mat, coll, location, rotation=(0, 0, 0), cuts=10, def
 # The outline is two shapes blended together, as on the sheet: an egg-shaped
 # body, and a round head sitting half inside its top. A smooth union leaves a
 # soft dip where they meet, so the head reads as its own mass without a neck.
-BODY_TOP_T = 0.86     # the egg's own top, hidden inside the head
-HEAD_T = 0.79         # centre of the head
-HEAD_HALF_T = 0.21    # vertical radius of the head (reaches t = 1.0)
-HEAD_R = 0.86         # head radius relative to W
-HEAD_BLEND = 0.07     # softness of the join: smaller is a sharper dip
+BODY_TOP_T = 1.0      # v2: the body is the whole height
+WIDEST_T = 0.29       # where he is widest (low: a pear)
+HEAD_T = 0.79         # (v1's separate head; v2 sets its radius to 0)
+HEAD_HALF_T = 0.21
+HEAD_R = 0.0
+HEAD_BLEND = 0.04
 
 
 def smooth_max(a, b, k):
@@ -292,21 +295,27 @@ def smooth_max(a, b, k):
 
 
 def body_radius(t):
-    u = t / BODY_TOP_T
-    if u >= 1.0:
+    """v2: a broad, nearly flat bottom, widest at WIDEST_T, rounding up into a dome."""
+    if t <= 0.0 or t >= 1.0:
         return 0.0
-    p = 2.5 if u < 0.5 else 2.0
-    s = abs(2 * u - 1)
-    rp = max(0.0, 1 - s ** p) ** (1 / p)
-    return rp * (1.0 - 0.3 * (u - 0.42))
+    c = WIDEST_T
+    if t < c:
+        u = (c - t) / c
+        return max(0.0, 1 - u ** 2.6) ** (1 / 2.6)
+    u = (t - c) / (1 - c)
+    return max(0.0, 1 - u * u) ** 0.45 * (1 - 0.22 * u)
 
 
 def head_radius(t):
+    if HEAD_R <= 0:
+        return 0.0
     q = (t - HEAD_T) / HEAD_HALF_T
     return HEAD_R * math.sqrt(max(0.0, 1 - q * q))
 
 
 def egg_radius(t):
+    if HEAD_R <= 0:
+        return body_radius(t)
     return smooth_max(body_radius(t), head_radius(t), HEAD_BLEND)
 
 
@@ -318,16 +327,16 @@ def body_point(d):
     r = egg_radius(t)
     depth = D_BACK + (D_FRONT - D_BACK) * smoothstep(0.5, -0.5, hy)
     # the hunch: the upper half leans forward, the back stays rounded
-    lean = -LEAN * smoothstep(0.42, 0.8, t)
+    lean = -LEAN * smoothstep(0.5, 0.9, t)
     return Vector((W * r * hx, depth * r * hy + lean, Z0 + H * t))
 
 
 # The belly is painted on the body, not a separate piece: a rounded arch under
 # the nose whose sides run straight down and carry on under the body, so its
 # lower end is never seen.
-BELLY_SIDE = math.radians(52)   # half angle the belly covers around the body
-BELLY_ARCH_T = 0.38             # where the straight sides turn into the arch
-BELLY_TOP_T = 0.70              # top of the arch, just under the nose
+BELLY_SIDE = math.radians(57)   # half angle the belly covers around the body
+BELLY_ARCH_T = 0.27             # where the straight sides turn into the arch
+BELLY_TOP_T = 0.62              # top of the arch, well under the beak
 BELLY_RAISE = 0.022             # how far the belly stands out of the body
 STRIPE_W = 0.02                 # half width of the yellow line
 BELLY_PACK = 4.0                # distance scale when packed into a colour channel
@@ -393,36 +402,44 @@ def zt(t):
 # ----------------------------------------------------------------------------
 # Face: eyes, pupils, nose
 # ----------------------------------------------------------------------------
-EYE_T = 0.83
-EYE_X = 0.19
-EYE_R = (0.124, 0.124, 0.142)   # round front-to-back so the lids can roll over it
-EYE_SINK = 0.058   # how deep the eye ball sits in the head: only its front shows
-NOSE_T = 0.742
-NOSE_R = (0.135, 0.15, 0.105)   # the rounded root; the front half is drawn out into a point
-NOSE_LEN = 2.1                   # how far the front half is stretched (x its root depth)
-NOSE_TAPER = 0.8                 # how much it narrows towards the tip (1 = a needle)
-NOSE_DIP = 9                     # degrees the tip points down
-PUPIL_R = (0.057, 0.028, 0.063)
+# v2: big tall eyes almost touching, high on the dome; a small beak right under them
+# v2's eyes sit ON TOP of the head, not in the face: their lower third sunk into the
+# crown, the rest standing above the body's outline (reference-v2/proportions.webp)
+EYE_T = 0.85        # (unused in v2: the eyes are placed by EYE_Z, not cast onto the face)
+EYE_X = 0.205       # nearly touching
+EYE_Y = -0.1        # a little forward of the crown's middle
+EYE_Z = Z0 + H + 0.01   # their centre, at the top of the head
+EYE_R = (0.195, 0.145, 0.26)   # big tall ovals; round enough front-to-back for the lids
+EYE_SINK = 0.05
+NOSE_T = 0.905
+NOSE_R = (0.14, 0.095, 0.085)   # a small rounded diamond
+NOSE_LEN = 1.25
+NOSE_TAPER = 0.72
+NOSE_DIP = 24
+PUPIL_R = (0.115, 0.038, 0.14)  # big navy pupils
+GLINT_R = 0.036                 # the white catch-light in each pupil
 
 
 def build_face(coll, cast, mats):
     mat_eye, mat_pupil = mats["eye"], mats["pupil"]
     info = {"eye": {}, "pupil": {}}
     for side in (1, -1):
-        loc, n = cast((side * EYE_X, -5.0, zt(EYE_T)), (0, 1, 0))
-        c = loc - n * EYE_SINK
+        c = Vector((side * EYE_X, EYE_Y, EYE_Z))
         tag = "L" if side > 0 else "R"
         eye = ellipsoid(f"Eye_{tag}", EYE_R, mat_eye, coll, c, cuts=10)
-        # gaze straight ahead, a touch towards the nose
-        g = Vector((-side * 0.05, -1.0, 0.02)).normalized()
+        # gaze ahead and a little up, a touch towards the nose (the sheet's look)
+        g = Vector((-side * 0.06, -1.0, 0.12)).normalized()
         pc = c + Vector((g.x * EYE_R[0], g.y * EYE_R[1], g.z * EYE_R[2])) * 0.93
         pupil = ellipsoid(f"Pupil_{tag}", PUPIL_R, mat_pupil, coll, pc, cuts=8)
+        # a white glint, up and out on the pupil, riding the pupil's bone
+        ellipsoid(f"Glint_{tag}", (GLINT_R, GLINT_R * 0.5, GLINT_R), mat_eye, coll,
+                  pc + Vector((side * 0.034, -0.03, 0.048)), cuts=4)
         info["eye"][tag] = c
         info["pupil"][tag] = pc
     build_beak(coll, cast, mats, info)
     build_brows(coll, cast, mats["brow"], info)
     build_hair(coll, cast, mats["brow"], info)
-    build_ears(coll, cast, mats["brow"], info)
+    build_ears(coll, cast, mats["blue"], info)   # v2: no visible ear dots, same blue as the head
     build_cheeks(coll, cast, mats["cheek"])
     return info
 
@@ -442,8 +459,8 @@ def build_ears(coll, cast, mat, info):
         info["ear"][tag] = hit.copy()
 
 
-CHEEK_X, CHEEK_T = 0.33, 0.765          # below and outside the eyes, either side of the beak
-CHEEK_R = (0.012, 0.085, 0.062)         # a flat oval (thin along the face's normal)
+CHEEK_X, CHEEK_T = 0.26, 0.865          # just under the eyes' outer halves, either side of the beak
+CHEEK_R = (0.012, 0.078, 0.07)         # a flat round blush (thin along the face's normal)
 
 
 def build_cheeks(coll, cast, mat):
@@ -461,11 +478,11 @@ def build_cheeks(coll, cast, mat):
 # dark throat on the face fills the back of the gap. Each half is skinned to its
 # bone plus two corner bones, which bend the seam up (a smile) or down (a frown).
 BEAK_SEAM = -0.012    # the seam's height in the beak's frame: the upper half is the bigger one
-BEAK_UP_RZ = 0.095    # thickness of the upper half above the seam
-BEAK_LOW_RZ = 0.068   # and of the lower half below it
+BEAK_UP_RZ = 0.062    # thickness of the upper half above the seam
+BEAK_LOW_RZ = 0.045   # and of the lower half below it
 BEAK_LOW_LEN = 0.84   # the lower half is shorter: the upper one overhangs at the tip
 BEAK_FLAT = 0.12      # how flat the facing sides are (0 = flat)
-BEAK_OUT = 0.078      # how far the beak's centre stands out of the face
+BEAK_OUT = 0.05       # how far the beak's centre stands out of the face
 
 
 def beak_half(name, upper, mats, coll):
@@ -510,22 +527,18 @@ def build_beak(coll, cast, mats, info):
     info["beak_corner"] = {tag: to_world((side * rx * 0.8, 0.02, BEAK_SEAM))
                            for tag, side in (("L", 1), ("R", -1))}
     # the tongue lies on the lower half's floor, its back under the hinge
-    tongue_c = to_world((0, -0.035, BEAK_SEAM - 0.006))
+    tongue_c = to_world((0, -0.022, BEAK_SEAM - 0.004))
     info["tongue_rest"] = tongue_c
-    ellipsoid("Tongue", (0.068, 0.10, 0.024), mats["tongue"], coll, tongue_c, rotation=rot, cuts=8)
+    ellipsoid("Tongue", (0.045, 0.062, 0.016), mats["tongue"], coll, tongue_c, rotation=rot, cuts=8)
     # the throat: a dark oval on the face behind the seam, covered by the beak's root when shut
     throat = to_world((0, BEAK_OUT * 0.92, BEAK_SEAM - 0.006))
-    ellipsoid("Mouth", (0.085, 0.03, 0.05), mats["mouth"], coll, throat, rotation=rot, cuts=8, subsurf=0)
+    ellipsoid("Mouth", (0.056, 0.02, 0.034), mats["mouth"], coll, throat, rotation=rot, cuts=8, subsurf=0)
 
 
 # A tuft of hair: three little coils of the brows' clay on top of the head, in front
 # of where the headphones' band goes, the middle one tallest and curling forward.
 HAIR_Y = -0.11        # where on top of the head (forward of the middle)
-HAIR = (              # (x offset, height, curl forward, lean out, thickness)
-    (0.0, 0.13, 0.075, 0.0, 0.032),
-    (0.038, 0.095, 0.035, 0.04, 0.026),
-    (-0.038, 0.095, 0.035, -0.04, 0.026),
-)
+HAIR = ()             # v2 has no tuft (v1: three coils of (x, height, curl, lean, thickness))
 
 
 def build_hair(coll, cast, mat, info):
@@ -551,11 +564,12 @@ def build_hair(coll, cast, mat, info):
 
 # Eyebrows: a short rolled coil of darker clay pressed onto the forehead over each
 # eye, arched in the middle and thinning to its ends.
-BROW_T = 0.908        # height on the egg
-BROW_X = 0.20         # out from the middle (the eyes sit at EYE_X)
-BROW_R = (0.095, 0.032, 0.034)   # half length, depth, thickness
-BROW_ARCH = 0.022     # how much the middle stands above the ends
-BROW_SINK = 0.012     # pressed this far into the head
+BROW_T = 0.968        # height on the body: on the dome, just over the eyes
+BROW_X = 0.2          # out from the middle (the eyes sit at EYE_X)
+BROW_R = (0.14, 0.022, 0.024)    # half length, depth, thickness: a thin arc
+BROW_ARCH = 0.03      # how much the middle stands above the ends
+BROW_SINK = 0.016     # pressed this far into the head
+BROW_GAP = 0.035      # v2: how far the brow floats above the top of its eye
 BROW_DROOP = 7        # degrees the outer end sits lower than the inner one
 
 
@@ -570,7 +584,10 @@ def build_brows(coll, cast, mat, info):
 
     for side in (1, -1):
         tag = "L" if side > 0 else "R"
-        loc, n = cast((side * BROW_X, -5.0, zt(BROW_T)), (0, 1, 0))
+        # v2: over the top of the eye, not on the face: just above the eyeball, facing forward and up
+        ec = info["eye"]["L" if side > 0 else "R"]
+        n = Vector((0, -0.75, 0.66)).normalized()
+        loc = ec + Vector((side * 0.012, -0.03, EYE_R[2] + BROW_GAP)) + n * BROW_SINK
         # the coil's own -Y faces out of the head, its X runs along the brow
         q = Vector((0, -1, 0)).rotation_difference(n)
         droop = Euler((0, math.radians(side * BROW_DROOP), 0)).to_quaternion()
@@ -585,15 +602,16 @@ def build_brows(coll, cast, mat, info):
 # ----------------------------------------------------------------------------
 # Flippers, legs, feet, tail
 # ----------------------------------------------------------------------------
-FLIPPER_T = 0.48    # the flippers' root, as a share of the egg's height (0.58, then 0.555 sat too high)
-FLIPPER_R = (0.07, 0.15, 0.36)
+FLIPPER_T = 0.56    # the flippers' root, as a share of the body's height (v1: 0.48)
+FLIPPER_R = (0.085, 0.19, 0.4)
 FOOT_R = (0.245, 0.43, 0.14)   # the old round paddle's radii: the webbed foot keeps its footprint
-LEG_R = (0.075, 0.075, 0.22)   # thin legs (were 0.14 thick)
+LEG_R = (0.075, 0.075, 0.12)   # v2: short, hidden under the body
 WEB_T = 0.045                  # the webbing's thickness
 TOES = ((-0.30, -0.35), (0.0, -0.43), (0.30, -0.35))   # toe tips, foot-local (toes point -Y)
 HEEL = (0.0, 0.31, 0.11)       # heel centre (x, y) and radius
-FOOT_X = 0.30
-FOOT_Y = -0.275                # keeps the heel where it was, under the leg
+FOOT_X = 0.31
+FOOT_Y = -0.26                 # v2: the round paddles peek out in front of the belly
+PADDLE_R = (0.21, 0.3, 0.09)  # v2's feet: flat rounded paddles (x, y, height)
 
 
 def flipper_deform(co):
@@ -623,10 +641,10 @@ def build_limbs(coll, cast, mat_body, mat_feet):
 
         # thin legs (the feet do the talking now)
         leg = ellipsoid(f"Leg_{tag}", LEG_R, mat_feet, coll,
-                        (side * 0.24, -0.05, 0.24), rotation=(0, math.radians(side * 5), 0),
+                        (side * 0.24, -0.05, 0.14), rotation=(0, math.radians(side * 5), 0),
                         cuts=8, deform=leg_deform)
 
-        foot = webbed_foot(f"Foot_{tag}", mat_feet, coll)
+        foot = paddle_foot(f"Foot_{tag}", mat_feet, coll)
         foot.location = (side * FOOT_X, FOOT_Y, 0.0)
         foot.rotation_euler = Euler((0, 0, math.radians(side * 15)))
 
@@ -635,6 +653,20 @@ def build_limbs(coll, cast, mat_body, mat_feet):
                      rotation=(math.radians(25), 0, 0), cuts=8)
     info["tail"] = tail.location.copy()
     return info
+
+
+def paddle_foot(name, mat, coll):
+    """v2's foot: a flat rounded paddle, a little wider at the toes. Foot-local like
+    webbed_foot: the sole at z 0, the toes towards -Y, the heel at +Y."""
+    rx, ry, rz = PADDLE_R
+    bm = quad_sphere(10)
+    for v in bm.verts:
+        x, y, z = v.co
+        z = z * rz if z > 0 else z * rz * 0.25        # a flat sole
+        x *= rx * (1.0 + 0.18 * max(0.0, -y))          # wider at the toes
+        v.co = Vector((x, y * ry - 0.06, z + rz * 0.25))
+    bm.normal_update()
+    return mesh_object(name, bm, mat, coll, subsurf=1)
 
 
 def webbed_foot(name, mat, coll):
@@ -860,8 +892,8 @@ def build_penguin():
     coll = bpy.data.collections.new("Penguin")
     bpy.context.scene.collection.children.link(coll)
     mats = {
-        "body": clay_material("Clay.Body", COLORS["body"], belly=True),
-        "blue": clay_material("Clay.Blue", COLORS["body"]),
+        "body": clay_material("Clay.Body", COLORS["body"], sheen=0.65, bump=0.18, belly=True),
+        "blue": clay_material("Clay.Blue", COLORS["body"], sheen=0.65, bump=0.18),
         "nose": clay_material("Clay.Nose", COLORS["nose"], rough=0.62, sss=0.04, sheen=0.08),
         "feet": clay_material("Clay.Feet", COLORS["feet"], sss=0.18),
         "eye": clay_material("Clay.Eye", COLORS["eye"], rough=0.45, sss=0.1, sheen=0.1, bump=0.08),
@@ -998,6 +1030,53 @@ def turnaround(coll, out, scale):
     coll_layer.exclude = False
 
 
+def show_look(items):
+    """Show exactly these wardrobe items (bare feet hidden under shoes)."""
+    shoes = any(i in penguin_wardrobe.SHOES for i in items)
+    for ob in bpy.data.objects:
+        if ob.name.startswith("wear_"):
+            ob.hide_render = ob.name.split("_")[1] not in items
+    for foot in ("Foot_L", "Foot_R"):
+        bpy.data.objects[foot].hide_render = shoes
+
+
+def wardrobe_sheet(coll, out, scale):
+    """One strip per look (3/4 front, side, 3/4 back), every hat, shoe and outfit at least once."""
+    W_ = penguin_wardrobe
+    n = max(len(W_.HATS), len(W_.SHOES), len(W_.OUTFITS))
+    looks = [(W_.HATS[i % len(W_.HATS)], W_.SHOES[i % len(W_.SHOES)], W_.OUTFITS[i % len(W_.OUTFITS)])
+             for i in range(n)]
+    scene = bpy.context.scene
+    coll_layer = scene.view_layers[0].layer_collection.children[coll.name]
+    coll_layer.exclude = True
+    instances = []
+    for i, angle in enumerate((-35, 90, 155)):
+        inst = bpy.data.objects.new(f"WView{i}", None)
+        inst.instance_type = "COLLECTION"
+        inst.instance_collection = coll
+        inst.location = ((i - 1) * 2.1, 0, 0)
+        inst.rotation_euler = Euler((0, 0, math.radians(angle)))
+        scene.collection.objects.link(inst)
+        instances.append(inst)
+    cam_data = bpy.data.cameras.new("WardCam")
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = 6.6
+    cam = bpy.data.objects.new("WardCam", cam_data)
+    scene.collection.objects.link(cam)
+    target = Vector((0, 0, 1.2))
+    tilt = math.radians(8)
+    cam.location = target + Vector((0, -30 * math.cos(tilt), 30 * math.sin(tilt)))
+    look_at(cam, target)
+    scene.camera = cam
+    for i, look in enumerate(looks):
+        show_look(look)
+        render(os.path.join(out, f"wardrobe_{i}_{'-'.join(look)}.png"), (1050, 540), scale)
+    show_look(())
+    for inst in instances:
+        bpy.data.objects.remove(inst)
+    coll_layer.exclude = False
+
+
 def hero(out, scale):
     scene = bpy.context.scene
     cam_data = bpy.data.cameras.new("HeroCam")
@@ -1051,7 +1130,8 @@ def main():
             ob.hide_render = False
             if ob.name.startswith("wear_") and ob.name.split("_")[1] in penguin_wardrobe.HATS:
                 for hair in ("Hair_C", "Hair_L", "Hair_R"):
-                    bpy.data.objects[hair].hide_render = True
+                    if hair in bpy.data.objects:
+                        bpy.data.objects[hair].hide_render = True
             if ob.name.split("_")[1] in penguin_wardrobe.SHOES:   # shoes hide his bare feet, as in the app
                 for foot in ("Foot_L", "Foot_R"):
                     bpy.data.objects[foot].hide_render = True
@@ -1068,6 +1148,8 @@ def main():
         penguin_wardrobe.portraits(arm, os.path.abspath(args.portraits))
     if "turnaround" in views:
         turnaround(coll, out, args.scale)
+    if "wardrobe" in views:
+        wardrobe_sheet(coll, out, args.scale)
     if "hero" in views:
         hero(out, args.scale)
     if "closeup" in views:

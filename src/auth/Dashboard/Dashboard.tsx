@@ -5,7 +5,7 @@
 // Every option is a row that says what it is and what it does. Nothing here
 // is shown as a percentage: progress is counted in parts.
 import React, { useState, useEffect, useMemo } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   IoBarChartOutline,
@@ -35,7 +35,6 @@ import DifficultyModal from "./DifficultyModal";
 import RankModal from "./RankModal";
 import ChangePasswordModal from "./ChangePasswordModal";
 import NicknameModal from "./NicknameModal";
-import WardrobeDialog from "./WardrobeDialog";
 import AchievementsRow from "./AchievementsRow";
 import WalletRow from "./WalletRow";
 import KopilkaCard from "./KopilkaCard";
@@ -81,9 +80,8 @@ const useCurrentSection = (): string => {
 const Dashboard: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { user, signOut, loading, updateUser } = useAuth();
-  const { look, ownedItemIds } = usePenguin();
+  const { look } = usePenguin();
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [overviewData, setOverviewData] = useState<OverviewData | null>(null);
   const [detailedProgress, setDetailedProgress] =
@@ -97,16 +95,10 @@ const Dashboard: React.FC = () => {
   const [rankModalOpen, setRankModalOpen] = useState(false);
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [nicknameModalOpen, setNicknameModalOpen] = useState(false);
-  // Links into the editor ("/dashboard#character", from the school) open it.
-  const [editorOpen, setEditorOpen] = useState(location.hash === "#character");
   const [weeksOpen, setWeeksOpen] = useState(false);
   const [introRestarting, setIntroRestarting] = useState(false);
   const [introError, setIntroError] = useState(false);
   const currentSection = useCurrentSection();
-
-  useEffect(() => {
-    if (location.hash === "#character") setEditorOpen(true);
-  }, [location.hash]);
 
   // "Take the intro again": the server forgets the answers and the finish, and
   // /welcome runs from the first question. Finishing it lands on the level the
@@ -170,11 +162,6 @@ const Dashboard: React.FC = () => {
     [detailedProgress, i18n.language]
   );
 
-  const closeEditor = () => {
-    setEditorOpen(false);
-    if (location.hash === "#character") navigate(location.pathname, { replace: true });
-  };
-
   // Close windows on Escape
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -183,7 +170,6 @@ const Dashboard: React.FC = () => {
         setRankModalOpen(false);
         setPasswordModalOpen(false);
         setNicknameModalOpen(false);
-        setEditorOpen(false);
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -204,8 +190,6 @@ const Dashboard: React.FC = () => {
   const rank = getRank(overallProgress);
   const RankIcon = rank.icon;
   const nextRank = RANKS[RANKS.findIndex((r) => r.title === rank.title) + 1];
-  // dressed beyond what every penguin starts with
-  const made = ownedItemIds.length > 1 || look.hat !== null || look.shoes !== null || look.outfit !== null;
 
   const jumpTo = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -228,7 +212,6 @@ const Dashboard: React.FC = () => {
             <ProfileHeader
               name={profile?.nickname ?? user.email ?? ""}
               email={profile ? profile.email : null}
-              onOpenCharacter={() => setEditorOpen(true)}
             />
           )}
         </div>
@@ -372,39 +355,27 @@ const Dashboard: React.FC = () => {
             </RowCard>
           </DashboardSection>
 
-          {/* ── Персонаж ── */}
+          {/* ── Пингвин ── (his wardrobe is off until hats and clothes fit the new body) */}
           <DashboardSection
             id="me"
-            title={t("dashboard.home.character")}
-            hint={t("dashboard.home.characterHint")}
+            title={t("dashboard.home.penguin")}
+            hint={t("dashboard.home.penguinHint")}
           >
             <div className="bg-white rounded-card border border-line p-4 flex flex-col gap-4">
               <div className="flex items-center gap-4">
                 <PenguinPortrait look={look} className="w-[76px] h-[76px] !rounded-tile flex-shrink-0" />
                 <div className="min-w-0">
-                  <h3 className="m-0 text-[15px] font-bold text-ink">
-                    {made ? t("dashboard.home.characterMade") : t("dashboard.home.characterNew")}
-                  </h3>
-                  <p className="m-0 mt-0.5 text-[13px] leading-snug text-dim">{t("dashboard.home.characterText")}</p>
+                  <h3 className="m-0 text-[15px] font-bold text-ink">{t("dashboard.home.penguinTitle")}</h3>
+                  <p className="m-0 mt-0.5 text-[13px] leading-snug text-dim">{t("dashboard.home.penguinText")}</p>
                 </div>
               </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditorOpen(true)}
-                  aria-haspopup="dialog"
-                  className={`${buttonBase} flex-1 h-11 px-4 ${buttonTone.secondary}`}
-                >
-                  {made ? t("dashboard.home.characterEdit") : t("dashboard.home.characterCreate")}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate("/house")}
-                  className={`${buttonBase} flex-1 h-11 px-4 ${buttonTone.secondary}`}
-                >
-                  {t("dashboard.home.openHouse")}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/house")}
+                className={`${buttonBase} h-11 px-4 ${buttonTone.secondary}`}
+              >
+                {t("dashboard.home.openHouse")}
+              </button>
             </div>
           </DashboardSection>
 
@@ -484,7 +455,6 @@ const Dashboard: React.FC = () => {
         />
       )}
 
-      {editorOpen && <WardrobeDialog onClose={closeEditor} />}
     </div>
   );
 };

@@ -12,7 +12,7 @@ new colour needs no change in the app.
 import math
 
 import bmesh
-from mathutils import Euler, Vector
+from mathutils import Euler, Matrix, Vector
 
 M = None  # the build_penguin module, injected by it
 
@@ -83,14 +83,30 @@ def ball(name, r, loc, mat, coll):
 
 # ── hats: sit on the crown of the head ─────────────────────────────────────
 
+# v2: the eyes sit on top of the head, so a hat can't sit on the crown any more.
+# Each hat is still modelled round a rim at `base` (sized for the v1 head), then
+# the whole hat is moved onto the back of the head, scaled to the narrower top and
+# tipped back, so the eyes stand in front of it.
+HAT_ANCHOR = (0.0, 0.16, 1.74)   # where the rim's centre lands (behind the eyes)
+HAT_TILT = 24                    # degrees the hat tips back
+HAT_SCALE = 0.78
+
+
 def head_top(cast):
-    hit, _n = cast((0.0, -0.12, 5.0), (0, 0, -1))
+    hit, _n = cast((0.0, 0.16, 5.0), (0, 0, -1))
     return hit
 
 
+def seat_hat(obs, base):
+    m = (Matrix.Translation(Vector(HAT_ANCHOR)) @ Matrix.Rotation(math.radians(-HAT_TILT), 4, "X")
+         @ Matrix.Scale(HAT_SCALE, 4) @ Matrix.Translation(-base))
+    for ob in obs:
+        ob.matrix_basis = m @ ob.matrix_basis
+    return obs
+
+
 def build_hats(coll, cast):
-    top = head_top(cast)
-    base = top + Vector((0, 0.0, -0.22))   # the hat's rim: just above the brows
+    base = Vector((0.0, 0.0, 0.0))
     out = []
 
     # beanie: a knitted dome, a turned-up cuff, a pompom
@@ -162,7 +178,7 @@ def build_hats(coll, cast):
         axis = Vector((side * math.sin(a), 0, math.cos(a)))
         out.append(cone(f"wear_viking_horn_{tag}", 0.085, 0.015, 0.36, root + axis * 0.18, horn, coll,
                         rot=(0, side * a, 0), verts=16))
-    return out
+    return seat_hat(out, base)
 
 
 # ── shoes: built round each foot, in the foot's own frame ─────────────────

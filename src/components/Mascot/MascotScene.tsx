@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import penguinUrl from './penguin.glb?url';
-import { PENGUIN_COLORS, makeClay, makePenguinMaterials } from './clayMaterials';
+import { OUTLINED, PENGUIN_COLORS, PENGUIN_TOON_COLORS, makeClay, makeOutlineMaterial, makePenguinMaterials, makeToon, makeToonPenguinMaterials } from './clayMaterials';
 import { getWardrobeItem, type PenguinLook } from '../../config/wardrobeCatalog';
 import {
   BLINKS,
@@ -42,6 +42,8 @@ function makeShadowTexture() {
   return tex;
 }
 const BODY_FADE = 0.25;
+/** How long one tear takes from welling up to dropping off his cheek (seconds). */
+const TEAR_SECONDS = 1.1;
 /** The colour he was made in: what he wears with no look given. */
 const PENGUIN_BODY = PENGUIN_COLORS.body;
 
@@ -70,6 +72,12 @@ export interface MascotSceneProps {
   closedEyes?: boolean;
   /** How full the held glass is (wear 'glass'), 0-1, eased: the milk drains as he drinks. */
   glassFill?: number;
+  /** Seconds into the body clip to start it at (the room's drink skips the reach for a glass he already holds). */
+  startAt?: number;
+  /** A milk moustache on his beak (after a glass of milk); it pops on and shrinks away. */
+  milkMoustache?: boolean;
+  /** How round his belly is: 1 as made, more after too much milk (the hips widen, the head does not). Eased. */
+  belly?: number;
   /** What the learner dressed him in (config/wardrobeCatalog.ts): his colour and the wear_* pieces shown. */
   look?: PenguinLook;
 }
@@ -80,44 +88,122 @@ export interface PenguinProps extends Omit<MascotSceneProps, 'active' | 'speed'>
   motion?: RefObject<PenguinMotion>;
   /** Seconds to cross-fade from one body clip to the next (longer reads softer, as in the landing's dive). */
   bodyFade?: number;
+  /** The cartoon look of the 2D penguin (flat cel shading, the 2D palette, dark outlines), as in his house; the default everywhere. Off: plush. */
+  toon?: boolean;
 }
 
+/** Outline thickness, in the model's units (he is 2.3 tall). */
+const OUTLINE = 0.022;
+
 /** The rigged penguin and its clips, for any scene: a Canvas of its own (below) or the landing's dive. */
-export function Penguin({ expression, action, replay, still, onReady, onActionEnd, shadow: withShadow = true, motion, bodyFade = BODY_FADE, wear, closedEyes = false, glassFill = 1, look }: PenguinProps) {
+export function Penguin({ expression, action, replay, still, onReady, onActionEnd, shadow: withShadow = true, motion, bodyFade = BODY_FADE, wear, closedEyes = false, glassFill = 1, startAt = 0, milkMoustache = false, belly = 1, look, toon = true }: PenguinProps) {
   const gltf = useGLTF(penguinUrl, DRACO_PATH);
 
   // own copy of the scene (several mascots may share one cached GLB), own materials
-  const { scene, clips, lids, mats } = useMemo(() => {
+  const { scene, clips, lids, mats, moustache, hips, chest } = useMemo(() => {
     const copy = cloneSkinned(gltf.scene);
-    const mats = makePenguinMaterials();
+    const mats = toon ? makeToonPenguinMaterials() : makePenguinMaterials();
+    const outline = toon ? makeOutlineMaterial(OUTLINE) : null;
+    const meshes: THREE.Mesh[] = [];
     copy.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
+      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+    });
+    for (const mesh of meshes) {
       const name = (mesh.material as THREE.Material).name;
       // the wardrobe's clay is named after its colour (Clay.W_d9433f): made here, once per colour
       const worn = /^Clay\.W_([0-9a-f]{6})$/.exec(name);
-      if (worn && !mats[name]) mats[name] = makeClay(`#${worn[1]}`, 0.5);
+      if (worn && !mats[name]) mats[name] = toon ? makeToon(`#${worn[1]}`) : makeClay(`#${worn[1]}`, 0.5);
       if (mats[name]) mesh.material = mats[name];
       mesh.frustumCulled = false; // the skinned body's bounds do not follow the jump
-    });
+      // the cartoon outline: a copy of the part on the same skeleton, a child so it shows and hides with it
+      if (outline && (OUTLINED.has(name) || worn)) {
+        const skinned = mesh as THREE.SkinnedMesh;
+        let line: THREE.Mesh;
+        if (skinned.isSkinnedMesh) {
+          const s = new THREE.SkinnedMesh(mesh.geometry, outline);
+          s.bind(skinned.skeleton, skinned.bindMatrix);
+          line = s;
+        } else line = new THREE.Mesh(mesh.geometry, outline);
+        line.morphTargetInfluences = mesh.morphTargetInfluences;
+        line.morphTargetDictionary = mesh.morphTargetDictionary;
+        line.name = `${mesh.name}__outline`;
+        line.frustumCulled = false;
+        mesh.add(line);
+      }
+    }
+    // the milk moustache: white milk across the top of the upper beak near its root, and a drip
+    // at each corner. Placed off the beak's own shape at rest, riding the "nose" bone.
+    const noseBone = copy.getObjectByName('nose');
+    const noseMesh = copy.getObjectByName('Nose');
+    let moustache: THREE.Group | null = null;
+    if (noseBone && noseMesh) {
+      copy.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(noseMesh, true);
+      const size = box.getSize(new THREE.Vector3());
+      const c = box.getCenter(new THREE.Vector3());
+      // its own plain white: the cartoon materials share one compiled shader that would tint it the body's blue
+      const milkMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#f4f1ea', emissiveIntensity: toon ? 0.55 : 0.25 });
+      const blob = new THREE.SphereGeometry(1, 20, 14);
+      moustache = new THREE.Group();
+      moustache.name = 'milk_moustache';
+      const put = (at: THREE.Vector3, radii: THREE.Vector3, tilt = 0) => {
+        const m = new THREE.Mesh(blob, milkMat);
+        m.position.copy(noseBone.worldToLocal(at.clone()));
+        m.scale.copy(radii);
+        m.rotation.z = tilt;
+        moustache!.add(m);
+      };
+      // the face meets the beak at its root (box.min.z): a band of milk over the top of the beak
+      // there, a little wider than it, and a drip hanging off each corner
+      const z0 = box.min.z + size.z * 0.2;
+      put(new THREE.Vector3(c.x, box.max.y - size.y * 0.12, z0), new THREE.Vector3(size.x * 0.68, size.y * 0.4, size.z * 0.26));
+      for (const sx of [-1, 1]) {
+        put(new THREE.Vector3(c.x + sx * size.x * 0.52, c.y - size.y * 0.12, z0 - size.z * 0.04), new THREE.Vector3(size.x * 0.13, size.y * 0.44, size.x * 0.13), sx * 0.15);
+      }
+      // its own thin dark rim (the shared outline shell is sized for the body and swallows parts this small)
+      if (toon) {
+        const rim = new THREE.MeshBasicMaterial({ color: PENGUIN_TOON_COLORS.outline, side: THREE.BackSide });
+        for (const part of [...moustache.children] as THREE.Mesh[]) {
+          const line = new THREE.Mesh(blob, rim);
+          line.scale.setScalar(1.14);
+          part.add(line);
+        }
+      }
+      moustache.visible = false;
+      noseBone.add(moustache);
+    }
     const split = splitClips(gltf.animations);
     const lidBones = new Map<string, THREE.Object3D>();
     for (const name of LID_BONES) {
       const bone = copy.getObjectByName(name);
       if (bone) lidBones.set(name, bone);
     }
-    return { scene: copy, clips: split, lids: lidBones, mats };
-  }, [gltf]);
+    return { scene: copy, clips: split, lids: lidBones, mats, moustache, hips: copy.getObjectByName('hips'), chest: copy.getObjectByName('chest') };
+  }, [gltf, toon]);
 
-  // props: every object named prop_<name>_* shows only when worn
+  // props: every object named prop_<name>_* shows only when worn. The glass pops: it
+  // springs into his flipper with a little overshoot, and shrinks away when he is done.
   const wearKey = (wear ?? []).join(',');
+  const glass = useMemo(() => {
+    const parts: { o: THREE.Object3D; s: THREE.Vector3 }[] = [];
+    scene.traverse((o) => {
+      if (/^prop_glass/.test(o.name)) parts.push({ o, s: o.scale.clone() });
+    });
+    return { parts, pop: 0, on: false, t: 0 };
+  }, [scene]);
   useEffect(() => {
     const on = new Set(wearKey ? wearKey.split(',') : []);
     scene.traverse((o) => {
       const m = /^prop_([a-z]+)/.exec(o.name);
-      if (m) o.visible = on.has(m[1]);
+      if (m && m[1] !== 'glass') o.visible = on.has(m[1]);
     });
-  }, [scene, wearKey]);
+    if (glass.on !== on.has('glass')) {
+      glass.on = on.has('glass');
+      glass.t = 0;
+    }
+    // shown at once when worn (scaled from nothing); left showing to shrink away when taken off
+    if (glass.on || glass.pop <= 0) for (const p of glass.parts) p.o.visible = glass.on;
+  }, [scene, wearKey, glass]);
 
   // the wardrobe: wear_<id>_* pieces of what he has on, his colour on back and flippers;
   // a hat hides the tuft of hair it would poke through, shoes hide his bare feet
@@ -133,14 +219,19 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
       else if (/^Hair_/.test(o.name)) o.visible = !hat || hat === 'null';
       else if (/^Foot_[LR]$/.test(o.name)) o.visible = !shod;
     });
-    const hex = getWardrobeItem(color)?.hex ?? PENGUIN_BODY;
+    let hex = getWardrobeItem(color)?.hex ?? PENGUIN_BODY;
+    // the cartoon look has its own deeper starter blue
+    if (toon && hex.toLowerCase() === PENGUIN_BODY.toLowerCase()) hex = PENGUIN_TOON_COLORS.body;
     for (const name of ['Clay.Body', 'Clay.Blue']) {
       const mat = mats[name] as THREE.MeshPhysicalMaterial | undefined;
       mat?.color.set(hex);
     }
-  }, [scene, mats, lookKey]);
+  }, [scene, mats, lookKey, toon]);
 
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
+  // read when a clip starts, not a reason to restart it
+  const startAtRef = useRef(startAt);
+  startAtRef.current = startAt;
   const faceAction = useRef<THREE.AnimationAction | null>(null);
   const bodyAction = useRef<THREE.AnimationAction | null>(null);
   const endCb = useRef(onActionEnd);
@@ -180,6 +271,7 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
     const prev = bodyAction.current;
     const once = !still && ONE_SHOT.has(action);
     next.reset();
+    if (startAtRef.current > 0 && !still) next.time = Math.min(startAtRef.current, clip.duration - 0.05);
     next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
     next.clampWhenFinished = once;
     next.paused = still;
@@ -229,18 +321,108 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
     return o ? { o, y: o.scale.y } : null;
   }, [scene]);
   const fill = useRef(glassFill);
+  const bellyState = useRef({ f: 1, touched: false, hips: new THREE.Vector3(1, 1, 1), chest: new THREE.Vector3(1, 1, 1) });
+  const moustacheState = useRef({ k: 0 });
+  // tears while he cries (face 'crying'): drops well up under each eye and roll down his
+  // cheeks, two at a time, staggered. Their own plain material: the cartoon materials share
+  // one shader that would tint them the body's blue.
+  const tears = useMemo(() => {
+    const eyes = ['eye_L', 'eye_R'].map((n) => scene.getObjectByName(n)).filter(Boolean) as THREE.Object3D[];
+    if (eyes.length < 2) return null;
+    const geo = new THREE.SphereGeometry(1, 10, 8);
+    const mat = new THREE.MeshBasicMaterial({ color: '#7cc8f5', transparent: true, opacity: 0.9, depthWrite: false });
+    const group = new THREE.Group();
+    group.name = 'tears';
+    group.visible = false;
+    const drops = eyes.flatMap((eye, side) =>
+      [0, 0.5].map((phase) => {
+        const m = new THREE.Mesh(geo, mat);
+        m.renderOrder = 2;
+        group.add(m);
+        return { m, eye, phase: phase + side * 0.23 };
+      }),
+    );
+    return { group, drops, at: new THREE.Vector3(), mat };
+  }, [scene]);
+  useEffect(() => {
+    if (!tears) return;
+    scene.add(tears.group);
+    return () => {
+      scene.remove(tears.group);
+    };
+  }, [scene, tears]);
   useFrame((state, delta) => {
+    // the glass's pop: an overshooting spring in (0.3 s), a quick shrink out (0.2 s)
+    if (glass.parts.length && (glass.on ? glass.pop < 1 || glass.t < 0.3 : glass.pop > 0)) {
+      glass.t += Math.min(delta, 0.1);
+      if (still) glass.pop = glass.on ? 1 : 0;
+      else if (glass.on) {
+        // ease out with an overshoot ("back"): past full size, then settling
+        const x = Math.min(1, glass.t / 0.3) - 1;
+        glass.pop = 1 + 3.2 * x * x * x + 2.2 * x * x;
+      } else glass.pop = Math.max(0, 1 - glass.t / 0.2);
+      for (const p of glass.parts) {
+        p.o.scale.copy(p.s).multiplyScalar(Math.max(0.001, glass.pop));
+        if (!glass.on && glass.pop <= 0) p.o.visible = false;
+      }
+    }
     if (milk) {
       fill.current += (glassFill - fill.current) * (1 - Math.exp(-Math.min(delta, 0.1) * 6));
-      milk.o.scale.y = milk.y * Math.max(0.001, fill.current);
+      milk.o.scale.y = milk.y * Math.max(0.001, fill.current) * Math.max(0.001, glass.pop);
     }
     if (lidsTouched.current) {
       for (const [name, bone] of lids) bone.quaternion.copy(lidBase.get(name)!);
       lidsTouched.current = false;
     }
     if (motion?.current && bodyAction.current) bodyAction.current.timeScale = motion.current.speed;
+    // the belly: like the lids, put back what the mixer left before it runs again (it only
+    // writes a bone whose value changed), then widen the hips and narrow the chest back
+    const bl = bellyState.current;
+    if (bl.touched && hips && chest) {
+      hips.scale.copy(bl.hips);
+      chest.scale.copy(bl.chest);
+      bl.touched = false;
+    }
     mixer.update(Math.min(delta, 0.1));
     for (const [name, bone] of lids) lidBase.get(name)!.copy(bone.quaternion);
+    bl.f += (belly - bl.f) * (1 - Math.exp(-Math.min(delta, 0.1) * 2.5));
+    if (hips && chest && Math.abs(bl.f - 1) > 0.002) {
+      bl.hips.copy(hips.scale);
+      bl.chest.copy(chest.scale);
+      const f = bl.f;
+      const sq = 1 - (f - 1) * 0.3; // a little shorter as he gets rounder
+      hips.scale.set(hips.scale.x * f, hips.scale.y * sq, hips.scale.z * f);
+      chest.scale.set(chest.scale.x / f, chest.scale.y / sq, chest.scale.z / f);
+      bl.touched = true;
+    }
+    // the milk moustache pops on (overshooting a little) and shrinks away
+    if (moustache) {
+      const mo = moustacheState.current;
+      const want = milkMoustache ? 1 : 0;
+      if (mo.k !== want) {
+        mo.k = want > mo.k ? Math.min(1, mo.k + delta / 0.25) : Math.max(0, mo.k - delta / 0.6);
+        const x = mo.k - 1;
+        const s = want ? 1 + 3.2 * x * x * x + 2.2 * x * x : mo.k;
+        moustache.scale.setScalar(Math.max(0.001, s));
+        moustache.visible = mo.k > 0;
+      }
+    }
+    if (tears) {
+      const on = expression === 'crying' && !still;
+      tears.group.visible = on;
+      if (on) {
+        const t = state.clock.elapsedTime / TEAR_SECONDS;
+        for (const d of tears.drops) {
+          const k = (t + d.phase) % 1; // 0: welling up under the eye, 1: dropped off his cheek
+          d.eye.getWorldPosition(tears.at);
+          scene.worldToLocal(tears.at);
+          const grow = Math.min(1, k / 0.18);
+          d.m.position.set(tears.at.x * 1.04, tears.at.y - 0.2 - 0.42 * k * k, tears.at.z + 0.16 + 0.05 * k);
+          d.m.scale.set(0.044 * grow, 0.062 * grow * (1 + 0.4 * k), 0.044 * grow);
+        }
+        tears.mat.opacity = 0.9;
+      }
+    }
     if (root && shadow.current) {
       root.getWorldPosition(rootPos);
       const k = 1 - Math.min(Math.max(rootPos.y, 0), 0.6) * 0.85;

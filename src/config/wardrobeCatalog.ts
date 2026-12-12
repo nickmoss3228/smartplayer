@@ -29,7 +29,7 @@ export const WARDROBE_SLOTS: readonly WardrobeSlot[] = Object.freeze(['color', '
 
 export const WARDROBE_ITEMS: readonly WardrobeItem[] = Object.freeze([
   // colours: `hex` is his back and flippers; the belly stays white
-  { id: 'blue', slot: 'color', hex: '#2b3a86', price: 0, currency: 'bitAward', starter: true },
+  { id: 'blue', slot: 'color', hex: '#3f7fea', price: 0, currency: 'bitAward', starter: true },
   { id: 'black', slot: 'color', hex: '#25272e', price: 3, currency: 'cream' },
   { id: 'pink', slot: 'color', hex: '#e3789f', price: 4, currency: 'cream' },
   { id: 'white', slot: 'color', hex: '#dfe6ee', price: 3, currency: 'iceCream' },

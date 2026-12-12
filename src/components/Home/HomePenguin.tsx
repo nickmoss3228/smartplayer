@@ -1,10 +1,14 @@
 // components/Home/HomePenguin.tsx
 //
-// The penguin on the hub's house card, alive: he greets the learner by name
-// when they arrive (by the time of day, or "I missed you" after a few days
-// away, or "I'm hungry" when the fridge is empty), then keeps busy while they
-// look at the page: a dance, a wave, a jump, a curious look. A tap on him
-// gets a reaction and a line. Choices live in penguinGreeting.ts.
+// The penguin on the hub's house card, alive and never still for long. He
+// greets the learner by name when they arrive (by the time of day, or "I
+// missed you" after a few days away, or "I'm hungry" when the fridge is
+// empty), then puts on a show that goes round and round (penguinGreeting.ts
+// has the routines):
+// - happy: a party: a groove, clapping, a crazy dance, jumps for joy;
+// - sad (hungry, or the milk about to run out): he sits down and cries, or
+//   waddles right up to the glass and pleads with big eyes, then goes back.
+// A tap on him gets a reaction and a line.
 //
 // He sits above the card's stretched link, so tapping him does not open the
 // house; tapping anywhere else on the card still does.
@@ -14,15 +18,18 @@ import { useTranslation } from 'react-i18next';
 import Mascot, { type MascotAction } from '../Mascot/Mascot';
 import { usePenguin } from '../../context/PenguinContext';
 import {
-  HUNGRY_MOVES,
-  IDLE_MOVES,
+  HAPPY_ROUTINES,
+  SAD_ROUTINES,
   TAP_LINES,
   TAP_MOVES,
+  breath,
   greetingMove,
-  idleDelay,
   nextMove,
+  nextRoutine,
   pickGreeting,
-  type Move,
+  type Beat,
+  type Routine,
+  type Spot,
 } from './penguinGreeting';
 
 const seenKey = (userId: string) => `malako.penguin.lastSeen.${userId}`;
@@ -51,20 +58,22 @@ function writeSeen(userId?: string) {
 
 const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export default function HomePenguin({ hungry, name, userId }: { hungry: boolean; name?: string; userId?: string }) {
+export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boolean; sad: boolean; name?: string; userId?: string }) {
   const { t } = useTranslation();
   const { look } = usePenguin();
-  const rest: Move = hungry ? { action: 'sad', expression: 'sad' } : { action: 'idle', expression: 'smiling' };
-  const [move, setMove] = useState<Move>(rest);
+  const [beat, setBeat] = useState<Beat>(() => breath(sad));
   const [replay, setReplay] = useState(0);
+  const [spot, setSpot] = useState<{ at: Spot; ms: number }>({ at: 'home', ms: 0 });
   const [bubble, setBubble] = useState<string | null>(null);
 
-  const moveRef = useRef<Move>(rest);
-  const lastRef = useRef<Move | null>(null);
+  const beatRef = useRef<Beat>(beat);
+  const queue = useRef<Beat[]>([]);
+  const lastRoutine = useRef<Routine | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const bubbleTimer = useRef<number | undefined>(undefined);
-  const hungryRef = useRef(hungry);
-  hungryRef.current = hungry;
+  const nextRef = useRef<() => void>(() => {});
+  const sadRef = useRef(sad);
+  sadRef.current = sad;
 
   const say = useCallback((text: string, ms = BUBBLE_MS) => {
     setBubble(text);
@@ -72,35 +81,41 @@ export default function HomePenguin({ hungry, name, userId }: { hungry: boolean;
     bubbleTimer.current = window.setTimeout(() => setBubble(null), ms);
   }, []);
 
-  // play a move, then rest, then after a pause the next one
-  const play = useCallback((m: Move) => {
+  // play one beat; when it is over (its time, or its one-shot clip ends) the next one
+  const play = useCallback((b: Beat) => {
     window.clearTimeout(timer.current);
-    moveRef.current = m;
-    lastRef.current = m;
-    setMove(m);
+    beatRef.current = b;
+    setBeat(b);
     setReplay((r) => r + 1);
-    timer.current = window.setTimeout(() => settle(), m.hold ?? ONE_SHOT_FALLBACK_MS);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (b.spot) setSpot({ at: b.spot, ms: b.ms });
+    if (reducedMotion()) return;
+    timer.current = window.setTimeout(() => nextRef.current(), b.once ? ONE_SHOT_FALLBACK_MS : b.ms);
   }, []);
 
-  const settle = useCallback(() => {
-    window.clearTimeout(timer.current);
-    const r: Move = hungryRef.current ? { action: 'sad', expression: 'sad' } : { action: 'idle', expression: 'smiling' };
-    moveRef.current = r;
-    setMove(r);
-    if (reducedMotion()) return;
-    timer.current = window.setTimeout(
-      () => play(nextMove(hungryRef.current ? HUNGRY_MOVES : IDLE_MOVES, lastRef.current)),
-      idleDelay(),
-    );
+  const next = useCallback(() => {
+    if (!queue.current.length) {
+      const routine = nextRoutine(sadRef.current ? SAD_ROUTINES : HAPPY_ROUTINES, lastRoutine.current);
+      lastRoutine.current = routine;
+      queue.current = [...routine, breath(sadRef.current)];
+    }
+    play(queue.current.shift()!);
   }, [play]);
+  nextRef.current = next;
 
-  // arriving: he recognises them and says hello
+  // his mood changed (the house loaded, he was fed): start the other show, back at his spot
+  useEffect(() => {
+    queue.current = [];
+    lastRoutine.current = null;
+    setSpot({ at: 'home', ms: 900 });
+  }, [sad]);
+
+  // arriving: he recognises them and says hello, then the show starts
   useEffect(() => {
     const key = pickGreeting({ now: new Date(), lastSeen: readSeen(userId), hungry });
     writeSeen(userId);
     say(name ? t(`house.card.say.${key}`, { name }) : t(`house.card.say.${key}Plain`));
-    const id = window.setTimeout(() => play(greetingMove(key)), 500);
+    const hello = greetingMove(key);
+    const id = window.setTimeout(() => play({ ...hello, ms: 1600, once: true }), 500);
     return () => {
       window.clearTimeout(id);
       window.clearTimeout(timer.current);
@@ -112,46 +127,75 @@ export default function HomePenguin({ hungry, name, userId }: { hungry: boolean;
 
   const onActionEnd = useCallback(
     (done: MascotAction) => {
-      const m = moveRef.current;
-      if (done === m.action && !m.hold) settle();
+      const b = beatRef.current;
+      if (b.once && done === b.action) next();
     },
-    [settle],
+    [next],
   );
 
   const onTap = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const m = nextMove(TAP_MOVES, lastRef.current);
+    if (sadRef.current) {
+      say(t('house.card.say.tap.hungry'), 3600);
+      // he comes right up and pleads, then goes on with his day
+      queue.current = [
+        { action: 'plead', expression: 'pleading', ms: 3600, spot: 'close' },
+        { action: 'walk', expression: 'sad', ms: 1900, spot: 'home' },
+        breath(true),
+      ];
+      play({ action: 'walk', expression: 'sad', ms: 1200, spot: 'close' });
+      return;
+    }
+    const m = nextMove(TAP_MOVES, beatRef.current);
     const line = TAP_LINES[Math.floor(Math.random() * TAP_LINES.length)];
-    say(hungryRef.current ? t('house.card.say.tap.hungry') : t(`house.card.say.tap.${line}`), 3200);
-    play(hungryRef.current ? { action: 'wave', expression: 'sad' } : m);
+    say(t(`house.card.say.tap.${line}`), 3200);
+    queue.current = [];
+    play({ ...m, ms: m.hold ?? 1600, once: !m.hold, spot: 'home' });
   };
 
+  const close = spot.at === 'close';
+  const ease = `${spot.ms}ms ease-in-out`;
   return (
-    <div className="absolute bottom-0 right-[64px] z-10 w-[108px] sm:right-[86px] sm:w-[124px]" data-action={move.action}>
+    // a size container: up close he is sized by the card's height (cqh), whatever the card's shape
+    <div
+      className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-card"
+      style={{ containerType: 'size' }}
+      data-action={beat.action}
+      data-spot={spot.at}
+    >
+      <div
+        className="absolute"
+        style={{
+          // home: small, standing on the floor right of the middle; close: right up at the glass,
+          // big and sharp (the canvas really grows), his eyes in the middle of the card, the rest
+          // of him below its edge
+          width: close ? '108cqh' : 'min(118px, 46cqh)',
+          left: close ? '50%' : '60%',
+          bottom: close ? '-58cqh' : '5cqh',
+          transform: 'translateX(-50%)',
+          transition: `width ${ease}, left ${ease}, bottom ${ease}`,
+        }}
+      >
+        <button
+          type="button"
+          onClick={onTap}
+          aria-label={t('house.card.pet')}
+          className="pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+        >
+          <Mascot action={beat.action} expression={beat.expression} replay={replay} onActionEnd={onActionEnd} look={look} className="w-full" />
+        </button>
+      </div>
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute bottom-[calc(100%-6px)] right-[-36px] w-max max-w-[176px] rounded-[16px] rounded-br-[5px] border border-line bg-white px-3 py-2
+        // just over his head where he stands (his box is 9/7 as tall as it is wide)
+        style={{ bottom: 'calc(5cqh + min(118px, 46cqh) * 9 / 7 - 6px)' }}
+        className={`absolute left-[60%] w-max max-w-[180px] -translate-x-1/2 rounded-[16px] rounded-bl-[5px] border border-line bg-white px-3 py-2
           text-[13px] font-semibold leading-snug text-ink shadow-sm transition-all duration-300
-          ${bubble ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'}`}
+          ${bubble && !close ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'}`}
       >
-        {bubble ?? ' '}
+        {bubble ?? ' '}
       </div>
-      <button
-        type="button"
-        onClick={onTap}
-        aria-label={t('house.card.pet')}
-        className="block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
-      >
-        <Mascot
-          action={move.action}
-          expression={move.expression}
-          replay={replay}
-          onActionEnd={onActionEnd}
-          look={look}
-          className="w-full"
-        />
-      </button>
     </div>
   );
 }
