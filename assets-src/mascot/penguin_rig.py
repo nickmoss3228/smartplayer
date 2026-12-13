@@ -844,8 +844,11 @@ def make_actions(arm, info):
             air = max(0.0, c * side)                   # swinging through (L while c > 0)
             behind = max(0.0, -sw)                     # trailing: pushes off its toes
             out[f"leg_{tag}"] = {"rot": (-24 * sw - 6 * air, 0, 0)}
-            out[f"foot_{tag}"] = {"rot": (-16 * air + 10 * behind, 0, 0)}
-            out[f"toe_{tag}"] = {"rot": (-14 * air - 26 * behind, 0, 0)}
+            # the foot undoes the leg's swing, so the standing foot stays flat on the floor (the
+            # long v3 feet would dig their toes in), then lifts its toes in the air and rolls
+            # off them behind, gently; ground_clips() settles what is left onto the floor
+            out[f"foot_{tag}"] = {"rot": (24 * sw + 6 * air - 8 * air + 5 * behind, 0, 0)}
+            out[f"toe_{tag}"] = {"rot": (-8 * air - 14 * behind, 0, 0)}
         return out
     clip(poser, "walk", B, [(f, step(2 * math.pi * f / 32)) for f in range(0, 33, 2)], loop=True)
 
@@ -1030,9 +1033,65 @@ def make_actions(arm, info):
                       "tail": {"rot": (0, 0, 8 * s)}}, flips(CLASP, CLAP_OPEN, 0.12 + 0.12 * math.sin(4 * ph)))
     clip(poser, "plead", B, [(f, begging(2 * math.pi * f / 60)) for f in range(0, 61, 5)], loop=True)
 
+    # on the floor: the lowest foot exactly on it in the standing clips, and never through it
+    # in the ones with hops (their hops stay)
+    ground_clips(arm, ["walk", "reach", "drink", "stretch", "clap", "plead"], lift=True)
+    ground_clips(arm, ["jump", "dance", "groove"], lift=False)
+
     arm.animation_data.action = None
     poser.reset(B + FACE_BONES)
     print(f"actions in {time.time() - t:.1f}s:", [a.name for a in bpy.data.actions])
+
+
+def lowest_foot(arm):
+    """The lowest point of either foot, in world units, as the scene stands now."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    low = 9.0
+    for tag, _side in SIDES:
+        e = bpy.data.objects[f"Foot_{tag}"].evaluated_get(dg)
+        me = e.to_mesh()
+        mw = e.matrix_world
+        low = min(low, min((mw @ v.co).z for v in me.vertices))
+        e.to_mesh_clear()
+    return low
+
+
+def ground_clips(arm, names, lift):
+    """Move the root up or down at each key of these clips so the lowest foot is on the floor.
+    lift: also bring down feet that float (standing clips); without it, only pull sinking feet up."""
+    scene = bpy.context.scene
+    root = arm.pose.bones["root"]
+    # the armature's up, in the root bone's own axes (as Poser.set turns a loc)
+    up = arm.data.bones["root"].matrix_local.to_3x3().normalized().inverted() @ Vector((0, 0, 1))
+    for name in names:
+        act = bpy.data.actions.get(name)
+        if not act:
+            continue
+        arm.animation_data.action = act
+        curves = action_fcurves(act)
+        frames = sorted({round(kp.co.x) for fc in curves for kp in fc.keyframe_points})
+        looped = any(m.type == "CYCLES" for fc in curves for m in fc.modifiers)
+        for _ in range(3):   # the root's up is not quite the world's: settle it in a few passes
+            fixes = []
+            for f in frames:
+                scene.frame_set(f)
+                low = lowest_foot(arm)
+                if (lift and abs(low) > 1e-4) or low < -1e-4:
+                    fixes.append((f, root.location - up * low))
+            for f, loc in fixes:
+                scene.frame_set(f)
+                root.location = loc
+                root.keyframe_insert("location", frame=f, group="root")
+            if not fixes:
+                break
+        for fc in action_fcurves(act):
+            if fc.data_path == 'pose.bones["root"].location':
+                if looped and not any(m.type == "CYCLES" for m in fc.modifiers):
+                    fc.modifiers.new("CYCLES")
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+                    kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
+                fc.update()
 
 
 # ----------------------------------------------------------------------------

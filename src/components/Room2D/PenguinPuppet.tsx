@@ -50,6 +50,9 @@ export interface PuppetLive {
   lx: number;
   ly: number;
   lz: number;
+  /** 0 at night (the fire's orange light, the moon's blue rim), 1 in the morning (the window's
+   *  white daylight for both): the colour of the light that the fields above describe. */
+  day?: number;
   /** 1 when he sits up on furniture: his feet hang over the edge and swing. */
   perched?: number;
   /** Where he is heading on the floor (smoothed): x to the viewer's right, z toward the viewer. */
@@ -101,6 +104,15 @@ const LEG = 6;
 const FOOT_X = 50;
 const SHOULDER = -137;
 const WARM = '#ffad5c';
+/** The morning's light through the window, and its rim: a warm white, a cool white. */
+const DAYLIGHT = '#fff1d8';
+const MOON = '#a9c4ff';
+const DAY_RIM = '#f2f7ff';
+/** Mix two #rrggbb colours. */
+function mix(a: string, b: string, t: number) {
+  const ch = (c: string, i: number) => parseInt(c.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, '0')).join('')}`;
+}
 /** Shadows one part casts on another: night blue, see-through (deep blue on his body, grey-blue on white). */
 const CAST = '#0b1236';
 
@@ -238,7 +250,7 @@ function Brow({ hiRef }: { hiRef: (el: SVGElement | null) => void }) {
       <path d="M-12 3 Q0 -6 12 3" fill="none" stroke="#3b4470" strokeWidth={5.5} strokeLinecap="round" />
       <g ref={hiRef}>
         <path d="M-9 1 Q0 -5.5 9 1" fill="none" stroke="#c3d1fa" strokeWidth={2} strokeLinecap="round" opacity={0.95} />
-        <path d="M-9 1 Q0 -5.5 9 1" fill="none" stroke={WARM} strokeWidth={2} strokeLinecap="round" className="pp-warm-reflex" />
+        <path d="M-9 1 Q0 -5.5 9 1" fill="none" strokeWidth={2} strokeLinecap="round" className="pp-warm-reflex" style={{ stroke: `var(--pp-key, ${WARM})` }} />
       </g>
     </>
   );
@@ -250,7 +262,7 @@ function Cel({ k, fill, tone, children, stroke = OW, reflex = true }: { k: PartK
     <>
       <g clipPath={`url(#pp-c-${k})`}>
         <use href={href} fill={reflex ? tone.hi : fill} />
-        {reflex && <use href={href} fill={WARM} className="pp-warm-reflex" />}
+        {reflex && <use href={href} className="pp-warm-reflex" style={{ fill: `var(--pp-key, ${WARM})` }} />}
         <g clipPath={reflex ? `url(#pp-c-${k}-hi)` : undefined}>
           <use href={href} fill={tone.sh} />
           <use href={`#pp-lit-${k}`} fill={fill} />
@@ -690,12 +702,19 @@ export default function PenguinPuppet({ action, face, replay, live, still = fals
       set(p.key, 'r', (0.34 + 0.5 * fwdish).toFixed(3));
       set(p.keyIn, 'stop-opacity', (0.05 + 0.35 * warm).toFixed(3));
       set(p.keyMid, 'stop-opacity', ((0.05 + 0.35 * warm) * 0.4).toFixed(3));
-      set(p.root, 'style', `cursor:pointer;--pp-warm:${(0.15 + 0.6 * warm).toFixed(3)}`);
+      // the light's colour: the fire's orange at night, the window's white in the morning
+      const day = clamp01(L.day ?? 0);
+      const key = mix(WARM, DAYLIGHT, day);
+      for (const stop of ['keyIn', 'keyMid', 'keyOut'] as const) set(p[stop], 'stop-color', key);
+      set(p.root, 'style', `cursor:pointer;--pp-warm:${(0.15 + 0.6 * warm).toFixed(3)};--pp-key:${key}`);
       // the moon's cool rim, on the window's side
       const cool = clamp01(L.cool);
       set(p.rim, 'x1', L.coolSide > 0 ? '0' : '1');
       set(p.rim, 'x2', L.coolSide > 0 ? '1' : '0');
       set(p.rimOut, 'stop-opacity', (0.05 + 0.5 * cool).toFixed(3));
+      const rimColor = mix(MOON, DAY_RIM, day);
+      set(p.rimIn, 'stop-color', rimColor);
+      set(p.rimOut, 'stop-color', rimColor);
 
       // ── the face: turned with him, blinks, looks about ──
       if (T > s.lookAt) {
@@ -994,12 +1013,12 @@ export default function PenguinPuppet({ action, face, replay, live, still = fals
         <radialGradient id="pp-key" ref={ref('key')} cx="0.2" cy="0.5" r="0.6">
           <stop offset="0" stopColor={WARM} ref={ref('keyIn')} stopOpacity={0.3} />
           <stop offset="0.55" stopColor={WARM} ref={ref('keyMid')} stopOpacity={0.1} />
-          <stop offset="1" stopColor={WARM} stopOpacity={0} />
+          <stop offset="1" stopColor={WARM} ref={ref('keyOut')} stopOpacity={0} />
         </radialGradient>
         {/* the moon's cool rim, on the window's side */}
         <linearGradient id="pp-rim" ref={ref('rim')} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0.82" stopColor="#a9c4ff" stopOpacity={0} />
-          <stop offset="1" stopColor="#a9c4ff" ref={ref('rimOut')} stopOpacity={0.1} />
+          <stop offset="0.82" stopColor={MOON} ref={ref('rimIn')} stopOpacity={0} />
+          <stop offset="1" stopColor={MOON} ref={ref('rimOut')} stopOpacity={0.1} />
         </linearGradient>
         <radialGradient id="pp-shadow">
           <stop offset="0" stopColor="#080408" stopOpacity={0.92} />

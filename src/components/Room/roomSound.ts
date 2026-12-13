@@ -4,7 +4,7 @@
  * jazz trio (electric piano, walking bass, brushes) that plays a cosy loop of
  * chords with little made-up tunes over it, never quite the same twice.
  *
- * And the penguin's own sounds (`play`): padded footsteps, hops and landings,
+ * And the penguin's own sounds (`play`): slapping footsteps, hops and landings,
  * flipper flaps, belly pats, gulps, snores, and a little chirpy voice for his
  * moods (happy, excited, surprised, curious, sad, a yawn, a contented "ahh"),
  * plus the fridge door and the surprise present. Panned to where he is.
@@ -533,8 +533,12 @@ export class RoomSound {
     const v = rand(0.85, 1.15); // no two quite alike
     switch (kind) {
       case 'step':
-        this.burst(out, t, { type: 'lowpass', f: 520 * v, q: 0.7 }, 0.45, 0.004, 0.05);
-        this.tone(out, t, 150 * v, 85 * v, 0.06, 0.3, 'sine');
+        // a slap: a flat wet webbed foot on the boards. The crack of skin meeting wood (a sharp
+        // band of noise), the foot's thump under it, and a short smacky tail as it peels off
+        this.burst(out, t, { type: 'bandpass', f: 1700 * v, q: 1.1 }, 0.95, 0.001, 0.035);
+        this.burst(out, t, { type: 'highpass', f: 3200 * v, q: 0.6 }, 0.35, 0.0008, 0.012);
+        this.tone(out, t, 210 * v, 95 * v, 0.05, 0.42, 'sine', 0.001);
+        this.burst(out, t + 0.028 * v, { type: 'bandpass', f: 900 * v, q: 2.2 }, 0.16, 0.002, 0.03);
         break;
       case 'hop':
         this.sweep(out, t, 600, 1900, 0.18, 0.22);
