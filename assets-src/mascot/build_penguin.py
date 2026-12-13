@@ -331,28 +331,42 @@ def body_point(d):
     return Vector((W * r * hx, depth * r * hy + lean, Z0 + H * t))
 
 
-# The belly is painted on the body, not a separate piece: a rounded arch under
-# the nose whose sides run straight down and carry on under the body, so its
-# lower end is never seen.
-BELLY_SIDE = math.radians(57)   # half angle the belly covers around the body
-BELLY_ARCH_T = 0.27             # where the straight sides turn into the arch
-BELLY_TOP_T = 0.62              # top of the arch, well under the beak
+# The belly is painted on the body, not a separate piece. As on the 2D puppet
+# (Room2D/PenguinPuppet.tsx BELLY): a narrow white strip starts right under the
+# beak (its tip hides behind it), widens down the chest into a big belly that
+# covers most of his front low down, and carries on under the body there, so its
+# lower end is never seen. BELLY_PROFILE: the half angle it covers around the
+# body at each height t, taken off the 2D outline (its width as a share of the
+# body's, turned into an angle).
+BELLY_PROFILE = ((0.0, 52), (0.30, 52), (0.42, 44), (0.52, 37), (0.62, 31), (0.72, 25),
+                 (0.80, 19), (0.85, 14), (0.875, 9), (0.89, 5))
+BELLY_TOP_T = 0.90              # the tip: just under the beak (NOSE_T 0.905), behind it
 BELLY_RAISE = 0.022             # how far the belly stands out of the body
 STRIPE_W = 0.02                 # half width of the yellow line
 BELLY_PACK = 4.0                # distance scale when packed into a colour channel
+
+
+def belly_half_angle(t):
+    """The belly's half angle (radians) around the body at height t; 0 above its tip."""
+    if t >= BELLY_TOP_T:
+        return 0.0
+    pts = BELLY_PROFILE + ((BELLY_TOP_T, 0),)
+    for (t0, a0), (t1, a1) in zip(pts, pts[1:]):
+        if t <= t1:
+            k = 0.0 if t1 == t0 else (t - t0) / (t1 - t0)
+            return math.radians(a0 + (a1 - a0) * max(0.0, k))
+    return 0.0
 
 
 def belly_distance(hx, hy, t):
     """Approximate signed distance (scene units) to the belly edge; negative inside."""
     phi = abs(math.atan2(hx, -hy))
     r_h = 0.5 * (W + D_FRONT) * max(egg_radius(t), 0.05)
-    if t <= BELLY_ARCH_T:
-        return (phi - BELLY_SIDE) * r_h
-    u = (t - BELLY_ARCH_T) / (BELLY_TOP_T - BELLY_ARCH_T)
-    v = phi / BELLY_SIDE
-    q = math.hypot(u, v)
-    scale = (v * BELLY_SIDE * r_h + u * H * (BELLY_TOP_T - BELLY_ARCH_T)) / max(q, 1e-6)
-    return (q - 1) * scale
+    up = (t - BELLY_TOP_T) * H                      # to the tip, straight up
+    if t >= BELLY_TOP_T:
+        return math.hypot(phi * r_h, up)
+    side = (phi - belly_half_angle(t)) * r_h        # to the nearest side edge
+    return max(side, up)
 
 
 def build_body(coll, mat):
@@ -609,9 +623,24 @@ LEG_R = (0.075, 0.075, 0.12)   # v2: short, hidden under the body
 WEB_T = 0.045                  # the webbing's thickness
 TOES = ((-0.30, -0.35), (0.0, -0.43), (0.30, -0.35))   # toe tips, foot-local (toes point -Y)
 HEEL = (0.0, 0.31, 0.11)       # heel centre (x, y) and radius
-FOOT_X = 0.31
-FOOT_Y = -0.26                 # v2: the round paddles peek out in front of the belly
-PADDLE_R = (0.21, 0.3, 0.09)  # v2's feet: flat rounded paddles (x, y, height)
+PADDLE_R = (0.21, 0.3, 0.09)  # (v2's first feet, round paddles; unused)
+FOOT_X, FOOT_Y = 0.31, -0.26   # where the round paddles sat: the wardrobe's shoes still go there (to refit)
+# The feet as on the 2D puppet: big flat slabs, toes turned well out, reaching past
+# his sides. The ankle (under the leg) is the foot's origin and the bones' root;
+# the foot runs FOOT_BACK behind it and FOOT_AHEAD ahead of it, along FOOT_TURN
+# from straight ahead. penguin_rig.py builds the foot and toe bones along it.
+FOOT_ANKLE = (0.27, -0.17)     # x (each side) and y of the ankle
+FOOT_TURN = math.radians(42)   # toes turned out from straight ahead
+FOOT_BACK = 0.10
+FOOT_AHEAD = 0.62
+FOOT_HALF_W = (0.125, 0.175)   # half width at the heel and at the toes
+FOOT_T = 0.125                # thickness
+FOOT_BALL = 0.36               # where the toe bone takes over, ahead of the ankle
+
+
+def foot_dir(side):
+    """Unit vector (x, y) the toes point along, for a side (+1 his left, -1 his right)."""
+    return (side * math.sin(FOOT_TURN), -math.cos(FOOT_TURN))
 
 
 def flipper_deform(co):
@@ -644,15 +673,56 @@ def build_limbs(coll, cast, mat_body, mat_feet):
                         (side * 0.24, -0.05, 0.14), rotation=(0, math.radians(side * 5), 0),
                         cuts=8, deform=leg_deform)
 
-        foot = paddle_foot(f"Foot_{tag}", mat_feet, coll)
-        foot.location = (side * FOOT_X, FOOT_Y, 0.0)
-        foot.rotation_euler = Euler((0, 0, math.radians(side * 15)))
+        foot = slab_foot(f"Foot_{tag}", mat_feet, coll)
+        foot.location = (side * FOOT_ANKLE[0], FOOT_ANKLE[1], 0.0)
+        foot.rotation_euler = Euler((0, 0, side * FOOT_TURN))
 
     loc, n = cast((0.0, 5.0, zt(0.13)), (0, -1, 0))
     tail = ellipsoid("Tail", (0.085, 0.09, 0.075), mat_body, coll, loc + n * 0.035,
                      rotation=(math.radians(25), 0, 0), cuts=8)
     info["tail"] = tail.location.copy()
     return info
+
+
+def slab_foot(name, mat, coll):
+    """The 2D puppet's foot in 3D: a long flat slab, round at both ends and wider at
+    the toes, its top a gentle dome, its sole flat. Foot-local: the ankle at the
+    origin, the sole at z 0, the toes towards -Y."""
+    rings, seg = 20, 28
+    outline = []
+    for i in range(rings + 1):
+        u = i / rings                                         # 0 heel .. 1 toes
+        y = FOOT_BACK - u * (FOOT_BACK + FOOT_AHEAD)
+        w = FOOT_HALF_W[0] + (FOOT_HALF_W[1] - FOOT_HALF_W[0]) * smoothstep(0.0, 0.8, u)
+        # rounded ends: within one half-width of either end the outline closes like a circle
+        length = FOOT_BACK + FOOT_AHEAD
+        end = min(u, 1 - u) * length
+        if end < w:
+            w *= math.sqrt(max(0.0, 1 - (1 - end / w) ** 2))
+        outline.append((y, max(w, 0.004)))
+    bm = bmesh.new()
+    grid = []
+    for y, w in outline:
+        row = []
+        for j in range(seg):
+            a = 2 * math.pi * j / seg
+            cx, cz = math.cos(a), math.sin(a)
+            x = w * cx
+            # the top domes a little, the sides stand up, the sole is flat
+            z = FOOT_T * (0.5 + 0.5 * (abs(cz) ** 0.6) * (1 if cz > 0 else -1))
+            z = max(z, 0.0) + (0.012 * (1 - abs(cx)) if cz > 0 else 0.0)
+            row.append(bm.verts.new((x, y, z)))
+        grid.append(row)
+    for i in range(rings):
+        for j in range(seg):
+            a, b = grid[i][j], grid[i][(j + 1) % seg]
+            c, d = grid[i + 1][(j + 1) % seg], grid[i + 1][j]
+            bm.faces.new((a, b, c, d))
+    bm.faces.new(list(reversed(grid[0])))
+    bm.faces.new(grid[-1])
+    bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mesh_object(name, bm, mat, coll, subsurf=1)
 
 
 def paddle_foot(name, mat, coll):
