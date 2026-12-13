@@ -80,6 +80,8 @@ export interface MascotSceneProps {
   belly?: number;
   /** What the learner dressed him in (config/wardrobeCatalog.ts): his colour and the wear_* pieces shown. */
   look?: PenguinLook;
+  /** Another build of the penguin to show (the mascot preview's experiments); the usual one by default. */
+  model?: string;
 }
 
 export interface PenguinProps extends Omit<MascotSceneProps, 'active' | 'speed'> {
@@ -96,8 +98,28 @@ export interface PenguinProps extends Omit<MascotSceneProps, 'active' | 'speed'>
 const OUTLINE = 0.022;
 
 /** The rigged penguin and its clips, for any scene: a Canvas of its own (below) or the landing's dive. */
-export function Penguin({ expression, action, replay, still, onReady, onActionEnd, shadow: withShadow = true, motion, bodyFade = BODY_FADE, wear, closedEyes = false, glassFill = 1, startAt = 0, milkMoustache = false, belly = 1, look, toon = true }: PenguinProps) {
-  const gltf = useGLTF(penguinUrl, DRACO_PATH);
+/**
+ * The eyes as balls on his head (model units, seconds): their gravity (gentle, so they float
+ * up and drop back cartoonishly), how much of his head's jolts throws them (more than real: they
+ * should hop on every step), how much of their speed a bounce keeps, and how high they can go.
+ * Sideways: a spring's stiffness, damping and how much his head's sway swings them.
+ */
+/** Off: the eyes sit still on his head (the version before the bounce; see also EYE_REST in build_penguin.py). */
+const EYES_BOUNCE = true;
+const EYE_G = 9;
+const EYE_KICK = 2.0;
+const EYE_BOUNCE = 0.42;
+const EYE_MAX = 0.26;
+const EYE_K = 120;
+const EYE_DAMP = 7;
+const EYE_SWAY = 0.02;
+/** Faces that make the eyes bigger (the whole eye: white, pupil, lid and brow). */
+const EYE_SIZE: Partial<Record<MascotExpression, number>> = { pleading: 1.22 };
+/** Faces that make the eyes pop up off his head, and how hard (upward speed). */
+const EYE_POPS: Partial<Record<MascotExpression, number>> = { surprised: 2.1, excited: 1.4, crazy: 1.7 };
+
+export function Penguin({ expression, action, replay, still, model, onReady, onActionEnd, shadow: withShadow = true, motion, bodyFade = BODY_FADE, wear, closedEyes = false, glassFill = 1, startAt = 0, milkMoustache = false, belly = 1, look, toon = true }: PenguinProps) {
+  const gltf = useGLTF(model ?? penguinUrl, DRACO_PATH);
 
   // own copy of the scene (several mascots may share one cached GLB), own materials
   const { scene, clips, lids, mats, moustache, hips, chest } = useMemo(() => {
@@ -351,7 +373,81 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
       scene.remove(tears.group);
     };
   }, [scene, tears]);
+
+  // The eyes live on their own bones (eyeball_L/R in penguin_rig.py), which no clip keys: two
+  // balls resting on top of his head. Each falls under its own (cartoon, gentle) gravity and
+  // bounces off his head: whenever his head moves up under them (a waddle step, a hop, a nod,
+  // a dance) it throws them up and they drop back, bouncing a little less each time. A
+  // surprise kicks them up high, the second a beat after the first. Sideways they swing on a
+  // soft spring as his head sways.
+  const eyes = useMemo(
+    () =>
+      (['eyeball_L', 'eyeball_R'] as const)
+        .map((n) => scene.getObjectByName(n))
+        .filter((b): b is THREE.Object3D => Boolean(b))
+        .map((b) => ({ b, rest: b.position.clone(), x: 0, vx: 0, y: 0, vy: 0, size: 1 })),
+    [scene],
+  );
+  const headBone = useMemo(() => scene.getObjectByName('head'), [scene]);
+  const eyeMotion = useRef({ last: new THREE.Vector3(), lastV: new THREE.Vector3(), seeded: false, pops: [] as { at: number; eye: number; v: number }[], t: 0 });
+  const headAt = useMemo(() => new THREE.Vector3(), []);
+  useEffect(() => {
+    const v = EYE_POPS[expression];
+    if (still || !v) return;
+    const m = eyeMotion.current;
+    m.pops.push({ at: m.t, eye: 0, v }, { at: m.t + 0.07, eye: 1, v: v * 0.92 });
+  }, [expression, still]);
+
   useFrame((state, delta) => {
+    // the eyes' springs
+    if (eyes.length && headBone) {
+      const m = eyeMotion.current;
+      const dt = Math.min(delta, 0.05);
+      m.t += dt;
+      // their size: big puppy eyes when he pleads, eased in and out
+      const wantSize = EYE_SIZE[expression] ?? 1;
+      for (const e of eyes) {
+        e.size = still ? wantSize : e.size + (wantSize - e.size) * (1 - Math.exp(-dt * 8));
+        e.b.scale.setScalar(e.size);
+      }
+      if (still || !EYES_BOUNCE) {
+        for (const e of eyes) e.b.position.copy(e.rest);
+      } else if (dt > 0) {
+        // how his head moves inside his own body (the clips' hops and bobs), not how the room carries him
+        headBone.getWorldPosition(headAt);
+        scene.worldToLocal(headAt);
+        const vNow = headAt.clone().sub(m.last).divideScalar(dt);
+        const acc = m.seeded ? vNow.clone().sub(m.lastV).divideScalar(dt).clampLength(0, 16) : new THREE.Vector3();
+        m.last.copy(headAt);
+        m.lastV.copy(vNow);
+        m.seeded = true;
+        for (let i = m.pops.length - 1; i >= 0; i--) {
+          const p = m.pops[i];
+          if (m.t < p.at) continue;
+          if (eyes[p.eye]) eyes[p.eye].vy += p.v;
+          m.pops.splice(i, 1);
+        }
+        eyes.forEach((e, i) => {
+          const wob = 1 + 0.1 * (i ? 1 : -1); // a touch different, so they never move as one
+          // up and down: a ball on his head, felt in his head's own frame (it accelerates under them)
+          e.vy += (-EYE_G * wob - acc.y * EYE_KICK) * dt;
+          e.y += e.vy * dt;
+          if (e.y <= 0) {
+            e.y = 0;
+            // landing on his head: bounce back up, or settle once it is only a tremble
+            e.vy = e.vy < -0.12 ? -e.vy * EYE_BOUNCE : Math.max(0, e.vy);
+          }
+          if (e.y > EYE_MAX) {
+            e.y = EYE_MAX;
+            e.vy = Math.min(e.vy, 0);
+          }
+          // sideways: a soft spring, swinging as his head sways
+          e.vx += (-EYE_K * wob * e.x - EYE_DAMP * e.vx - acc.x * EYE_SWAY) * dt;
+          e.x = Math.max(-0.06, Math.min(0.06, e.x + e.vx * dt));
+          e.b.position.set(e.rest.x + e.x, e.rest.y + e.y, e.rest.z);
+        });
+      }
+    }
     // the glass's pop: an overshooting spring in (0.3 s), a quick shrink out (0.2 s)
     if (glass.parts.length && (glass.on ? glass.pop < 1 || glass.t < 0.3 : glass.pop > 0)) {
       glass.t += Math.min(delta, 0.1);
@@ -480,7 +576,7 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
   );
 }
 
-export default function MascotScene({ active, speed = 1, ...props }: MascotSceneProps) {
+export default function MascotScene({ active, speed = 1, turn = 0, ...props }: MascotSceneProps & { turn?: number }) {
   const motion = useRef<PenguinMotion>({ speed });
   motion.current.speed = speed;
   return (
@@ -499,7 +595,10 @@ export default function MascotScene({ active, speed = 1, ...props }: MascotScene
       <directionalLight position={[-1, 1.5, 6]} intensity={0.7} />
       <directionalLight position={[3.5, 3, -4]} intensity={1.1} />
       <Suspense fallback={null}>
-        <Penguin {...props} motion={motion} />
+        {/* turned about his own middle (the mascot preview turns him to look round him) */}
+        <group rotation-y={turn}>
+          <Penguin {...props} motion={motion} />
+        </group>
       </Suspense>
     </Canvas>
   );

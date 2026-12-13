@@ -420,9 +420,14 @@ def zt(t):
 # v2's eyes sit ON TOP of the head, not in the face: their lower third sunk into the
 # crown, the rest standing above the body's outline (reference-v2/proportions.webp)
 EYE_T = 0.85        # (unused in v2: the eyes are placed by EYE_Z, not cast onto the face)
-EYE_X = 0.205       # nearly touching
-EYE_Y = -0.1        # a little forward of the crown's middle
-EYE_Z = Z0 + H + 0.01   # their centre, at the top of the head
+EYE_X = 0.235       # a little apart, as on the 2D puppet (they were nearly touching at 0.205)
+EYE_Y = -0.13       # forward of the crown's middle (v3: from -0.1)
+EYE_Z = Z0 + H + 0.03   # their centre, at the top of the head (v3: +0.01 first, then +0.06; now a touch lower)
+# How the eyes sit: "on" rests each on top of the head, lifted just clear of it (two balls on his
+# head, which the app bounces); "set" leaves them at EYE_Z, sunk a little into the head (the
+# version saved as saved/penguin_eyes_set_in_head.glb).
+EYE_REST = "set"
+EYE_CLEAR = 0.006          # "on": the gap left under each eye
 EYE_R = (0.195, 0.145, 0.26)   # big tall ovals; round enough front-to-back for the lids
 EYE_SINK = 0.05
 NOSE_T = 0.905
@@ -441,6 +446,22 @@ def build_face(coll, cast, mats):
         c = Vector((side * EYE_X, EYE_Y, EYE_Z))
         tag = "L" if side > 0 else "R"
         eye = ellipsoid(f"Eye_{tag}", EYE_R, mat_eye, coll, c, cuts=10)
+        if EYE_REST == "on":
+            # lift it until no part of it is inside the head: under every point of the eye,
+            # find the head's surface straight below and keep the eye above it
+            bpy.context.view_layer.update()
+            mw = eye.matrix_world
+            need = -1.0
+            for v in eye.data.vertices:
+                p = mw @ v.co
+                try:
+                    hit, _n = cast((p.x, p.y, 5.0), (0, 0, -1))
+                except RuntimeError:
+                    continue   # past the head's edge: nothing below to clip
+                need = max(need, hit.z - p.z)
+            if need > -EYE_CLEAR:
+                eye.location.z += need + EYE_CLEAR
+                c = c + Vector((0, 0, need + EYE_CLEAR))
         # gaze ahead and a little up, a touch towards the nose (the sheet's look)
         g = Vector((-side * 0.06, -1.0, 0.12)).normalized()
         pc = c + Vector((g.x * EYE_R[0], g.y * EYE_R[1], g.z * EYE_R[2])) * 0.93
@@ -453,23 +474,92 @@ def build_face(coll, cast, mats):
     build_beak(coll, cast, mats, info)
     build_brows(coll, cast, mats["brow"], info)
     build_hair(coll, cast, mats["brow"], info)
-    build_ears(coll, cast, mats["blue"], info)   # v2: no visible ear dots, same blue as the head
+    build_ears(coll, cast, mats, info)   # v3: dark dots again, pressed flush (v2 hid them in the head's blue)
     build_cheeks(coll, cast, mats["cheek"])
     return info
 
 
 # Ears: no flaps, just a small flat dot of darker clay on each side of the head,
 # pressed in almost flush, where the headphones' cups sit (PHONES_T, y 0.06).
-EAR_R = (0.011, 0.042, 0.048)   # depth along the head's normal, then width and height
+EAR_R = (0.011, 0.055, 0.062)   # depth along the head's normal, then width and height (v3: a little bigger, to show)
 
 
-def build_ears(coll, cast, mat, info):
+# v3 ears: drawn on, like a cartoon's: a black curl on each side of the head, up by the
+# eyes and a little forward. It starts as a round dot, curls up over the top, down the
+# back and round underneath, and ends in a small rounded tail, open toward his face (the
+# user's sketch). A flat stroke laid onto the head's surface point by point, sunk so it
+# stands out only a hair: it reads as drawn, not as a shape stuck on.
+EAR_T = 0.865      # height on the egg: level with the bottom of the eyes
+EAR_Y = -0.07      # forward of the head's middle, toward the face
+EAR_SIZE = 0.08    # the curl's outer radius
+EAR_INK = 0.02     # the stroke's half width along the curl
+EAR_DOT = 0.036    # the dot it starts from, and the tail's round end (radii)
+EAR_TAIL = 0.021
+EAR_DEPTH = 0.007  # the stroke's half thickness into the head
+EAR_PROUD = 0.0015 # how far it stands out of the head
+
+
+def ear_curl(cast, hit, n, side):
+    """The curl's centre line on the head: [(point, half width)], start (the dot) to tail."""
+    back = Vector((0, 1, 0))
+    t1 = (back - n * back.dot(n)).normalized()    # along the head, backward (away from the face)
+    t2 = n.cross(t1).normalized()                 # along the head, upward
+    if t2.z < 0:
+        t2 = -t2
+    pts = []
+    steps = 40
+    for i in range(steps + 1):
+        s = i / steps
+        # in the sketch's own frame (x away from the face, y up): from left of the middle, up
+        # over the top, down the far side, round the bottom, ending back toward the face
+        ang = math.radians(170 - 330 * s)
+        rad = EAR_SIZE * (0.3 + 0.7 * smoothstep(0.0, 0.35, s)) * (1.0 - 0.1 * smoothstep(0.75, 1.0, s))
+        x, y = rad * math.cos(ang), rad * math.sin(ang) - 0.012
+        probe = hit + t1 * x + t2 * y + n * 0.3
+        try:
+            on, _n = cast(probe, -n)
+        except RuntimeError:
+            continue
+        w = EAR_INK * (1.0 + 0.35 * (1 - smoothstep(0.0, 0.3, s))) * (1.0 - 0.25 * smoothstep(0.7, 1.0, s))
+        pts.append((on, w))
+    return pts
+
+
+def ear_mesh(name, pts, n, mat, coll):
+    """A flat, round-ended stroke through `pts`, its middle EAR_DEPTH under the surface."""
+    bm = bmesh.new()
+    seg = 10
+    sink = n * (EAR_DEPTH - EAR_PROUD)
+    rings = []
+    for i, (p, w) in enumerate(pts):
+        a = pts[max(0, i - 1)][0]
+        b = pts[min(len(pts) - 1, i + 1)][0]
+        tang = (b - a).normalized()
+        side = n.cross(tang).normalized()
+        c = p - sink
+        rings.append([bm.verts.new(c + side * (w * math.cos(2 * math.pi * k / seg)) + n * (EAR_DEPTH * math.sin(2 * math.pi * k / seg)))
+                      for k in range(seg)])
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(seg):
+            bm.faces.new((r0[k], r0[(k + 1) % seg], r1[(k + 1) % seg], r1[k]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    # the round dot it starts from and the tail's round end: flat discs of ink
+    for (p, _w), r in ((pts[0], EAR_DOT), (pts[-1], EAR_TAIL)):
+        geom = bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
+        q = Vector((1, 0, 0)).rotation_difference(n).to_matrix()
+        for v in geom["verts"]:
+            v.co = (p - sink) + q @ Vector((v.co.x * EAR_DEPTH, v.co.y * r, v.co.z * r))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    return mesh_object(name, bm, mat, coll, subsurf=0)
+
+
+def build_ears(coll, cast, mats, info):
     info["ear"] = {}
     for side in (1, -1):
         tag = "L" if side > 0 else "R"
-        hit, n = cast((side * 5.0, 0.06, zt(PHONES_T)), (-side, 0, 0))
-        ob = ellipsoid(f"Ear_{tag}", EAR_R, mat, coll, hit - n * (EAR_R[0] - 0.004), cuts=6)
-        ob.rotation_euler = Vector((1, 0, 0)).rotation_difference(n).to_euler("XYZ")
+        hit, n = cast((side * 5.0, EAR_Y, zt(EAR_T)), (-side, 0, 0))
+        ear_mesh(f"Ear_{tag}", ear_curl(cast, hit, n, side), n, mats["earRim"], coll)
         info["ear"][tag] = hit.copy()
 
 
@@ -525,6 +615,28 @@ def beak_half(name, upper, mats, coll):
     return ob
 
 
+# Nostrils: two small dark dots pressed into the top of the upper beak near its base, a
+# little apart, flush with it (they ride the beak's bone).
+NOSTRIL_R = (0.004, 0.014, 0.009)   # depth along the beak's surface normal, then width and length
+NOSTRIL_X = 0.036
+NOSTRIL_BACK = -0.045               # along the beak from its base (forward is -Y)
+
+
+def build_nostrils(coll, mat):
+    bpy.context.view_layer.update()
+    beak = bpy.data.objects["Nose"]
+    on_beak = make_caster(beak)   # works in the beak's own frame (the caster's tree is built there)
+    for side in (1, -1):
+        tag = "L" if side > 0 else "R"
+        hit_l, n_l = on_beak((side * NOSTRIL_X, NOSTRIL_BACK, 0.5), (0, 0, -1))
+        hit = beak.matrix_world @ hit_l
+        n = (beak.matrix_world.to_3x3() @ n_l).normalized()
+        ob = ellipsoid(f"Nostril_{tag}", NOSTRIL_R, mat, coll, hit - n * (NOSTRIL_R[0] - 0.0015), cuts=4)
+        # flat against the beak, the long way along it, toed out a touch
+        q = Vector((1, 0, 0)).rotation_difference(n)
+        ob.rotation_euler = (q @ Euler((math.radians(side * 12), 0, 0)).to_quaternion()).to_euler("XYZ")
+
+
 def build_beak(coll, cast, mats, info):
     loc, n = cast((0.0, -5.0, zt(NOSE_T)), (0, 1, 0))
     origin = loc + n * BEAK_OUT
@@ -535,6 +647,7 @@ def build_beak(coll, cast, mats, info):
         ob.location = origin
         ob.rotation_euler = rot
     rx, ry, _ = NOSE_R
+    build_nostrils(coll, mats["nostril"])
     info["nose"] = origin.copy()
     info["beak_rot"] = rot.to_matrix()
     info["hinge"] = to_world((0, ry * 0.5, BEAK_SEAM))          # inside the face, at the back of the seam
@@ -638,6 +751,29 @@ FOOT_T = 0.125                # thickness
 FOOT_BALL = 0.36               # where the toe bone takes over, ahead of the ankle
 
 
+# Foot experiments (mascot-preview shows them side by side). The feet above are the
+# first slabs (saved as saved/penguin_before_feet_experiment.glb); since 2026-12-13 the
+# penguin has the small round ones, so they are the default here. FEET=slab brings the
+# first ones back, FEET=big the bigger, wider-apart ones.
+#   round (default): smaller, shorter and rounder, a little less turned out
+#   slab:  the first slabs, as above
+#   big:   1.5 times as far apart, set back toward the middle under him, longer and wider
+FEET = os.environ.get("FEET", "round")
+if FEET == "big":
+    FOOT_ANKLE = (0.27 * 1.5, -0.06)
+    FOOT_BACK = 0.14
+    FOOT_AHEAD = 0.74
+    FOOT_HALF_W = (0.15, 0.215)
+    FOOT_T = 0.13
+elif FEET == "round":
+    FOOT_TURN = math.radians(30)
+    FOOT_BACK = 0.12
+    FOOT_AHEAD = 0.34
+    FOOT_HALF_W = (0.16, 0.19)
+    FOOT_T = 0.12
+    FOOT_BALL = 0.2
+
+
 def foot_dir(side):
     """Unit vector (x, y) the toes point along, for a side (+1 his left, -1 his right)."""
     return (side * math.sin(FOOT_TURN), -math.cos(FOOT_TURN))
@@ -664,14 +800,8 @@ def build_limbs(coll, cast, mat_body, mat_feet):
                        rotation=(math.radians(-10), math.radians(-side * 19), math.radians(side * 8)),
                        cuts=10, deform=flipper_deform)
 
-        def leg_deform(co):
-            k = 1.0 + 0.35 * (co.z / 0.22)   # a little thicker at the top
-            return Vector((co.x * k, co.y * k, co.z))
-
-        # thin legs (the feet do the talking now)
-        leg = ellipsoid(f"Leg_{tag}", LEG_R, mat_feet, coll,
-                        (side * 0.24, -0.05, 0.14), rotation=(0, math.radians(side * 5), 0),
-                        cuts=8, deform=leg_deform)
+        # v3: no legs. The feet go their own way under him (the walk carries them far from
+        # the body), and the orange stubs that joined them showed under his belly.
 
         foot = slab_foot(f"Foot_{tag}", mat_feet, coll)
         foot.location = (side * FOOT_ANKLE[0], FOOT_ANKLE[1], 0.0)
@@ -972,6 +1102,10 @@ def build_penguin():
         "mouth": gloss_material("Gloss.Mouth", "#5A1020", rough=0.35),
         "tongue": clay_material("Clay.Tongue", "#EC6A82", rough=0.5, sss=0.2, bump=0.15),
         "cheek": clay_material("Clay.Cheek", "#F49AB4", rough=0.7, sss=0.25, sheen=0.3, bump=0.2),
+        "ear": clay_material("Clay.Ear", "#16203F", rough=0.85, sss=0.05),
+        "earRim": clay_material("Clay.EarRim", "#141414", rough=0.9, sss=0.0),
+        "earHole": clay_material("Clay.EarHole", "#06080E", rough=0.9, sss=0.0),
+        "nostril": clay_material("Clay.Nostril", "#6E3A0C", rough=0.8, sss=0.05),
     }
     body = build_body(coll, mats["body"])
     cast = make_caster(body)

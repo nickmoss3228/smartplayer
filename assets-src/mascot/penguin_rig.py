@@ -29,6 +29,9 @@ LID_OPEN = 100    # degrees the lids are rolled back into the head when fully op
 # no lower lid (the user asked for upper lids only).
 LID_REST_UP = -92   # v2: the eyes rest wide open, the lid rolled back out of sight (v1: -50)
 BLINK_UP = 92                 # shut: the half-shell turned down over the whole front of the eye
+# v3: the lids rest part-way down over the top of each eye in every face, as on the 2D penguin;
+# only the surprised face rolls them right back (LID_REST_UP) for wide eyes
+LID_HOODED = -74
 SIDES = (("L", 1), ("R", -1))
 
 BODY_BONES = ["root", "hips", "chest", "head", "tail",
@@ -124,11 +127,14 @@ def bone_layout(info):
         b[f"lipLow_{tag}"] = (c, c + beak_fwd * 0.05, "mouth")
     for tag, side in SIDES:
         c, pc = info["eye"][tag], info["pupil"][tag]
-        b[f"eye_{tag}"] = (c, c + fwd * 0.15, "head")
+        # the whole eye (white, gaze and pupil, lid, brow) rides its own bone, which no clip keys:
+        # the app is free to make the eyes pop up, wobble and lag on their own (MascotScene)
+        b[f"eyeball_{tag}"] = (c, c + v((0, 0, 0.12)), "head")
+        b[f"eye_{tag}"] = (c, c + fwd * 0.15, f"eyeball_{tag}")
         b[f"pupil_{tag}"] = (pc, pc + fwd * 0.08, f"eye_{tag}")
-        b[f"lidUp_{tag}"] = (c, c + v((0, -0.1, 0.06)), "head")
+        b[f"lidUp_{tag}"] = (c, c + v((0, -0.1, 0.06)), f"eyeball_{tag}")
         bc, bn = info["brow"][tag]
-        b[f"brow_{tag}"] = (bc, bc + bn * 0.08, "head")
+        b[f"brow_{tag}"] = (bc, bc + bn * 0.08, f"eyeball_{tag}")
         piv = info["flipper"][tag]
         tip = piv + v((side * 0.06, -0.03, -0.34))
         wrist = piv + (tip - piv) * HAND_AT
@@ -150,14 +156,14 @@ def bone_layout(info):
 
 
 PART_BONES = {
-    "Eye_L": "head", "Eye_R": "head", "Pupil_L": "pupil_L", "Pupil_R": "pupil_R",
+    "Eye_L": "eyeball_L", "Eye_R": "eyeball_R", "Pupil_L": "pupil_L", "Pupil_R": "pupil_R",
     "Glint_L": "pupil_L", "Glint_R": "pupil_R",
     "LidUp_L": "lidUp_L", "LidUp_R": "lidUp_R",
     "Brow_L": "brow_L", "Brow_R": "brow_R",
     "Mouth": "head", "Tongue": "tongue", "Tail": "tail",     # Mouth: the throat, fixed in the face
     "Hair_C": "head", "Hair_L": "head", "Hair_R": "head", "Ear_L": "head", "Ear_R": "head",
     "Cheek_L": "head", "Cheek_R": "head",
-    "Leg_L": "leg_L", "Leg_R": "leg_R",
+    "Nostril_L": "nose", "Nostril_R": "nose",
 }
 # the beak halves are skinned: (object, main bone, corner bone prefix)
 BEAK_HALVES = (("Nose", "nose", "lipUp"), ("BeakLow", "mouth", "lipLow"))
@@ -429,7 +435,7 @@ def clip(poser, name, bones, frames, loop=False):
     return act
 
 
-def lids(up=LID_REST_UP, tilt=0.0):
+def lids(up=LID_HOODED, tilt=0.0):
     """Upper-lid angles, absolute: -100 fully open, ~0 half shut, BLINK_UP shut.
     tilt drops the inner corners (mischief)."""
     return {f"lidUp_{tag}": {"rot": (up - LID_REST_UP, -side * tilt, 0)} for tag, side in SIDES}
@@ -468,7 +474,7 @@ def beak(jaw=0.0, lift=0.0, smile=0.0, wide=1.0):
     return p
 
 
-def face(info, jaw=0.0, lift=0.0, smile=0.0, wide=1.0, up=LID_REST_UP, tilt=0.0,
+def face(info, jaw=0.0, lift=0.0, smile=0.0, wide=1.0, up=LID_HOODED, tilt=0.0,
          gaze=None, pupil=1.0, tongue=None, brow=(0.0, 0.0)):
     p = lids(up, tilt)
     p.update(brows(info, brow))
@@ -495,12 +501,12 @@ def make_actions(arm, info):
     clip(poser, "face_neutral", FACE_BONES, hold(face(info)))
     # excited: beak wide open in a grin, the upper half tipping up with it
     clip(poser, "face_excited", FACE_BONES, hold(face(
-        info, jaw=32, lift=6, smile=0.7, wide=1.15, up=-112, pupil=1.05, brow=(0.04, 4))))
+        info, jaw=32, lift=6, smile=0.7, wide=1.15, up=LID_HOODED - 8, pupil=1.05, brow=(0.04, 4))))
     # crazy: wide eyes looking two ways, one brow shot up and the other screwed down,
     # a lopsided open beak and the tongue waggling left and right inside it. 0.8 s loop.
     def crazy(ph):
         s = math.sin(ph)
-        return face(info, jaw=26, smile={"L": 0.8, "R": -0.3}, up=-100,
+        return face(info, jaw=26, smile={"L": 0.8, "R": -0.3}, up=LID_HOODED - 6,
                     gaze={"L": (-16, 0, 14), "R": (14, 0, 12)},
                     tongue={"loc": (0.022 * s, -0.025, 0.004), "rot": (-6, 0, 26 * s)},
                     brow={"L": (0.05, 6), "R": (-0.005, -12)})
@@ -523,7 +529,7 @@ def make_actions(arm, info):
     def warm(ph):
         k = 0.5 - 0.5 * math.cos(ph)      # 0 -> 1 -> 0
         return face(info, jaw=5 * k, smile=0.75 + 0.25 * k, wide=1.08 + 0.12 * k,
-                    up=LID_REST_UP + 8 + 10 * k, brow=(0.014 + 0.01 * k, 3))
+                    up=LID_HOODED + 6 + 8 * k, brow=(0.014 + 0.01 * k, 3))
     clip(poser, "face_smiling", FACE_BONES, [(f, warm(2 * math.pi * f / 60)) for f in range(0, 61, 6)], loop=True)
     # sad: heavy lids with the inner corners raised, big pupils looking down, the beak shut
     # with its corners turned down, the brows' inner ends lifted
@@ -541,7 +547,7 @@ def make_actions(arm, info):
     # that trembles. 1.2 s loop.
     def puppy(ph):
         w = math.sin(ph)
-        return face(info, smile=-0.35 + 0.08 * w, up=-114, pupil=1.42,
+        return face(info, smile=-0.35 + 0.08 * w, up=LID_HOODED - 10, pupil=1.42,
                     gaze={"L": (-14, 0, 3), "R": (-14, 0, -3)}, brow=(0.03 + 0.004 * w, 24))
     clip(poser, "face_pleading", FACE_BONES, [(f, puppy(2 * math.pi * f / 36)) for f in range(0, 37, 6)], loop=True)
     # crying: eyes squeezed shut, brows up and in, the beak open in a wail that catches
@@ -826,31 +832,74 @@ def make_actions(arm, info):
     ])
     orient_glass(poser, sipping(0.0))
 
-    # walk: a penguin waddle on the spot (the app moves him), 1.07 s loop. The body
-    # rocks onto the standing foot, the hips turn with the step, the swinging foot
-    # lifts its toes, the back foot rolls off its toes, the flippers swing out of
-    # step with the feet, the head stays level against the rock.
-    def step(ph):
-        s, c = math.sin(ph), math.cos(ph)
-        out = {"root": {"loc": (0, 0, 0.016 + 0.016 * math.cos(2 * ph)), "rot": (0, -7 * c, 0)},
-               "hips": {"rot": (0, 0, 5 * s), "scl": (1.0, 1.0, 1.0 + 0.012 * math.cos(2 * ph))},
-               "chest": {"rot": (3, 2 * c, 0)}, "head": {"rot": (-2, 6 * c, -4 * s)},
-               "tail": {"rot": (0, 0, 9 * s)},
-               # each flipper swings against its own side's foot
-               "flipper_L": {"rot": flap(1, 16 + 6 * max(0.0, c), -14 * s)},
-               "flipper_R": {"rot": flap(-1, 16 + 6 * max(0.0, -c), 14 * s)}}
+    # walk (v3): a bouncy, busy little trot on the spot (the app moves him), 0.8 s loop.
+    # His feet live their own life, free of his body: each one is planted flat and slides
+    # back under him at exactly the pace the app carries him (so it never skates), then
+    # whips up behind with its toes down, sweeps forward in a high arc with its toes up and
+    # slaps down flat, squashing on landing. The body bounces on every step (down as a foot
+    # lands, up between), leans into the walk, rocks onto the standing foot and squashes
+    # and stretches with the bounce; the flippers pump against the feet, the head bobs late.
+    WALK_N = 24                        # frames a lap (two steps)
+    STANCE = 0.56                      # of each foot's lap, on the floor
+    STRIDE = 0.29                      # planted foot: from this far ahead to this far behind its rest
+    LIFT = 0.24                        # how high a foot swings
+    BOB = 0.17                         # how high the body bounces between steps (armature units)
+
+    def bounce(t):
+        """The body's height over a lap: low as each foot lands (t 0 and 0.5), up between."""
+        return BOB * math.sin(2 * math.pi * t) ** 2
+
+    def foot_at(t, phase):
+        """One foot at lap time t: (y forward-back, z up, pitch, toe, squash) in the armature."""
+        p = (t + phase) % 1.0
+        if p < STANCE:
+            u = p / STANCE
+            y = -STRIDE + 2 * STRIDE * u           # ahead of its rest (-y is forward) sliding back
+            z = 0.0
+            pitch = 0.0
+            toe = -14 * M.smoothstep(0.82, 1.0, u)  # rolling onto its toes just before it lifts
+            land = max(0.0, 1.0 - u / 0.16)         # the slap: squashed flat, springing back
+            squash = 0.28 * land * land
+        else:
+            u = (p - STANCE) / (1.0 - STANCE)
+            e = u * u * (3 - 2 * u)
+            y = STRIDE - 2 * STRIDE * e
+            z = LIFT * math.sin(math.pi * u) ** 0.8
+            # whips up toes-down behind, swings through, toes up reaching forward, flat to land
+            pitch = 30 * math.sin(math.pi * min(1.0, u / 0.45)) * (1 - u) - 26 * math.sin(math.pi * u) * u
+            toe = 10 * math.sin(math.pi * u)
+            squash = -0.08 * math.sin(math.pi * u)   # a little stretched in the air
+        return y, z, pitch, toe, squash
+
+    def trot(f):
+        t = f / WALK_N
+        s, c = math.sin(2 * math.pi * t), math.cos(2 * math.pi * t)
+        b = bounce(t)
+        # squash as he lands (b low), stretch as he rises
+        land = 1.0 - b / BOB
+        st = 1.0 + 0.09 * (b / BOB) - 0.07 * land
+        out = {"root": {"loc": (0, 0, b), "rot": (0, -9 * c, 0)},
+               "hips": {"rot": (7, 0, 9 * s), "scl": (1.0 + 0.05 * land, 1.0 + 0.05 * land, st)},
+               "chest": {"rot": (6 + 4 * land, 4 * c, -3 * s)},
+               "head": {"rot": (-6 - 5 * land, 7 * c, -6 * s)},
+               "tail": {"rot": (14 * land, 0, 16 * s)},
+               "flipper_L": {"rot": flap(1, 26 + 14 * land, -34 * s)},
+               "flipper_R": {"rot": flap(-1, 26 + 14 * land, 34 * s)}}
         for tag, side in SIDES:
-            sw = s * side                              # L forward when s > 0, R when s < 0
-            air = max(0.0, c * side)                   # swinging through (L while c > 0)
-            behind = max(0.0, -sw)                     # trailing: pushes off its toes
-            out[f"leg_{tag}"] = {"rot": (-24 * sw - 6 * air, 0, 0)}
-            # the foot undoes the leg's swing, so the standing foot stays flat on the floor (the
-            # long v3 feet would dig their toes in), then lifts its toes in the air and rolls
-            # off them behind, gently; ground_clips() settles what is left onto the floor
-            out[f"foot_{tag}"] = {"rot": (24 * sw + 6 * air - 8 * air + 5 * behind, 0, 0)}
-            out[f"toe_{tag}"] = {"rot": (-8 * air - 14 * behind, 0, 0)}
+            # the left foot lands at t 0, the right at t 0.5
+            y, z, pitch, toe, squash = foot_at(t, 0.0 if side > 0 else 0.5)
+            # in the armature: the root's bounce carries the foot up, so a planted foot is pushed
+            # back down by the same; side to side it steps a touch out as it swings
+            out[f"foot_{tag}"] = {"loc": (side * 0.03 * (z / LIFT), y, z - b),
+                                  "rot": (pitch, 0, 0),
+                                  "scl": (1.0 + squash, 1.0 + squash * 0.6, 1.0 - squash)}
+            out[f"toe_{tag}"] = {"rot": (toe, 0, 0)}
         return out
-    clip(poser, "walk", B, [(f, step(2 * math.pi * f / 32)) for f in range(0, 33, 2)], loop=True)
+    clip(poser, "walk", B, [(f, trot(f)) for f in range(0, WALK_N + 1)], loop=True)
+    # then measure: each planted foot exactly flat on the floor, no swinging one below it
+    plant_feet(arm, "walk", {f: {tag for tag, side in SIDES
+                                 if ((f / WALK_N + (0.0 if side > 0 else 0.5)) % 1.0) < STANCE}
+                             for f in range(0, WALK_N + 1)})
 
     # jump: crouch with the flippers back, spring off the toes, tuck at the top,
     # reach down for the floor, land soft and settle. One shot, 1.3 s, ends at rest.
@@ -909,6 +958,30 @@ def make_actions(arm, info):
         out["leg_R"] = {"rot": (-76, 0, -6), "loc": SIT_LEG}
         return out
     clip(poser, "sleep", B, [(f, dozing(2 * math.pi * f / 96)) for f in range(0, 97, 8)], loop=True)
+
+    # lounge: lazing in the armchair, awake. Slid down with his bottom forward and laid right
+    # back, the head tipped back against the chair and lolling slowly from side to side, the
+    # flippers draped out to the sides over the arms, the legs stretched out, one foot
+    # tapping lazily, slow deep breaths swelling the belly. 4 s loop.
+    def lounging(ph):
+        c = math.cos(ph)
+        s = math.sin(ph)
+        tap = max(0.0, math.sin(3 * ph))        # the left foot taps three times a lap
+        out = dict(seated)
+        out.update({"root": {"loc": (0, -0.06, -0.25)},
+                    "hips": {"rot": (-8, 0, 0), "scl": (1.06 + 0.02 * c, 1.06 + 0.02 * c, 0.92 + 0.02 * c)},
+                    "chest": {"rot": (-14 - 2 * c, 0, 2 * s)},
+                    "head": {"rot": (-12 + 2 * c, 10 * s, 6 * s)},
+                    "tail": {"rot": (-24, 0, 0)}})
+        out.update(fl(58 + 3 * c, 58 + 3 * c, -12))
+        out["leg_L"] = {"rot": (-82 + 3 * s, 0, 10), "loc": SIT_LEG}
+        out["leg_R"] = {"rot": (-80, 0, -10), "loc": SIT_LEG}
+        out["foot_L"] = {"rot": (20 - 22 * tap, 0, 0)}
+        out["foot_R"] = {"rot": (18, 0, 0)}
+        out["toe_L"] = {"rot": (-10 - 10 * tap, 0, 0)}
+        out["toe_R"] = {"rot": (-8, 0, 0)}
+        return out
+    clip(poser, "lounge", B, [(f, lounging(2 * math.pi * f / 120)) for f in range(0, 121, 6)], loop=True)
 
     # warm: at the fire, flippers held out to it, rubbing his hands (the hand bones
     # turn against each other), a happy little rock from foot to foot. 2 s loop.
@@ -1035,7 +1108,8 @@ def make_actions(arm, info):
 
     # on the floor: the lowest foot exactly on it in the standing clips, and never through it
     # in the ones with hops (their hops stay)
-    ground_clips(arm, ["walk", "reach", "drink", "stretch", "clap", "plead"], lift=True)
+    ground_clips(arm, ["reach", "drink", "stretch", "clap", "plead"], lift=True)
+    # the walk keeps its bounce: only feet that dip through the floor are lifted
     ground_clips(arm, ["jump", "dance", "groove"], lift=False)
 
     arm.animation_data.action = None
@@ -1054,6 +1128,50 @@ def lowest_foot(arm):
         low = min(low, min((mw @ v.co).z for v in me.vertices))
         e.to_mesh_clear()
     return low
+
+
+def foot_low(arm, tag):
+    """The lowest point of one foot, in world units, as the scene stands now."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    e = bpy.data.objects[f"Foot_{tag}"].evaluated_get(dg)
+    me = e.to_mesh()
+    mw = e.matrix_world
+    low = min((mw @ v.co).z for v in me.vertices)
+    e.to_mesh_clear()
+    return low
+
+
+def plant_feet(arm, name, planted):
+    """Fix a clip's feet by measuring them: at each key, a foot in `planted[frame]` is set
+    exactly on the floor, and any other foot is lifted if it dips through it. The foot bones
+    move straight up or down (in the armature), key by key."""
+    scene = bpy.context.scene
+    act = bpy.data.actions[name]
+    arm.animation_data.action = act
+    frames = sorted(planted)
+    k = 1.0 / arm.matrix_world.to_scale().z   # world units to armature units
+    for _ in range(3):
+        worst = 0.0
+        for f in frames:
+            scene.frame_set(f)
+            for tag, _side in SIDES:
+                low = foot_low(arm, tag)
+                want = 0.0 if tag in planted[f] else max(low, 0.0)
+                d = want - low
+                worst = max(worst, abs(d))
+                if abs(d) < 1e-4:
+                    continue
+                pb = arm.pose.bones[f"foot_{tag}"]
+                up = pb.bone.matrix_local.to_3x3().normalized().inverted() @ Vector((0, 0, 1))
+                pb.location = pb.location + up * d * k
+                pb.keyframe_insert("location", frame=f, group=f"foot_{tag}")
+        if worst < 2e-3:
+            break
+    for fc in action_fcurves(act):
+        if fc.data_path.startswith('pose.bones["foot_') and fc.data_path.endswith(".location"):
+            if not any(m.type == "CYCLES" for m in fc.modifiers):
+                fc.modifiers.new("CYCLES")
+            fc.update()
 
 
 def ground_clips(arm, names, lift):

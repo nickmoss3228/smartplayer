@@ -93,6 +93,13 @@
       "night": "Ночь",
       "toMorning": "Включить утро",
       "toNight": "Включить ночь"
+    },
+    "dayTime": {
+      "morning": "Утро",
+      "afternoon": "День",
+      "evening": "Вечер",
+      "night": "Ночь",
+      "next": "Следующее время суток"
     }
   },
   "feedback": {

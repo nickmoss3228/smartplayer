@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+import { LuMoon, LuSun, LuSunrise, LuSunset } from 'react-icons/lu';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
@@ -14,11 +16,13 @@ import { DEFAULT_MIX, RoomSound, type Sfx, type SoundMix } from './roomSound';
 import Cabin from './Cabin';
 import Kitchen from './Kitchen';
 import RoomDoor from './RoomDoor';
+import KitchenGlimpse from './KitchenGlimpse';
+import { DAY_TIMES, nextTime, TIME_LIGHT, type DayTime } from './roomTime';
 import RoomFurniture from './RoomFurniture';
 import Garlands from './Garlands';
 import { footprint, KITCHEN_PLACED, PLACED, seatOf, standSpotOf, type PlacedFurniture } from './furniture';
 import { KEEP, makePaths } from './roomPaths';
-import { BACK_Z, CABIN_CAMERA as CAM, CAMERA_X, CAMERA_Z, DOOR, DOOR_ENTRY, FIRE_AT, FIREPLACE, HOME, onLeftWall, SPOTS, WALK, WINDOW } from './cabinLayout';
+import { BACK_Z, CABIN_CAMERA as CAM, CAMERA_X, CAMERA_Z, DOOR, DOOR_ENTRY, DOOR_OPEN, RIGHT_X, FIRE_AT, FIREPLACE, HOME, onLeftWall, SPOTS, WALK, WINDOW } from './cabinLayout';
 import { K_BACK_Z, K_CAMERA_X, K_ENTRY, K_ENTRY_FACING, K_WALK, K_WINDOW, K_WINDOW_SPOT } from './kitchenLayout';
 import { Q, SHOW_FPS } from './roomQuality';
 import FpsMeter from './FpsMeter';
@@ -99,7 +103,7 @@ const FRIDGE: FridgeSpot | undefined = (FRIDGE_PIECE && standSpotOf(FRIDGE_PIECE
 type RoomId = 'living' | 'kitchen';
 /** Each room's floor, furniture and seats, the camera's slide, and where he comes in. */
 const ROOMS: Record<RoomId, { walk: readonly Floor[]; paths: typeof PATHS; pieces: readonly PlacedFurniture[]; seats: readonly SeatSpot[]; camera: readonly [number, number]; entry: Floor; facing: number }> = {
-  living: { walk: WALK, paths: PATHS, pieces: PLACED, seats: SEATS, camera: CAMERA_X, entry: PATHS.settle(DOOR_ENTRY), facing: 0 },
+  living: { walk: WALK, paths: PATHS, pieces: PLACED, seats: SEATS, camera: CAMERA_X, entry: PATHS.settle(DOOR_ENTRY), facing: -Math.PI / 2 },
   kitchen: { walk: K_WALK, paths: K_PATHS, pieces: KITCHEN_PLACED, seats: K_SEATS, camera: K_CAMERA_X, entry: K_PATHS.settle(K_ENTRY), facing: K_ENTRY_FACING },
 };
 /** What each button needs a particular room for. */
@@ -114,6 +118,8 @@ const dprCap = () => Math.min(window.devicePixelRatio || 1, Q.dprMax);
 /** The fade between rooms: out, swap, in (ms). */
 const FADE_OUT = 320;
 const DOOR_PAN = 0.3;
+/** Where the time of day is remembered. */
+const TIME_KEY = 'malako.room.time';
 
 const clamp = (x: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, x));
 
@@ -298,6 +304,41 @@ const STOKE: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
 const FIRE_PAN = -0.45;
 
 /** The 2D room's camera, sliding sideways to keep him in view. */
+/**
+ * By day nothing in the room shines: every polished surface (the floor, the walls, the leather
+ * chair, the brass) goes matte, or in the bright daylight they all glare. At night they keep
+ * their own finish (the firelight glinting off them). Checks now and then for parts that have
+ * just appeared (another room, a present), so everything follows the time of day.
+ */
+const DAY_ROUGHNESS = 0.92;
+function DaylightMatte({ day }: { day: boolean }) {
+  const scene = useThree((st) => st.scene);
+  const tick = useRef(0);
+  useFrame(() => {
+    if (tick.current-- > 0) return;
+    tick.current = 30;
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const std = m as THREE.MeshStandardMaterial;
+        if (!std || !std.isMeshStandardMaterial) continue;
+        if (std.userData.ownRoughness === undefined) {
+          std.userData.ownRoughness = std.roughness;
+          std.userData.ownMetalness = std.metalness;
+        }
+        const rough = day ? Math.max(std.userData.ownRoughness, DAY_ROUGHNESS) : std.userData.ownRoughness;
+        const metal = day ? Math.min(std.userData.ownMetalness, 0.2) : std.userData.ownMetalness;
+        if (std.roughness !== rough || std.metalness !== metal) {
+          std.roughness = rough;
+          std.metalness = metal;
+        }
+      }
+    });
+  });
+  return null;
+}
+
 function CameraRig({ track, range, start }: { track: { current: PenguinTrack }; range: readonly [number, number]; start: Floor }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const x = useRef(clamp(start.x, range));
@@ -328,7 +369,28 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   const [fridgeOpen, setFridgeOpen] = useState(false);
   const [full, setFull] = useState(false);
   // which room he is in, and where he stands as he comes into it (he is made afresh in each room)
+  const { t } = useTranslation();
   const [room, setRoom] = useState<RoomId>('living');
+  // the time of day (for now a test button steps through them; remembered on this device)
+  const [time, setTime] = useState<DayTime>(() => {
+    try {
+      const t = localStorage.getItem(TIME_KEY) as DayTime | null;
+      return t && DAY_TIMES.includes(t) ? t : 'night';
+    } catch {
+      return 'night';
+    }
+  });
+  const stepTime = useCallback(() => {
+    setTime((t) => {
+      const n = nextTime(t);
+      try {
+        localStorage.setItem(TIME_KEY, n);
+      } catch {
+        // private mode: just not remembered
+      }
+      return n;
+    });
+  }, []);
   const roomRef = useRef(room);
   roomRef.current = room;
   const [start, setStart] = useState<{ at: Floor; facing?: number }>({ at: HOME });
@@ -709,13 +771,16 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
           onFallback={() => setDpr(Q.dprMin)}
         />
         <CameraRig key={room} track={track} range={here.camera} start={start.at} />
+        <DaylightMatte day={time !== 'night'} />
         <Suspense fallback={null}>
           {room === 'living' ? (
             <>
-              <Cabin onFloor={onFloor} onSpot={onSpot} still={still} snowing={snowing} fire={fireLevel} />
-              <group position={[DOOR.x, 0, BACK_Z]}>
-                <RoomDoor w={DOOR.w} h={DOOR.h} wreath onTap={onRoomButton} />
+              <Cabin onFloor={onFloor} onSpot={onSpot} still={still} snowing={snowing} fire={fireLevel} time={time} />
+              {/* the kitchen door in the right wall, standing open onto a glimpse of the kitchen */}
+              <group position={[RIGHT_X, 0, DOOR.z]} rotation-y={-Math.PI / 2}>
+                <RoomDoor w={DOOR.w} h={DOOR.h} wreath open={DOOR_OPEN} onTap={onRoomButton} />
               </group>
+              <KitchenGlimpse time={time} still={still} onTap={onRoomButton} />
               <LogBasket at={BASKET_AT} facing={BASKET_FACING} logs={fireState === 'carrying' ? 2 : 3} onTap={onBasket} />
               <Garlands still={still} />
               {gift.state !== 'none' && (
@@ -723,7 +788,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
               )}
             </>
           ) : (
-            <Kitchen onFloor={onFloor} onSpot={onKitchenWindow} onDoor={onRoomButton} still={still} snowing={snowing} />
+            <Kitchen onFloor={onFloor} onSpot={onKitchenWindow} onDoor={onRoomButton} still={still} snowing={snowing} time={time} />
           )}
           <RoomFurniture key={`f-${room}`} pieces={here.pieces} onPiece={onPiece} fridgeOpen={fridgeOpen} still={still} />
           <RoomPenguin
@@ -759,8 +824,20 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       {/* the room's dark corners */}
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ background: 'radial-gradient(ellipse 80% 75% at 50% 55%, rgba(0,0,0,0) 58%, rgba(10,5,18,.5) 100%)' }}
+        style={{ background: `radial-gradient(ellipse 80% 75% at 50% 55%, rgba(0,0,0,0) 58%, rgba(10,5,18,${TIME_LIGHT[time].vignette}) 100%)` }}
       />
+      {/* for testing: step through the times of day */}
+      {controls && (
+        <button
+          type="button"
+          onClick={stepTime}
+          title={t('room.dayTime.next')}
+          className="absolute right-3 top-28 z-10 flex items-center gap-2 rounded-full bg-black/45 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md transition hover:bg-black/60"
+        >
+          {time === 'morning' ? <LuSunrise className="h-4 w-4" /> : time === 'afternoon' ? <LuSun className="h-4 w-4" /> : time === 'evening' ? <LuSunset className="h-4 w-4" /> : <LuMoon className="h-4 w-4" />}
+          {t(`room.dayTime.${time}`)}
+        </button>
+      )}
       {/* through the door: a quick fade to the dark and back */}
       <div className={`pointer-events-none absolute inset-0 bg-[#140c08] transition-opacity duration-300 ${fading ? 'opacity-100' : 'opacity-0'}`} />
       {controls && (

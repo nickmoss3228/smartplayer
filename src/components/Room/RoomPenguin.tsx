@@ -102,7 +102,7 @@ const BODY: Record<Exclude<Phase, 'stand'>, MascotAction> = {
 type Cue = { at: number; sfx: Sfx | 'voice'; chance?: number };
 const f = (frame: number) => frame / 30;
 const CLIP_SOUNDS: Partial<Record<MascotAction, { loop?: number; cues: Cue[] }>> = {
-  walk: { loop: f(32), cues: [{ at: f(0), sfx: 'step' }, { at: f(16), sfx: 'step' }] },
+  walk: { loop: f(24), cues: [{ at: f(0), sfx: 'step' }, { at: f(12), sfx: 'step' }] }, // each foot slaps down as it lands
   happy: { loop: f(24), cues: [{ at: f(0), sfx: 'land' }, { at: f(4), sfx: 'flap' }, { at: f(6), sfx: 'voice', chance: 0.25 }] },
   dance: {
     loop: f(48),
@@ -706,7 +706,9 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
   const doing = phase === 'busy' && busy ? busy.act : null;
   const dozing = napping && phase === 'sit';
   const belly = 1 + BELLY_STEP * Math.max(0, Math.min(glasses, FULL) - ROUND_FROM + 1);
-  const body: MascotAction = atFridge ? chore.action : doing ? doing.action : dozing ? 'sleep' : ownMove ? fidget.action : standing ? penguin.action : BODY[phase as Exclude<Phase, 'stand'>];
+  // in the armchair he lazes, laid right back; on anything else (the window seat) he sits up
+  const lounging = phase === 'sit' && m.current.seat?.id === 'armchair';
+  const body: MascotAction = atFridge ? chore.action : doing ? doing.action : dozing ? 'sleep' : ownMove ? fidget.action : standing ? penguin.action : lounging ? 'lounge' : BODY[phase as Exclude<Phase, 'stand'>];
   const wear = holding ? (['glass'] as const) : doing?.wear;
   motion.current.speed = phase === 'walk' && m.current.hurry ? HURRY : 1;
   const face: MascotExpression = atFridge ? chore.face : doing ? doing.face : dozing ? 'smiling' : ownMove ? 'happy' : phase === 'walk' && m.current.hurry ? 'excited' : penguin.expression;

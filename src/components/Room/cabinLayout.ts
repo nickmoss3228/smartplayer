@@ -102,10 +102,13 @@ export const WALK: readonly Floor[] = (() => {
 
 export const HOME: Floor = { x: -0.2, z: -2.55 };
 
-/** The door to the kitchen, in the back wall right of the window, where the fridge used to stand. */
-export const DOOR = { x: 2.82, w: 0.78, h: 1.6 };
-/** Coming back in from the kitchen: just inside the door, facing us. */
-export const DOOR_ENTRY: Floor = { x: DOOR.x, z: BACK_Z + 0.75 };
+/** The door to the kitchen, in the right wall near the back corner, standing open: through it a
+ *  slice of the kitchen shows (KitchenGlimpse). `z` is its middle along the wall. */
+export const DOOR = { z: -3.45, w: 0.82, h: 1.6 };
+/** How far the door stands open into the kitchen (radians). */
+export const DOOR_OPEN = 1.25;
+/** Coming back in from the kitchen: just inside the door, facing into the room. */
+export const DOOR_ENTRY: Floor = { x: RIGHT_X - 0.7, z: DOOR.z };
 
 /** Tap these and he goes to stand here. */
 export const SPOTS = {

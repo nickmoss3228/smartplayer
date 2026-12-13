@@ -170,6 +170,10 @@ export function makePenguinMaterials(): Record<string, THREE.Material> {
     'Clay.Tongue': clay({ color: PENGUIN_COLORS.tongue, roughness: 0.5, sheen: 0.2, grain: 0.4 }),
     'Clay.Brow': clay({ color: PENGUIN_COLORS.brow, roughness: 0.85, grain: 0.6 }),
     'Clay.Cheek': clay({ color: '#f49ab4', roughness: 0.7, sheen: 0.3, grain: 0.3 }),
+    'Clay.Ear': clay({ color: '#16203f', roughness: 0.85 }),
+    'Clay.EarRim': clay({ color: '#141414', roughness: 0.9 }),
+    'Clay.EarHole': clay({ color: '#06080e', roughness: 0.9 }),
+    'Clay.Nostril': clay({ color: '#6e3a0c', roughness: 0.8 }),
     'Gloss.Pupil': gloss(PENGUIN_COLORS.pupil, 0.15),
     'Gloss.Mouth': gloss(PENGUIN_COLORS.mouth, 0.4),
     // the props (Mascot's `wear`): headphones in white and sky blue, a navy phone with a softly lit screen
@@ -205,6 +209,9 @@ export const PENGUIN_TOON_COLORS = {
   pupil: '#11204f',
   brow: '#1a2348',
   cheek: '#d48797',
+  ear: '#16203f',
+  earHole: '#06080e',
+  nostril: '#7a3e0c',
   mouth: '#7a1f2c',
   tongue: '#ef7d93',
   outline: '#141414',
@@ -214,7 +221,7 @@ let toonRamp: THREE.DataTexture | null = null;
 /** Three hard steps of light: shadow, mid, lit. */
 function toonGradient() {
   if (toonRamp) return toonRamp;
-  const t = new THREE.DataTexture(new Uint8Array([105, 185, 255]), 3, 1, THREE.RedFormat);
+  const t = new THREE.DataTexture(new Uint8Array([140, 205, 255]), 3, 1, THREE.RedFormat);
   t.minFilter = THREE.NearestFilter;
   t.magFilter = THREE.NearestFilter;
   t.generateMipmaps = false;
@@ -226,9 +233,41 @@ function toonGradient() {
 /** How much of its own colour a cartoon part keeps whatever the light (the 2D puppet's flat colours). */
 const TOON_SELF = 0.24;
 
-function toon(color: string, belly = false) {
+/**
+ * The 2D puppet's cel tones (PenguinPuppet TONE): each part's shadow side and its reflex,
+ * the bright edge facing the light. In 3D they follow one cartoon key light, TOON_KEY:
+ * a narrow hard-edged shadow crescent on the side away from it, a thin reflex on the
+ * edge toward it. The room's real lights still colour him on top.
+ */
+export const TOON_TONES = {
+  body: { sh: '#1c3d7a', hi: '#5b86cc' },
+  belly: { sh: '#aeb7c9', hi: '#f1f3f7' },
+  eye: { sh: '#bcc4d6', hi: '#f7f8fb' },
+  beak: { sh: '#b96d14', hi: '#f2c46e' },
+  foot: { sh: '#a9670f', hi: '#efc06c' },
+} as const;
+type Tone = { sh: string; hi: string };
+/** The cartoon key light, in the world: from up, in front and to the left (the fire's side in his room). Shared by every cartoon part. */
+export const TOON_KEY = { value: new THREE.Vector3(-0.55, 0.75, 0.55).normalize() };
+
+/** A tone as a multiplier of its part's colour (so it carries over the belly's paint too). */
+function toneMul(base: string, tone: string) {
+  const b = new THREE.Color(base);
+  const t = new THREE.Color(tone);
+  return new THREE.Vector3(t.r / Math.max(b.r, 1e-3), t.g / Math.max(b.g, 1e-3), t.b / Math.max(b.b, 1e-3));
+}
+
+function toon(color: string, belly = false, tone?: Tone) {
   const mat = new THREE.MeshToonMaterial({ color, gradientMap: toonGradient() });
-  const uniforms = { uBellyColor: { value: new THREE.Color(PENGUIN_TOON_COLORS.belly) } };
+  const B = PENGUIN_TOON_COLORS.belly;
+  const uniforms = {
+    uBellyColor: { value: new THREE.Color(B) },
+    uKey: TOON_KEY,
+    uSh: { value: tone ? toneMul(color, tone.sh) : new THREE.Vector3(1, 1, 1) },
+    uHi: { value: tone ? toneMul(color, tone.hi) : new THREE.Vector3(1, 1, 1) },
+    uShB: { value: toneMul(B, TOON_TONES.belly.sh) },
+    uHiB: { value: toneMul(B, TOON_TONES.belly.hi) },
+  };
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     if (belly) {
@@ -238,15 +277,37 @@ function toon(color: string, belly = false) {
     }
     let frag = shader.fragmentShader.replace(
       '#include <common>',
-      `#include <common>\n${belly ? 'varying vec2 vBelly;\nuniform vec3 uBellyColor;' : ''}`,
+      `#include <common>\n${belly ? 'varying vec2 vBelly;\nuniform vec3 uBellyColor;' : ''}\nuniform vec3 uKey;\nuniform vec3 uSh;\nuniform vec3 uHi;\nuniform vec3 uShB;\nuniform vec3 uHiB;`,
     );
-    if (belly) {
-      frag = frag.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+    frag = frag.replace(
+      '#include <color_fragment>',
+      belly
+        ? `#include <color_fragment>
   float bd = (vBelly.x - 0.5) / ${BELLY_PACK.toFixed(1)};
   float aa = max(fwidth(bd) * 0.8, 1e-4);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uBellyColor, 1.0 - smoothstep(-aa, aa, bd));`,
+  float bellyK = 1.0 - smoothstep(-aa, aa, bd);
+  diffuseColor.rgb = mix(diffuseColor.rgb, uBellyColor, bellyK);`
+        : `#include <color_fragment>
+  float bellyK = 0.0;`,
+    );
+    if (tone) {
+      // the 2D cel tones: a hard shadow crescent away from the key light, a thin reflex on the edge toward it
+      frag = frag.replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+  {
+    vec3 kd = normalize((viewMatrix * vec4(uKey, 0.0)).xyz);
+    float nl = dot(normal, kd);
+    float rim = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0);
+    float w = max(fwidth(nl), 1e-3);
+    float shade = 1.0 - smoothstep(-0.28 - w, -0.28 + w, nl);
+    float wr = max(fwidth(rim), 1e-3);
+    float reflex = smoothstep(0.62 - wr, 0.62 + wr, rim) * smoothstep(0.18, 0.3, nl);
+    vec3 sh = mix(uSh, uShB, bellyK);
+    vec3 hi = mix(uHi, uHiB, bellyK);
+    diffuseColor.rgb *= mix(vec3(1.0), sh, shade);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * hi, reflex);
+  }`,
       );
     }
     // its own colour, a little, so the fire's orange tints it rather than repaints it
@@ -257,7 +318,7 @@ function toon(color: string, belly = false) {
     );
     shader.fragmentShader = frag;
   };
-  mat.customProgramCacheKey = () => (belly ? 'toon-belly' : 'toon');
+  mat.customProgramCacheKey = () => `${belly ? 'toon-belly' : 'toon'}${tone ? '-cel' : ''}`;
   return mat;
 }
 
@@ -271,14 +332,19 @@ export function makeToonPenguinMaterials(): Record<string, THREE.Material> {
   const C = PENGUIN_TOON_COLORS;
   return {
     ...makePenguinMaterials(),
-    'Clay.Body': toon(C.body, true),
-    'Clay.Blue': toon(C.body),
-    'Clay.Nose': toon(C.nose),
-    'Clay.Feet': toon(C.feet),
-    'Clay.Eye': toon(C.eye),
+    'Clay.Body': toon(C.body, true, TOON_TONES.body),
+    'Clay.Blue': toon(C.body, false, TOON_TONES.body),
+    'Clay.Nose': toon(C.nose, false, TOON_TONES.beak),
+    'Clay.Feet': toon(C.feet, false, TOON_TONES.foot),
+    'Clay.Eye': toon(C.eye, false, TOON_TONES.eye),
     'Clay.Tongue': toon(C.tongue),
     'Clay.Brow': toon(C.brow),
     'Clay.Cheek': toon(C.cheek),
+    // the ears: dark dots pressed flush into the sides of his head; the nostrils: two on the beak
+    'Clay.Ear': toon(C.ear),
+    'Clay.EarRim': toon(C.outline),
+    'Clay.EarHole': toon(C.earHole),
+    'Clay.Nostril': toon(C.nostril),
     // the pupils keep a glossy highlight, like the 2D eyes' shine
     'Gloss.Pupil': gloss(C.pupil, 0.15),
     'Gloss.Mouth': toon(C.mouth),
