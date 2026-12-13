@@ -136,13 +136,16 @@ def bone_layout(info):
         # the hand: the flipper's last third, which bends at the wrist (greetings, gestures)
         b[f"hand_{tag}"] = (wrist, tip, f"flipper_{tag}")
         hip = v((side * 0.24, -0.05, 0.42))
-        ankle = v((side * 0.245, -0.06, 0.08))
+        ax, ay = M.FOOT_ANKLE
+        ankle = v((side * ax, ay, 0.08))
         b[f"leg_{tag}"] = (hip, ankle, "root")   # legs hang off the root: body squash leaves them be
-        # the foot: heel to the ball; the toe bone carries the front third, so the foot rolls off it
-        # when walking, points when diving and curls or wiggles when sitting
-        ball = v((side * 0.33, -0.43, 0.06))
+        # the foot: ankle to the ball, along the turned-out foot; the toe bone carries the front,
+        # so the foot rolls off it when walking, points when diving and curls or wiggles when sitting
+        dx, dy = M.foot_dir(side)
+        ball = v((side * ax + dx * M.FOOT_BALL, ay + dy * M.FOOT_BALL, 0.06))
+        toe = v((side * ax + dx * M.FOOT_AHEAD, ay + dy * M.FOOT_AHEAD, 0.05))
         b[f"foot_{tag}"] = (ankle, ball, f"leg_{tag}")
-        b[f"toe_{tag}"] = (ball, v((side * 0.39, -0.70, 0.05)), f"foot_{tag}")
+        b[f"toe_{tag}"] = (ball, toe, f"foot_{tag}")
     return b
 
 
@@ -238,9 +241,12 @@ def rig(coll, info, mats):
         mw = foot.matrix_world.copy()
         g_foot = foot.vertex_groups.new(name=f"foot_{tag}")
         g_toe = foot.vertex_groups.new(name=f"toe_{tag}")
+        dx, dy = M.foot_dir(_side)
+        ax, ay = _side * M.FOOT_ANKLE[0], M.FOOT_ANKLE[1]
         for vert in foot.data.vertices:
-            y = (mw @ vert.co).y
-            w_toe = M.smoothstep(-0.36, -0.50, y)   # across the ball (y -0.43)
+            p = mw @ vert.co
+            along = (p.x - ax) * dx + (p.y - ay) * dy   # how far ahead of the ankle, along the foot
+            w_toe = M.smoothstep(M.FOOT_BALL - 0.08, M.FOOT_BALL + 0.08, along)   # across the ball
             if w_toe < 1:
                 g_foot.add([vert.index], 1 - w_toe, "REPLACE")
             if w_toe > 0:
