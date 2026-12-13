@@ -11,7 +11,7 @@ import * as THREE from 'three';
 export const EXPRESSIONS = ['neutral', 'excited', 'crazy', 'surprised', 'mischievous', 'happy', 'smiling', 'sad', 'talking', 'pleading', 'crying'] as const;
 export type MascotExpression = (typeof EXPRESSIONS)[number];
 
-export const ACTIONS = ['idle', 'cheer', 'dance', 'happy', 'curious', 'swim', 'dive', 'wave', 'sad', 'sit', 'sitDown', 'standUp', 'walk', 'jump', 'listen', 'phone', 'reach', 'drink', 'patBelly', 'sleep', 'warm', 'stretch', 'clap', 'groove', 'cry', 'plead'] as const;
+export const ACTIONS = ['idle', 'cheer', 'dance', 'happy', 'curious', 'swim', 'dive', 'wave', 'sad', 'sit', 'sitDown', 'standUp', 'walk', 'jump', 'listen', 'phone', 'reach', 'drink', 'patBelly', 'sleep', 'warm', 'stretch', 'clap', 'groove', 'cry', 'plead', 'lounge'] as const;
 
 /** Props the model carries, hidden unless a scene wears them (Blender objects named prop_<name>_*). */
 export const PROPS = ['headphones', 'phone', 'glass'] as const;

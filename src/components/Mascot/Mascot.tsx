@@ -25,6 +25,9 @@ export interface MascotProps {
   glassFill?: number;
   /** What the learner dressed him in: colour, hat, shoes, outfit (config/wardrobeCatalog.ts). */
   look?: PenguinLook;
+  /** Another build of the penguin (the mascot preview's experiments), and how far he is turned (radians). */
+  model?: string;
+  turn?: number;
   /** Spoken name for screen readers; without it the mascot is decorative. */
   label?: string;
   className?: string;
@@ -95,6 +98,8 @@ export default function Mascot({
   closedEyes,
   glassFill,
   look,
+  model,
+  turn,
   label,
   className = '',
 }: MascotProps) {
@@ -140,6 +145,8 @@ export default function Mascot({
                 closedEyes={closedEyes}
                 glassFill={glassFill}
                 look={look}
+                model={model}
+                turn={turn}
               />
             </Suspense>
           </SceneBoundary>

@@ -179,26 +179,96 @@ function rug() {
   return texture(c, false);
 }
 
+/** The times of day the room can show (RoomScene's button picks one). */
+export type DayTime = 'morning' | 'afternoon' | 'evening' | 'night';
+
+/** How the outside looks at each time: the sky top to horizon, stars, the sun, the firs, the town, the snow. */
+const OUTSIDE: Record<DayTime, { sky: [number, string][]; stars: number; sun?: { x: number; y: number; r: number; color: string; glow: string }; farFir: string; nearFir: string; town: string; lit: number; snow: string; drift: string }> = {
+  // sunrise: violet overhead, pink, then gold at the hills, the sun just up
+  morning: {
+    sky: [[0, '#3b2b6e'], [0.38, '#8a5aa6'], [0.6, '#e48a8a'], [0.74, '#ffc27a'], [1, '#ffd89a']],
+    stars: 0,
+    sun: { x: 0.62, y: 0.74, r: 34, color: '#fff0b8', glow: 'rgba(255, 196, 110, 0.55)' },
+    farFir: '#4a3a6a',
+    nearFir: '#2e2450',
+    town: '#5a4a7a',
+    lit: 0.25,
+    snow: '#f0d2dc',
+    drift: 'rgba(255, 220, 200, .55)',
+  },
+  // a clear winter day
+  afternoon: {
+    sky: [[0, '#4f8fdb'], [0.5, '#8fc0f0'], [0.78, '#d8ecff'], [1, '#e8f4ff']],
+    stars: 0,
+    sun: { x: 0.2, y: 0.12, r: 26, color: '#fffbe8', glow: 'rgba(255, 252, 230, 0.6)' },
+    farFir: '#3a6a5a',
+    nearFir: '#24493e',
+    town: '#8e98b0',
+    lit: 0,
+    snow: '#f6f9ff',
+    drift: 'rgba(255, 255, 255, .6)',
+  },
+  // dusk: deep blue overhead, the last orange and red low down, the first stars
+  evening: {
+    sky: [[0, '#101a44'], [0.4, '#3a2f6e'], [0.62, '#b0506a'], [0.74, '#f08a4a'], [1, '#f6a65a']],
+    stars: 60,
+    sun: { x: 0.72, y: 0.8, r: 30, color: '#ffb070', glow: 'rgba(255, 140, 80, 0.5)' },
+    farFir: '#23204a',
+    nearFir: '#161438',
+    town: '#2a2650',
+    lit: 0.7,
+    snow: '#b4a6cc',
+    drift: 'rgba(230, 190, 210, .45)',
+  },
+  night: {
+    sky: [[0, '#081030'], [0.55, '#16285c'], [0.75, '#2a3f78'], [1, '#2a3f78']],
+    stars: 220,
+    farFir: '#0f1c3e',
+    nearFir: '#0a1430',
+    town: '#18204a',
+    lit: 1,
+    snow: '#8ea4d6',
+    drift: 'rgba(200, 215, 250, .5)',
+  },
+};
+
 /**
- * The night outside: a deep blue sky with stars, snowy hills, dark firs and the
- * little town's towers with their lit windows.
+ * The outside at a time of day: the sky (stars at night, the sun low at sunrise
+ * and dusk), snowy hills, dark firs and the little town's towers, their windows
+ * lit when it is dark.
  */
-function night() {
+function outside(time: DayTime) {
+  const o = OUTSIDE[time];
   const W = 1024;
   const H = 512;
   const { c, g } = canvas(W, H);
   const r = rng(11);
+  const lit = rng(29);
   const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, '#081030');
-  sky.addColorStop(0.55, '#16285c');
-  sky.addColorStop(0.75, '#2a3f78');
-  sky.addColorStop(1, '#2a3f78');
+  for (const [at, color] of o.sky) sky.addColorStop(at, color);
   g.fillStyle = sky;
   g.fillRect(0, 0, W, H);
   for (let k = 0; k < 220; k++) {
-    g.fillStyle = `rgba(220, 230, 255, ${0.3 + r() * 0.6})`;
+    const a = 0.3 + r() * 0.6;
+    const x = r() * W;
+    const y = r() * H * 0.62;
+    const rr = r() * 1.4 + 0.3;
+    if (k >= o.stars) continue; // the same stars every time: draw only as many as this sky shows
+    g.fillStyle = `rgba(220, 230, 255, ${time === 'evening' ? a * (1 - y / (H * 0.62)) : a})`;
     g.beginPath();
-    g.arc(r() * W, r() * H * 0.62, r() * 1.4 + 0.3, 0, Math.PI * 2);
+    g.arc(x, y, rr, 0, Math.PI * 2);
+    g.fill();
+  }
+  if (o.sun) {
+    const { x, y, r: sr, color, glow } = o.sun;
+    const halo = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, sr * 6);
+    halo.addColorStop(0, glow);
+    halo.addColorStop(1, 'rgba(255, 200, 140, 0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x * W, y * H, sr, 0, Math.PI * 2);
     g.fill();
   }
   // far firs
@@ -222,11 +292,11 @@ function night() {
     g.closePath();
     g.fill();
   };
-  for (let k = 0; k < 40; k++) fir(r() * W, H * 0.78, 40 + r() * 50, '#0f1c3e');
+  for (let k = 0; k < 40; k++) fir(r() * W, H * 0.78, 40 + r() * 50, o.farFir);
   // the town: towers with pointed roofs and lit windows
   const tower = (x: number, w: number, h: number) => {
     const base = H * 0.8;
-    g.fillStyle = '#18204a';
+    g.fillStyle = o.town;
     g.fillRect(x - w / 2, base - h, w, h);
     g.beginPath();
     g.moveTo(x - w / 2 - 4, base - h);
@@ -235,7 +305,14 @@ function night() {
     g.closePath();
     g.fill();
     for (let y = base - h + 12; y < base - 14; y += 22) {
-      if (r() < 0.35) continue;
+      const skip = r() < 0.35;
+      const on = lit() < o.lit; // its own dice, so the night's picture stays as it was
+      if (skip) continue;
+      if (!on) {
+        g.fillStyle = 'rgba(20, 24, 40, 0.35)';
+        g.fillRect(x - 3, y, 6, 10);
+        continue;
+      }
       g.fillStyle = r() < 0.5 ? '#ffc06a' : '#ffa94a';
       g.shadowColor = '#ffb04a';
       g.shadowBlur = 10;
@@ -245,9 +322,9 @@ function night() {
   };
   for (const [x, w, h] of [[300, 26, 120], [345, 20, 80], [420, 30, 150], [470, 22, 95], [600, 24, 70], [700, 28, 130], [745, 20, 85]] as const) tower(x, w, h);
   // near firs, darker
-  for (let k = 0; k < 18; k++) fir(r() * W, H * 0.86, 70 + r() * 70, '#0a1430');
+  for (let k = 0; k < 18; k++) fir(r() * W, H * 0.86, 70 + r() * 70, o.nearFir);
   // snow on the ground: soft drifts
-  g.fillStyle = '#8ea4d6';
+  g.fillStyle = o.snow;
   g.beginPath();
   g.moveTo(0, H);
   for (let x = 0; x <= W; x += 32) g.lineTo(x, H * 0.84 + Math.sin(x * 0.012) * 10 + Math.sin(x * 0.031) * 5);
@@ -255,7 +332,7 @@ function night() {
   g.closePath();
   g.fill();
   const drift = g.createLinearGradient(0, H * 0.82, 0, H);
-  drift.addColorStop(0, 'rgba(200, 215, 250, .5)');
+  drift.addColorStop(0, o.drift);
   drift.addColorStop(1, 'rgba(90, 110, 170, 0)');
   g.fillStyle = drift;
   g.fillRect(0, H * 0.82, W, H * 0.18);
@@ -356,12 +433,19 @@ function make() {
     floor: boards(9, 6, true, { h: 22, s: 50, l: 28 }),
     stone: stones(13),
     rug: rug(),
-    night: night(),
+    night: outside('night'),
     firebox: firebox(),
     glow: glowDot(),
     picture: picture(),
     flame: flame(),
   };
+}
+
+const outsides: Partial<Record<DayTime, THREE.Texture>> = {};
+/** The view out of the windows at a time of day, made on first use. */
+export function outsideTexture(time: DayTime) {
+  if (time === 'night') return cabinTextures().night;
+  return (outsides[time] ??= outside(time));
 }
 
 /** The cabin's textures, made on first use. Clone one before changing its repeat. */

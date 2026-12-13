@@ -93,6 +93,13 @@
       "night": "Night",
       "toMorning": "Switch to morning",
       "toNight": "Switch to night"
+    },
+    "dayTime": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night",
+      "next": "Next time of day"
     }
   },
   "feedback": {

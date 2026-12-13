@@ -3,7 +3,8 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CEILING } from './cabinLayout';
 import { COUNTER, K_BACK_Z, K_BEAMS, K_DOOR, K_LEFT_X, K_POSTS, K_RIGHT_X, K_WINDOW, TABLE_AT } from './kitchenLayout';
-import { cabinTextures, tiled } from './cabinTextures';
+import { cabinTextures, outsideTexture, tiled } from './cabinTextures';
+import { TIME_LIGHT, type DayTime } from './roomTime';
 import FairyLights, { hangString, WARM_MULTI } from './FairyLights';
 import RoomDoor from './RoomDoor';
 import Snow from './Snow';
@@ -27,6 +28,8 @@ export interface KitchenProps {
   onDoor: () => void;
   still?: boolean;
   snowing?: boolean;
+  /** The time of day: the light, and the view out of the window. */
+  time?: DayTime;
 }
 
 const BOARD_TILE = 1.3;
@@ -136,7 +139,7 @@ function Walls({ onFloor }: Pick<KitchenProps, 'onFloor'>) {
   );
 }
 
-function Window({ onSpot, still, snowing = false }: Pick<KitchenProps, 'onSpot' | 'still' | 'snowing'>) {
+function Window({ onSpot, still, snowing = false, time = 'night' }: { onSpot: KitchenProps['onSpot']; still?: boolean; snowing?: boolean; time?: DayTime }) {
   const M = useMaterials();
   const T = cabinTextures();
   const { x, w, sill, top, frame } = K_WINDOW;
@@ -147,14 +150,14 @@ function Window({ onSpot, still, snowing = false }: Pick<KitchenProps, 'onSpot' 
     onSpot('window');
   };
   const moonGlow = useMemo(
-    () => new THREE.MeshBasicMaterial({ map: T.glow, color: '#6f8fff', blending: THREE.AdditiveBlending, transparent: true, opacity: 0.06, depthWrite: false, toneMapped: false }),
-    [T],
+    () => new THREE.MeshBasicMaterial({ map: T.glow, color: TIME_LIGHT[time].pool, blending: THREE.AdditiveBlending, transparent: true, opacity: TIME_LIGHT[time].poolI * 0.85, depthWrite: false, toneMapped: false }),
+    [T, time],
   );
   return (
     <group onClick={tap}>
       <mesh position={[x + 0.6, 2.64, -9]}>
         <planeGeometry args={[12, 6]} />
-        <meshBasicMaterial map={T.night} toneMapped={false} />
+        <meshBasicMaterial map={outsideTexture(time)} toneMapped={false} />
       </mesh>
       <Snow still={still} heavy={snowing} win={{ x, w, sill, wallZ: K_BACK_Z }} />
       {/* the frame, set into the thickness of the wall */}
@@ -450,14 +453,16 @@ function Lights({ still }: { still?: boolean }) {
   );
 }
 
-export default function Kitchen({ onFloor, onSpot, onDoor, still, snowing }: KitchenProps) {
+export default function Kitchen({ onFloor, onSpot, onDoor, still, snowing, time = 'night' }: KitchenProps) {
+  const L = TIME_LIGHT[time];
+  // the kitchen is a little brighter than the living room at every time (its own pendant lamp too)
   return (
     <group>
-      <hemisphereLight args={['#6a5a82', '#5a3418', 1.15]} />
-      <directionalLight position={[0.5, 2.5, 3]} color="#ffcf9a" intensity={0.85} />
-      <directionalLight position={[1.5, 4, -9]} color="#7f9cff" intensity={0.4} />
+      <hemisphereLight args={[L.sky, L.ground, L.ambient * 1.2]} />
+      <directionalLight position={[0.5, 2.5, 3]} color={L.fill} intensity={L.fillI * 1.4} />
+      <directionalLight position={[L.sunAt[0] - 1, L.sunAt[1], L.sunAt[2]]} color={L.sun} intensity={L.sunI * 0.9} />
       <Walls onFloor={onFloor} />
-      <Window onSpot={onSpot} still={still} snowing={snowing} />
+      <Window onSpot={onSpot} still={still} snowing={snowing} time={time} />
       <Counter />
       <Shelf />
       <Clock />

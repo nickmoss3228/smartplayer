@@ -6,6 +6,7 @@ import {
   BEAMS,
   CEILING,
   CORNER,
+  DOOR,
   FIREPLACE,
   LAMPS,
   LEFT_ANGLE,
@@ -16,7 +17,8 @@ import {
   RUG,
   WINDOW,
 } from './cabinLayout';
-import { cabinTextures, tiled } from './cabinTextures';
+import { cabinTextures, outsideTexture, tiled } from './cabinTextures';
+import { TIME_LIGHT, type DayTime } from './roomTime';
 import Snow from './Snow';
 import { matte } from './roomQuality';
 
@@ -43,6 +45,8 @@ export interface CabinProps {
    * down to embers) and leaping up fast with a shower of sparks (a log thrown on).
    */
   fire?: number;
+  /** The time of day: the light in the room, the view out of the window, the lamps. */
+  time?: DayTime;
 }
 
 const WOOD_DARK = '#3a2213';
@@ -111,6 +115,31 @@ function Walls({ onFloor }: Pick<CabinProps, 'onFloor'>) {
   const floorMat = useMemo(() => new THREE.MeshStandardMaterial({ map: tiled(T.floor, 16 / 1.4, 12 / 1.4), roughness: 0.55 }), [T]);
   const leftMat = useMemo(() => matte(tiled(T.wall, leftLen / BOARD_TILE, CEILING / BOARD_TILE), 0.85), [T]);
   const rightMat = useMemo(() => matte(tiled(T.wall, rightLen / BOARD_TILE, CEILING / BOARD_TILE), 0.85), [T]);
+  // the right wall, with the doorway to the kitchen cut out of it (its own x runs along the wall,
+  // toward us; UVs as a plain plane's, so the planks tile as before)
+  const rightGeo = useMemo(() => {
+    const mid = BACK_Z + rightLen / 2;
+    const s = new THREE.Shape();
+    s.moveTo(-rightLen / 2, 0);
+    s.lineTo(rightLen / 2, 0);
+    s.lineTo(rightLen / 2, CEILING);
+    s.lineTo(-rightLen / 2, CEILING);
+    s.closePath();
+    const d = DOOR.z - mid;
+    const hole = new THREE.Path();
+    hole.moveTo(d - DOOR.w / 2, 0);
+    hole.lineTo(d - DOOR.w / 2, DOOR.h);
+    hole.lineTo(d + DOOR.w / 2, DOOR.h);
+    hole.lineTo(d + DOOR.w / 2, 0);
+    hole.closePath();
+    s.holes.push(hole);
+    const g = new THREE.ShapeGeometry(s);
+    const pos = g.attributes.position;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + rightLen / 2) / rightLen, pos.getY(i) / CEILING);
+    uv.needsUpdate = true;
+    return g;
+  }, []);
   const ceilMat = useMemo(() => matte(tiled(T.ceiling, 14 / BOARD_TILE, 10 / BOARD_TILE), 0.9), [T]);
 
   // a beam's back end: the back wall, or the angled left wall where it is nearer
@@ -126,9 +155,7 @@ function Walls({ onFloor }: Pick<CabinProps, 'onFloor'>) {
       <mesh position={[leftMid.x, CEILING / 2, leftMid.z]} rotation-y={LEFT_ANGLE} receiveShadow onClick={tap} material={leftMat}>
         <planeGeometry args={[leftLen, CEILING]} />
       </mesh>
-      <mesh position={[RIGHT_X, CEILING / 2, BACK_Z + rightLen / 2]} rotation-y={-Math.PI / 2} receiveShadow onClick={tap} material={rightMat}>
-        <planeGeometry args={[rightLen, CEILING]} />
-      </mesh>
+      <mesh position={[RIGHT_X, 0, BACK_Z + rightLen / 2]} rotation-y={-Math.PI / 2} receiveShadow onClick={tap} material={rightMat} geometry={rightGeo} />
       <mesh position={[0.5, CEILING, -2]} rotation-x={Math.PI / 2} onClick={tap} material={ceilMat}>
         <planeGeometry args={[14, 10]} />
       </mesh>
@@ -426,7 +453,7 @@ function Fireplace({ onSpot, still, fire = 1 }: Pick<CabinProps, 'onSpot' | 'sti
   );
 }
 
-function Window({ onSpot, still, snowing = false }: Pick<CabinProps, 'onSpot' | 'still' | 'snowing'>) {
+function Window({ onSpot, still, snowing = false, time = 'night' }: Pick<CabinProps, 'onSpot' | 'still' | 'snowing' | 'time'>) {
   const M = useMaterials();
   const T = cabinTextures();
   const { x, w, sill, spring, frame, seat } = WINDOW;
@@ -443,17 +470,18 @@ function Window({ onSpot, still, snowing = false }: Pick<CabinProps, 'onSpot' | 
     e.stopPropagation();
     onSpot('window');
   };
+  const L = TIME_LIGHT[time];
   const moonGlow = useMemo(
-    () => new THREE.MeshBasicMaterial({ map: T.glow, color: '#6f8fff', blending: THREE.AdditiveBlending, transparent: true, opacity: 0.07, depthWrite: false, toneMapped: false }),
-    [T],
+    () => new THREE.MeshBasicMaterial({ map: T.glow, color: L.pool, blending: THREE.AdditiveBlending, transparent: true, opacity: L.poolI, depthWrite: false, toneMapped: false }),
+    [T, L],
   );
   const glassZ = BACK_Z - 0.12;
   return (
     <group onClick={tap}>
-      {/* the night outside, far enough back to shift as the camera moves */}
+      {/* the outside at this time of day, far enough back to shift as the camera moves */}
       <mesh position={[1.8, 2.64, -9]}>
         <planeGeometry args={[12, 6]} />
-        <meshBasicMaterial map={T.night} toneMapped={false} />
+        <meshBasicMaterial map={outsideTexture(time)} toneMapped={false} />
       </mesh>
       <Snow still={still} heavy={snowing} win={{ x: WINDOW.x, w: WINDOW.w, sill: WINDOW.sill, wallZ: BACK_Z }} />
       <mesh position={[0, 0, BACK_Z - 0.22]} geometry={frameGeo} material={M.wood} />
@@ -476,7 +504,7 @@ function Window({ onSpot, still, snowing = false }: Pick<CabinProps, 'onSpot' | 
       <mesh position={[x, seat.h + 0.02, BACK_Z + seat.d / 2 + 0.015]} material={M.wood} receiveShadow>
         <boxGeometry args={[seat.w + 0.06, 0.04, seat.d + 0.05]} />
       </mesh>
-      {/* the moon's glow falling in on the floor */}
+      {/* the moon's (or the sun's) light falling in on the floor */}
       <mesh rotation-x={-Math.PI / 2} position={[x, 0.004, BACK_Z + 1.0]} scale={[2.2, 1.6, 1]} material={moonGlow}>
         <planeGeometry args={[1, 1]} />
       </mesh>
@@ -485,12 +513,12 @@ function Window({ onSpot, still, snowing = false }: Pick<CabinProps, 'onSpot' | 
 }
 
 /** A wall lamp: a brass arm, a glowing shade, its warm light and halo. */
-function Lamp({ x, y }: { x: number; y: number }) {
+function Lamp({ x, y, on = 1 }: { x: number; y: number; on?: number }) {
   const M = useMaterials();
   const T = cabinTextures();
   const halo = useMemo(
-    () => new THREE.SpriteMaterial({ map: T.glow, color: '#ffc27a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45, toneMapped: false }),
-    [T],
+    () => new THREE.SpriteMaterial({ map: T.glow, color: '#ffc27a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 * on, toneMapped: false }),
+    [T, on],
   );
   const z = BACK_Z;
   return (
@@ -505,7 +533,7 @@ function Lamp({ x, y }: { x: number; y: number }) {
         <cylinderGeometry args={[0.04, 0.065, 0.1, 16, 1, true]} />
       </mesh>
       <sprite material={halo} position={[0, 0.03, 0.14]} scale={[0.7, 0.7, 1]} />
-      <pointLight position={[0, 0.0, 0.25]} color="#ffbe73" intensity={1.5} distance={5} decay={2} />
+      {on > 0 && <pointLight position={[0, 0.0, 0.25]} color="#ffbe73" intensity={1.5 * on} distance={5} decay={2} />}
     </group>
   );
 }
@@ -532,19 +560,20 @@ function Rug() {
   );
 }
 
-export default function Cabin({ onFloor, onSpot, still, snowing, fire }: CabinProps) {
+export default function Cabin({ onFloor, onSpot, still, snowing, fire, time = 'night' }: CabinProps) {
+  const L = TIME_LIGHT[time];
   return (
     <group>
-      {/* the night's dim light, and a faint warm fill from our side so his face reads */}
-      <hemisphereLight args={['#5a4f78', '#4a2a16', 0.95]} />
-      <directionalLight position={[0.5, 2.5, 3]} color="#ffcf9a" intensity={0.6} />
-      {/* the moon, through the window */}
-      <directionalLight position={[2.5, 4, -9]} color="#7f9cff" intensity={0.45} />
+      {/* the light of this time of day all round, and a faint warm fill from our side so his face reads */}
+      <hemisphereLight args={[L.sky, L.ground, L.ambient]} />
+      <directionalLight position={[0.5, 2.5, 3]} color={L.fill} intensity={L.fillI} />
+      {/* the moon or the sun, through the window */}
+      <directionalLight position={L.sunAt as [number, number, number]} color={L.sun} intensity={L.sunI} />
       <Walls onFloor={onFloor} />
       <Fireplace onSpot={onSpot} still={still} fire={fire} />
-      <Window onSpot={onSpot} still={still} snowing={snowing} />
+      <Window onSpot={onSpot} still={still} snowing={snowing} time={time} />
       {LAMPS.map((l) => (
-        <Lamp key={l.x} x={l.x} y={l.y} />
+        <Lamp key={l.x} x={l.x} y={l.y} on={L.lamps} />
       ))}
       <Picture />
       <Rug />

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Mascot from '../components/Mascot/Mascot';
 import { ACTIONS, EXPRESSIONS, ONE_SHOT, type MascotAction, type MascotExpression } from '../components/Mascot/mascotClips';
 
@@ -7,6 +7,9 @@ import { ACTIONS, EXPRESSIONS, ONE_SHOT, type MascotAction, type MascotExpressio
  * production builds): try every expression and action before placing it.
  */
 export default function MascotPreview() {
+  // turning him round: a slider, quick views, or drag across him
+  const [turn, setTurn] = useState(0);
+  const drag = useRef<{ x: number; turn: number } | null>(null);
   const [expression, setExpression] = useState<MascotExpression>('neutral');
   const [action, setAction] = useState<MascotAction>('idle');
   const [replay, setReplay] = useState(0);
@@ -26,14 +29,56 @@ export default function MascotPreview() {
     <div className="min-h-screen bg-gradient-to-b from-[#eaf1f8] to-white px-6 py-8 text-slate-800">
       <h1 className="mb-6 text-2xl font-semibold">Mascot preview</h1>
       <div className="flex flex-wrap items-start gap-10">
-        <Mascot
-          className="w-[360px] max-w-full"
-          expression={expression}
-          action={action}
-          replay={replay}
-          label="malako penguin"
-          onActionEnd={(a) => setLog((l) => [`${a} finished`, ...l].slice(0, 5))}
-        />
+        <div className="flex flex-col gap-3">
+          <div
+            className="flex cursor-grab flex-wrap gap-4 active:cursor-grabbing"
+            style={{ touchAction: 'pan-y' }}
+            onPointerDown={(e) => {
+              drag.current = { x: e.clientX, turn };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (drag.current) setTurn(drag.current.turn + (e.clientX - drag.current.x) * 0.012);
+            }}
+            onPointerUp={() => {
+              drag.current = null;
+            }}
+          >
+            <Mascot
+              className="w-[360px] max-w-full"
+              expression={expression}
+              action={action}
+              replay={replay}
+              turn={turn}
+              label="malako penguin"
+              onActionEnd={(a) => setLog((l) => [`${a} finished`, ...l].slice(0, 5))}
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="font-medium uppercase tracking-wide text-slate-500">Turn</span>
+            <input
+              type="range"
+              min={-180}
+              max={180}
+              value={Math.round((((turn * 180) / Math.PI + 540) % 360) - 180)}
+              onChange={(e) => setTurn((Number(e.target.value) * Math.PI) / 180)}
+              className="w-56"
+            />
+            {(
+              [
+                ['Front', 0],
+                ['Side', Math.PI / 2],
+                ['Back', Math.PI],
+                ['Other side', -Math.PI / 2],
+              ] as const
+            ).map(([n, a]) => (
+              <button key={n} type="button" className={chip(false)} onClick={() => setTurn(a)}>
+                {n}
+              </button>
+            ))}
+            <span className="text-slate-400">or drag across him</span>
+          </div>
+        </div>
         <div className="flex max-w-md flex-col gap-6">
           <section>
             <h2 className="mb-2 text-sm font-medium uppercase tracking-wide text-slate-500">Expression</h2>
