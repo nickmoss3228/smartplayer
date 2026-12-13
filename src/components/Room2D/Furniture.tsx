@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { FURNITURE_BOX, furnitureFilter, type FurnitureKind } from './furnitureBox';
 
 /**
@@ -25,6 +25,8 @@ export interface FurnitureLight {
 interface Props {
   kind: FurnitureKind;
   light: FurnitureLight;
+  /** 0..1 how dark the room is: the tree's lights glow far more at night. */
+  night?: number;
   onTap?: () => void;
   className?: string;
   style?: React.CSSProperties;
@@ -42,7 +44,7 @@ function Shade({ id, lit, base, dark, light }: { id: string; lit: string; base: 
   );
 }
 
-export default function Furniture({ kind, light, onTap, className, style }: Props) {
+export default function Furniture({ kind, light, night = 1, onTap, className, style }: Props) {
   const uid = useId().replace(/:/g, '');
   const id = (s: string) => `${uid}-${s}`;
   const url = (s: string) => `url(#${id(s)})`;
@@ -87,7 +89,9 @@ export default function Furniture({ kind, light, onTap, className, style }: Prop
       style={{ overflow: 'visible', filter, ...style }}
       aria-hidden="true"
     >
-      {kind === 'armchair' ? null /* the room draws it through its camera (Armchair.tsx) */ : (
+      {kind === 'armchair' ? null /* the room draws it through its camera (Armchair.tsx) */ : kind === 'tree' ? (
+        <Tree id={id} url={url} defs={defs} light={light} night={night} onTap={onTap} floorShadow={floorShadow(56)} />
+      ) : (
         <>
           <defs>
             {defs}
@@ -124,5 +128,179 @@ export default function Furniture({ kind, light, onTap, className, style }: Prop
         </>
       )}
     </svg>
+  );
+}
+
+// ── the Christmas tree ──
+
+/** A tier of boughs: a soft cone whose lower edge droops in scallops, one per bough. */
+function tierPath(top: number, bottom: number, half: number, bumps: number) {
+  const w = (2 * half) / bumps;
+  let d = `M0 ${top} Q${(-half * 0.35).toFixed(1)} ${(top + (bottom - top) * 0.45).toFixed(1)} ${-half} ${bottom}`;
+  for (let i = 0; i < bumps; i++) {
+    const x0 = -half + i * w;
+    d += ` Q${(x0 + w / 2).toFixed(1)} ${(bottom + 7).toFixed(1)} ${(x0 + w).toFixed(1)} ${(bottom - (i === bumps - 1 ? 0 : 2.5)).toFixed(1)}`;
+  }
+  d += ` Q${(half * 0.35).toFixed(1)} ${(top + (bottom - top) * 0.45).toFixed(1)} 0 ${top} Z`;
+  return d;
+}
+
+/** The tiers, top to bottom: where each starts and ends, and its half width at the bottom. */
+const TIERS = [
+  { top: -186, bottom: -140, half: 25, bumps: 3 },
+  { top: -160, bottom: -108, half: 38, bumps: 4 },
+  { top: -130, bottom: -72, half: 51, bumps: 5 },
+  { top: -98, bottom: -34, half: 64, bumps: 6 },
+];
+
+/** Inside the tree's outline at height y (with a margin), for placing lights and baubles. */
+function halfAt(y: number) {
+  for (const t of [...TIERS].reverse()) if (y > t.top + 8 && y < t.bottom - 3) return ((y - t.top) / (t.bottom - t.top)) * t.half * 0.82;
+  return 0;
+}
+
+/** A fixed scatter (the same every render): lights along garland-like rows, baubles between. */
+function scatter(n: number, seed: number, y0: number, y1: number) {
+  let s = seed;
+  const rnd = () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+  const out: { x: number; y: number; r: number }[] = [];
+  for (let i = 0; out.length < n && i < n * 20; i++) {
+    const y = y0 + rnd() * (y1 - y0);
+    const h = halfAt(y);
+    if (h < 6) continue;
+    const x = (rnd() * 2 - 1) * h;
+    if (out.some((o) => Math.hypot(o.x - x, o.y - y) < 9)) continue;
+    out.push({ x, y, r: rnd() });
+  }
+  return out;
+}
+
+const LIGHTS = scatter(30, 11, -176, -40);
+const BAUBLES = scatter(13, 29, -150, -42);
+const LIGHT_COLORS = ['#ffd27a', '#ff8a5c', '#9fd0ff', '#ffe9a8', '#ff7aa8'];
+const BAUBLE_COLORS = [
+  ['#c8343a', '#ff8a7a'],
+  ['#d9a63a', '#ffe7a0'],
+  ['#3d6fc2', '#a9c8ff'],
+  ['#c8343a', '#ff8a7a'],
+];
+
+function Tree({
+  id,
+  url,
+  defs,
+  light,
+  night,
+  onTap,
+  floorShadow,
+}: {
+  id: (s: string) => string;
+  url: (s: string) => string;
+  defs: ReactNode;
+  light: FurnitureLight;
+  night: number;
+  onTap?: () => void;
+  floorShadow: ReactNode;
+}) {
+  const glow = 0.3 + 0.7 * night; // the lights' halo: strong in the dark, faint by day
+  return (
+    <>
+      <defs>
+        {defs}
+        <Shade id={id('needles')} lit="#4f8a4a" base="#2a5a33" dark="#10291a" light={light} />
+        <Shade id={id('tub')} lit="#b8783f" base="#7a4a22" dark="#2e1a0b" light={light} />
+        <filter id={id('halo')} x="-200%" y="-200%" width="500%" height="500%">
+          <feGaussianBlur stdDeviation={2.6} />
+        </filter>
+        <radialGradient id={id('star')}>
+          <stop offset={0} stopColor="#fff3c4" stopOpacity={0.9 * glow} />
+          <stop offset={1} stopColor="#ffcf6a" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <style>{`
+@keyframes ft-twinkle { 0%,100% { opacity: 1 } 45% { opacity: .35 } 60% { opacity: .9 } }
+`}</style>
+      {floorShadow}
+      <g filter={url('grain')} onClick={onTap} style={{ cursor: onTap ? 'pointer' : undefined }} pointerEvents="visiblePainted">
+        {/* the trunk, and the wooden tub it stands in, banded with iron */}
+        <rect x={-5} y={-40} width={10} height={16} fill="#3a2412" />
+        <path d="M-21 -26 L21 -26 L17 0 Q0 3 -17 0 Z" fill={url('tub')} />
+        <path d="M-20.4 -20 L20.4 -20" stroke="#1f1610" strokeOpacity={0.7} strokeWidth={2.2} />
+        <path d="M-18 -6 L18 -6" stroke="#1f1610" strokeOpacity={0.7} strokeWidth={2.2} />
+        <ellipse cx={0} cy={-26} rx={21} ry={3} fill="#2a180b" />
+        {/* the boughs, back tiers first */}
+        {[...TIERS].reverse().map((t, i) => (
+          <g key={t.top}>
+            <path d={tierPath(t.top, t.bottom, t.half, t.bumps)} fill={url('needles')} />
+            {/* needles: short dark strokes down each bough, and a lighter tip on the lit side */}
+            {Array.from({ length: t.bumps * 2 + 1 }, (_, j) => {
+              const x = -t.half + ((j + 0.5) / (t.bumps * 2 + 1)) * 2 * t.half;
+              const y = t.bottom - 3;
+              return (
+                <path
+                  key={j}
+                  d={`M${(x * 0.45).toFixed(1)} ${(t.top + (t.bottom - t.top) * 0.35).toFixed(1)} Q${(x * 0.8).toFixed(1)} ${(y - 8).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`}
+                  stroke={j % 2 ? '#0c2214' : '#6fa864'}
+                  strokeOpacity={j % 2 ? 0.45 : 0.22}
+                  strokeWidth={1.4}
+                  fill="none"
+                />
+              );
+            })}
+            {/* each tier shades the one below it */}
+            {i < TIERS.length - 1 && <path d={`M${-t.half * 0.8} ${t.bottom - 34} Q0 ${t.bottom - 24} ${t.half * 0.8} ${t.bottom - 34}`} stroke="#07160c" strokeOpacity={0.3} strokeWidth={5} fill="none" filter={url('soft')} />}
+          </g>
+        ))}
+        {/* a gold garland swagged across each tier */}
+        {TIERS.map((t) => {
+          const y = t.top + (t.bottom - t.top) * 0.62;
+          const h = halfAt(y) * 1.05;
+          return (
+            <path
+              key={`g${t.top}`}
+              d={`M${-h} ${y - 6} Q0 ${y + 9} ${h} ${y - 2}`}
+              stroke="#e8c25a"
+              strokeOpacity={0.85}
+              strokeWidth={2}
+              strokeDasharray="1.6 1.4"
+              fill="none"
+            />
+          );
+        })}
+        {/* baubles, with a glint toward the light */}
+        {BAUBLES.map((b, i) => {
+          const [c, hi] = BAUBLE_COLORS[i % BAUBLE_COLORS.length];
+          const rr = 3.6 + b.r * 1.6;
+          return (
+            <g key={`b${i}`}>
+              <circle cx={b.x} cy={b.y} r={rr} fill={c} />
+              <circle cx={b.x + light.side * -rr * 0.35} cy={b.y - rr * 0.35} r={rr * 0.35} fill={hi} opacity={0.85} />
+            </g>
+          );
+        })}
+        {/* the string of lights: a soft halo each, twinkling out of step */}
+        {LIGHTS.map((l, i) => {
+          const c = LIGHT_COLORS[i % LIGHT_COLORS.length];
+          const anim = { animation: `ft-twinkle ${(2.2 + l.r * 2.4).toFixed(2)}s ease-in-out ${(-l.r * 4).toFixed(2)}s infinite` };
+          return (
+            <g key={`l${i}`} className="r2-anim" style={anim}>
+              <circle cx={l.x} cy={l.y} r={4.2} fill={c} opacity={0.75 * glow} filter={url('halo')} />
+              <circle cx={l.x} cy={l.y} r={1.5} fill="#fffbe8" />
+            </g>
+          );
+        })}
+        {/* the star on top */}
+        <circle cx={0} cy={-190} r={16} fill={url('star')} />
+        <path
+          d="M0 -199 L2.6 -192.4 L9.5 -192 L4.1 -187.6 L5.9 -180.9 L0 -184.7 L-5.9 -180.9 L-4.1 -187.6 L-9.5 -192 L-2.6 -192.4 Z"
+          fill="#f6cf55"
+          stroke="#a0731a"
+          strokeWidth={0.8}
+        />
+      </g>
+    </>
   );
 }

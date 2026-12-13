@@ -31,7 +31,7 @@ export const FURNITURE: Record<FurnitureKind, FurnitureSpec> = {
   // (the footprint takes in the rolled arms and the throw over the right one)
   armchair: { shape: 'box', w: 1.0, d: 0.8, seat: { y: 0.46, x: 0, z: 0.02 }, from: { x: 0, z: 0.85 } },
   // the Christmas tree in the corner, its presents round its foot (ChristmasTree.tsx)
-  tree: { shape: 'round', w: 1.2, d: 1.2 },
+  tree: { shape: 'round', w: 1.5, d: 1.5 }, // its lowest branches reach 0.7 out: he keeps clear of them
   // a rounded retro fridge, the milk inside (Fridge.tsx); its door is hinged on its right, so
   // he stands to its left to open it, out of the way of what's inside
   fridge: { shape: 'box', w: 0.66, d: 0.62, from: { x: -0.74, z: 0.5 } },
@@ -55,12 +55,14 @@ const deg = Math.PI / 180;
 
 /**
  * The cabin room, as in the 2D room: the armchair on the rug turned toward the
- * fire, the tree behind it in the corner between the fireplace and the window.
+ * fire, the tree against the left wall past the fireplace (the log basket in the
+ * corner between the fireplace and the window).
  * (The fridge has moved to the kitchen; its door is where it stood.)
  */
 export const PLACED: readonly PlacedFurniture[] = [
-  { id: 'armchair', kind: 'armchair', x: 1.02, z: -3.25, rot: -52 * deg }, // clear of the tree's branches
-  { id: 'tree', kind: 'tree', x: 0.18, z: -3.9, rot: 0 },
+  { id: 'armchair', kind: 'armchair', x: 1.02, z: -3.25, rot: -52 * deg },
+  // past the hearth's far end against the left wall, where the log basket stood (the basket has its old corner)
+  { id: 'tree', kind: 'tree', x: -2.3, z: -2.78, rot: 0 },
 ];
 
 /**

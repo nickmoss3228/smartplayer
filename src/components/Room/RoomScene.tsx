@@ -18,7 +18,7 @@ import RoomFurniture from './RoomFurniture';
 import Garlands from './Garlands';
 import { footprint, KITCHEN_PLACED, PLACED, seatOf, standSpotOf, type PlacedFurniture } from './furniture';
 import { KEEP, makePaths } from './roomPaths';
-import { BACK_Z, CABIN_CAMERA as CAM, CAMERA_X, CAMERA_Z, DOOR, DOOR_ENTRY, FIRE_AT, FIREPLACE, HOME, LEFT_ANGLE, onLeftWall, SPOTS, WALK, WINDOW } from './cabinLayout';
+import { BACK_Z, CABIN_CAMERA as CAM, CAMERA_X, CAMERA_Z, DOOR, DOOR_ENTRY, FIRE_AT, FIREPLACE, HOME, onLeftWall, SPOTS, WALK, WINDOW } from './cabinLayout';
 import { K_BACK_Z, K_CAMERA_X, K_ENTRY, K_ENTRY_FACING, K_WALK, K_WINDOW, K_WINDOW_SPOT } from './kitchenLayout';
 import { Q, SHOW_FPS } from './roomQuality';
 import FpsMeter from './FpsMeter';
@@ -160,8 +160,8 @@ const SNOW_WATCH: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
 };
 
 /** The surprise present: under the tree, in front of the others (inside the tree's keep-out zone, so he walks round it). */
-const GIFT_AT: Floor = { x: -0.35, z: -3.2 };
-const GIFT_STAND = PATHS.settle({ x: -0.85, z: -2.95 });
+const GIFT_AT: Floor = { x: -1.72, z: -2.62 };
+const GIFT_STAND = PATHS.settle({ x: -1.15, z: -2.35 });
 const GIFT_FACING = partWay(GIFT_STAND, GIFT_AT, 0.7);
 const GIFT_FIRST: readonly [number, number] = [60, 150];
 const GIFT_GAP: readonly [number, number] = [240, 480];
@@ -221,9 +221,9 @@ const saveMix = (mix: SoundMix) => {
     // private mode: just not remembered
   }
 };
-/** The fridge stands right of the middle of the view, the tree a little left. */
+/** The fridge stands right of the middle of the view, the tree to the left. */
 const FRIDGE_PAN = 0.5;
-const GIFT_PAN = -0.2;
+const GIFT_PAN = -0.6;
 
 const PASTIMES: RoomGoal[] = [DOINGS.warm, DOINGS.window, DOINGS.stretch, DOINGS.music].map((d) => ({ ...d, n: 0 }));
 // nobody warms up at a dead fire
@@ -264,11 +264,11 @@ const EMBERS = 0.08;
 const FIRE_WAIT = 14;
 /** Gone this long without a log reaching the fire (called away): the log goes back. */
 const FETCH_TIMEOUT = 30;
-/** The basket: on the floor just past the hearth, against the left wall. */
-const BASKET_S = FIREPLACE.s + FIREPLACE.hearth.w / 2 + 0.32;
-const BASKET_AT = onLeftWall(BASKET_S, 0.2);
-const BASKET_STAND = PATHS.settle(onLeftWall(BASKET_S + 0.1, 0.72));
-const BASKET_PAN = -0.6;
+/** The basket: in the corner between the hearth and the window, against the back wall (where the tree stood). */
+const BASKET_AT: Floor = { x: 0.0, z: -4.16 };
+const BASKET_FACING = 0;
+const BASKET_STAND = PATHS.settle({ x: 0.2, z: -3.6 });
+const BASKET_PAN = -0.25;
 /** Shivering where he is, flippers rubbing, looking glum. */
 const CHILLY: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
   kind: 'do',
@@ -716,7 +716,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
               <group position={[DOOR.x, 0, BACK_Z]}>
                 <RoomDoor w={DOOR.w} h={DOOR.h} wreath onTap={onRoomButton} />
               </group>
-              <LogBasket at={BASKET_AT} facing={LEFT_ANGLE} logs={fireState === 'carrying' ? 2 : 3} onTap={onBasket} />
+              <LogBasket at={BASKET_AT} facing={BASKET_FACING} logs={fireState === 'carrying' ? 2 : 3} onTap={onBasket} />
               <Garlands still={still} />
               {gift.state !== 'none' && (
                 <SurprisePresent key={gift.n} at={GIFT_AT} state={gift.state === 'open' ? 'open' : 'waiting'} onTap={onGiftTap} onDone={onGiftDone} still={still} />

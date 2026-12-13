@@ -87,7 +87,13 @@
     "viewModeEnter": "Pan and zoom the camera",
     "viewModeExit": "Finish adjusting view",
     "viewModeHint": "Drag to look around. Scroll or pinch to zoom.",
-    "resetView": "Reset view"
+    "resetView": "Reset view",
+    "timeOfDay": {
+      "morning": "Morning",
+      "night": "Night",
+      "toMorning": "Switch to morning",
+      "toNight": "Switch to night"
+    }
   },
   "feedback": {
     "title": "Leave feedback",

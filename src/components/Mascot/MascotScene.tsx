@@ -424,7 +424,10 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
       }
     }
     if (root && shadow.current) {
+      // the root in the shadow's own space: the scene may be moved, turned and scaled (the room's
+      // penguin is), and a world position used as a local one puts the shadow somewhere behind him
       root.getWorldPosition(rootPos);
+      shadow.current.parent?.worldToLocal(rootPos);
       const k = 1 - Math.min(Math.max(rootPos.y, 0), 0.6) * 0.85;
       shadow.current.position.set(rootPos.x, 0.003, rootPos.z + 0.04);
       shadow.current.scale.setScalar(k);
@@ -465,7 +468,8 @@ export function Penguin({ expression, action, replay, still, onReady, onActionEn
 
   return (
     <>
-      <primitive object={scene} />
+      {/* the outline is pushed out under the soles too: lift him by its width, so it rests on the floor instead of through it */}
+      <primitive object={scene} position-y={toon ? OUTLINE : 0} />
       {withShadow && (
         <mesh ref={shadow} rotation-x={-Math.PI / 2} renderOrder={-1}>
           <planeGeometry args={[1.45, 1.05]} />

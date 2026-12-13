@@ -741,12 +741,16 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
         look={look}
         still={false}
         onReady={ready}
+        // his soft shadow on the floor; up on furniture the furniture's own shadow does it
+        shadow={phase !== 'sit' && phase !== 'settle' && phase !== 'hopUp' && phase !== 'hopDown' && phase !== 'rise'}
         toon
         onActionEnd={onActionEnd}
       />
       {dozing && <Snores />}
       {carrying && (
-        <group scale={MODEL_HEIGHT} position={[0, 0.4 * MODEL_HEIGHT, 0.22 * MODEL_HEIGHT]}>
+        // out in front of his belly (its front is about 0.29 of his height out at this height; a full
+        // belly a little more), held against it by his flippers
+        <group scale={MODEL_HEIGHT} position={[0, 0.4 * MODEL_HEIGHT, 0.36 * MODEL_HEIGHT]}>
           <Log />
         </group>
       )}
