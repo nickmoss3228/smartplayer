@@ -13,6 +13,18 @@ import {
 import { SPEED_SEQUENCES, formatTime } from "./constants";
 import { computeSegmentBounds } from "../../../lib/segmentBounds";
 import { Subtitle, TimeMarker } from "../../../types";
+import type { AudibleOutput } from "./useSlowCopies";
+
+/** A segment ends this far (on the audio's timeline) before its marker. */
+const END_EARLY_SECONDS = 0.05;
+
+/**
+ * Within this much real time of a segment's end, the stop is also put on a
+ * timer. Frames can be 33 ms or more apart (Safari, iOS Low Power Mode), so
+ * the frame loop alone may notice the end late, after a bit of the next
+ * sentence has played.
+ */
+const END_TIMER_WINDOW_MS = 300;
 
 interface UseSegmentEngineOptions {
   wavesurfer: React.MutableRefObject<WaveSurfer | null>;
@@ -36,6 +48,8 @@ interface UseSegmentEngineOptions {
   repeatGate?:
     | ((segmentSeconds: number, sentence: { index: number; start: number; end: number }) => Promise<boolean>)
     | null;
+  /** What is heard while a slowed copy plays (useSlowCopies); the clock alone otherwise. */
+  audible?: React.MutableRefObject<AudibleOutput>;
 }
 
 export const useSegmentEngine = ({
@@ -54,6 +68,7 @@ export const useSegmentEngine = ({
   userPlaybackRateRef,
   onSegmentRepeatComplete,
   repeatGate = null,
+  audible,
 }: UseSegmentEngineOptions) => {
   const dispatch = useAppDispatch();
   const store = useStore<RootState>();
@@ -124,15 +139,33 @@ export const useSegmentEngine = ({
     if (!instance) return;
 
     let isCancelled = false;
+    let endTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearEndTimer = () => {
+      if (endTimer !== null) {
+        clearTimeout(endTimer);
+        endTimer = null;
+      }
+    };
+
+    // The furthest of the clock and what is heard: a slowed copy can run
+    // ahead of WaveSurfer's clock, and it is the copy that must not spill
+    // into the next sentence.
+    const position = () => {
+      const clock = instance.getCurrentTime();
+      const heard = audible?.current.heardTime() ?? null;
+      return heard === null ? clock : Math.max(clock, heard);
+    };
 
     // The RAF loop is responsible for updating the current time and checking if the current segment has finished playing. 
     // If the segment has finished, it will either repeat the segment or move to the next segment, depending on the repeat count and whether the player is in controlled mode.
+    // Called by the frame loop and by the end timer; it schedules nothing
+    // itself except that timer.
     const tick = () => {
       if (isCancelled) return;
 
       // Update the current time and check if the current segment has finished playing
       if (isPlayingRef.current && instance) {
-        const now = instance.getCurrentTime();
+        const now = position();
         // The label only changes once a second, but this runs every frame.
         // Dispatching unconditionally woke every useSelector in the app 60
         // times a second for the whole of playback; compare against the
@@ -155,9 +188,23 @@ export const useSegmentEngine = ({
           const { end } = getSegmentBounds(idx);
 
           // If we've reached the end of the segment, pause playback and either repeat the segment or move to the next segment, depending on the repeat count and whether we're in controlled mode
-          if (now >= end - 0.05) {
+          if (now < end - END_EARLY_SECONDS) {
+            // Close to the end: stop on a timer too, at the exact moment,
+            // rather than at whichever frame comes after it. A timer never
+            // fires early; if the audio is behind, tick waits again.
+            const rate = instance.getPlaybackRate() || playbackRateRef.current || 1;
+            const remainingMs = ((end - END_EARLY_SECONDS - now) / rate) * 1000;
+            if (remainingMs < END_TIMER_WINDOW_MS && endTimer === null) {
+              endTimer = setTimeout(() => {
+                endTimer = null;
+                tick();
+              }, remainingMs);
+            }
+          } else {
+            clearEndTimer();
             isSegmentTransitioningRef.current = true;
             instance.pause();
+            audible?.current.silence();
 
             // Increment the current repeat count. This is done before checking if we need to repeat the segment or move to the next one
             // so that we can correctly determine if we've reached the repeat limit.
@@ -332,22 +379,29 @@ export const useSegmentEngine = ({
           }
         }
       }
-      // Schedule the next tick
-      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    // The frame loop. tick takes no arguments: requestAnimationFrame passes it
+    // a timestamp, so it is called from this wrapper instead.
+    const loop = () => {
+      if (isCancelled) return;
+      tick();
+      rafRef.current = requestAnimationFrame(loop);
     };
 
     // Start the RAF loop
-    rafRef.current = requestAnimationFrame(tick);
+    rafRef.current = requestAnimationFrame(loop);
 
     // Cleanup function to cancel the RAF loop when the component is unmounted or when dependencies change
     return () => {
       isCancelled = true;
+      clearEndTimer();
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
     };
-  }, [isInitialized, getSegmentBounds, dispatch, store]);
+  }, [isInitialized, getSegmentBounds, dispatch, store, audible, playbackRateRef]);
 
   // Reset the playback rate to the user's preferred rate when the enhanced mode is disabled.
   // This ensures that the playback rate is consistent with the user's preference when switching between enhanced and free play modes.

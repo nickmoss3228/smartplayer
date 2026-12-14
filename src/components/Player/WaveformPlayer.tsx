@@ -154,7 +154,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
 
     // Plays the part's PSOLA-slowed copies at 0.65x and 0.8x, with WaveSurfer
     // muted as the clock; the browser stretches the audio when there are none.
-    useSlowCopies({ wavesurfer, isInitialized, copies: slowCopies, volume, isMuted, playbackRate });
+    const audible = useSlowCopies({ wavesurfer, isInitialized, copies: slowCopies, volume, isMuted, playbackRate });
 
     const {
       getSegmentBounds,
@@ -180,6 +180,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       userPlaybackRateRef,
       onSegmentRepeatComplete: handleSegmentRepeatComplete,
       repeatGate,
+      audible,
     });
 
     const {

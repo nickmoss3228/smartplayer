@@ -32,6 +32,24 @@ interface Copy {
   stall?: ReturnType<typeof setTimeout>;
 }
 
+/**
+ * What is actually heard, for the segment engine. While a slowed copy plays,
+ * the sound is the copy, not WaveSurfer's clock, and the two may be up to
+ * DRIFT_LIMIT_SECONDS apart.
+ */
+export interface AudibleOutput {
+  /** Where the sound is on the original's timeline, or null when WaveSurfer itself is what is heard. */
+  heardTime: () => number | null;
+  /**
+   * Stop the sound now. Pausing WaveSurfer stops the copy too, but only once
+   * its `pause` event arrives, a task later: long enough on Safari for a bit
+   * of the next sentence to be heard.
+   */
+  silence: () => void;
+}
+
+const NOTHING_AUDIBLE: AudibleOutput = { heardTime: () => null, silence: () => {} };
+
 const setPreservesPitch = (el: HTMLMediaElement, on: boolean) => {
   const media = el as HTMLMediaElement & { mozPreservesPitch?: boolean; webkitPreservesPitch?: boolean };
   media.preservesPitch = on;
@@ -67,6 +85,7 @@ export function useSlowCopies({
   const copiesRef = useRef<Map<string, Copy>>(new Map());
   const outputRef = useRef({ volume, isMuted });
   const prepareRef = useRef<(rate: number) => void>(() => {});
+  const audibleRef = useRef<AudibleOutput>(NOTHING_AUDIBLE);
   // A stable dependency: the parent builds a new object on every render.
   const copiesKey = copies && Object.keys(copies).length > 0 ? JSON.stringify(copies) : "";
 
@@ -275,6 +294,14 @@ export function useSlowCopies({
           });
       }
     };
+    audibleRef.current = {
+      heardTime: () =>
+        active && !active.el.paused && !active.el.seeking ? active.el.currentTime * activeRate : null,
+      silence: () => {
+        if (active) stop(active);
+      },
+    };
+
     const unlockEvents = needsTapToUnlock(navigator.userAgent, navigator.maxTouchPoints, navigator.platform)
       ? ["click", "touchend", "keydown"]
       : [];
@@ -294,6 +321,9 @@ export function useSlowCopies({
       setPreservesPitch(media, true);
       copiesRef.current = new Map();
       prepareRef.current = () => {};
+      audibleRef.current = NOTHING_AUDIBLE;
     };
   }, [isInitialized, wavesurfer, copiesKey]);
+
+  return audibleRef;
 }
