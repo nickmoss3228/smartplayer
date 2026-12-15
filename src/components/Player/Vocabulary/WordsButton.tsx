@@ -1,6 +1,6 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { IoChevronForward } from "react-icons/io5";
+import { PiHandTapBold } from "react-icons/pi";
 
 /** A thumbnail of what opens: three lines of dots with a word sitting in the middle one. */
 const PageGlyph = () => (
@@ -34,12 +34,13 @@ export const WordsButton: React.FC<{ total: number; learned: number; onOpen: () 
         <PageGlyph />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <b className="text-base font-bold leading-snug">{t("player.wordsTitle")}</b>
+        <b className="text-base font-bold leading-snug">{t("player.keyVocabulary")}</b>
         <span className="font-mono text-[11px] tracking-[0.04em] text-ink/65">
           {t("words.entryMeta", { total, count: learned })}
         </span>
       </span>
-      <IoChevronForward size={18} className="shrink-0 text-ink/55" aria-hidden="true" />
+      {/* A finger tapping, so the row reads as something to press, not a caption. */}
+      <PiHandTapBold size={22} className="words-button-tap shrink-0 text-ink/70" aria-hidden="true" />
     </button>
   );
 };

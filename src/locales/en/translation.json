@@ -1185,6 +1185,7 @@
     "retry": "Retry",
     "partOf": "part {{n}} of {{total}}",
     "wordsTitle": "Words in this part",
+    "keyVocabulary": "Key Vocabulary",
     "wordsKnown": "{{known}} of {{total}} known",
     "wordKnown": "known",
     "wholeComic": "Whole comic",
