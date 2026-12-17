@@ -46,10 +46,17 @@ const STEP_CONFIG: TourStepConfig[] = [
 ];
 
 // ─── First-use hints ──────────────────────────────────────────────────────────
-// One card per control, shown once, right after the learner first uses it
-// (text: guidedTour.hints.<key>). Not modal: the player keeps working
-// underneath, and a tap anywhere else puts the card away.
-type HintKey = "comics" | "speed" | "repeat" | "vocabulary" | "mic";
+// One card per control, shown once, after the learner first uses it (text:
+// guidedTour.hints.<key>). Not modal: the player keeps working underneath, and
+// a tap anywhere else puts the card away.
+//
+// Never while the audio plays: a card that pops up mid-phrase pulls the eyes
+// off the listening and used to sit right on the play button. A hint asked
+// for during playback waits until the player stops (pause, end of a phrase
+// round, end of the part), and a card that is up goes away when playback
+// starts. The play button marks itself data-playing="true" while it plays,
+// and data-tour-avoid, so no card is ever placed over it.
+type HintKey = "comics" | "speed" | "repeat" | "vocabulary" | "mic" | "sos";
 
 interface HintConfig {
   key: HintKey;
@@ -63,7 +70,22 @@ const HINTS: HintConfig[] = [
   { key: "repeat",     target: "tour-repeat",     side: "top" },
   { key: "vocabulary", target: "tour-vocabulary", side: "top" },
   { key: "mic",        target: "tour-mic",        side: "bottom" },
+  { key: "sos",        target: "tour-sos",        side: "top" },
 ];
+
+/** Something in the player is playing right now (see the note above). */
+const playerIsPlaying = () => document.querySelector('[data-playing="true"]') !== null;
+
+/** What a card must never cover: the play button, wherever it is laid out. */
+function measureAvoid(): SpotRect[] {
+  return Array.from(document.querySelectorAll<HTMLElement>("[data-tour-avoid]"))
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => ({ x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12 }));
+}
+
+const intersects = (a: { left: number; top: number; w: number; h: number }, b: SpotRect) =>
+  a.left < b.x + b.w && a.left + a.w > b.x && a.top < b.y + b.h && a.top + a.h > b.y;
 
 // Long enough for what the tap opened (the comic viewer, the word sheet) to be
 // on screen, so the card is placed against what is actually there.
@@ -136,6 +158,7 @@ function resolveLayout(
   vw: number,
   vh: number,
   cardH: number,
+  avoid: SpotRect[] = [],
 ): Layout {
   const width   = Math.min(TIP_WIDTH, vw - TIP_MARGIN * 2);
   const maxLeft = Math.max(TIP_MARGIN, vw - width - TIP_MARGIN);
@@ -170,7 +193,12 @@ function resolveLayout(
   const order: Side[] = preferred === "top"
     ? ["top", "bottom", "right", "left"]
     : ["bottom", "top", "right", "left"];
-  const side = order.find((s) => onScreen(spots[s]));
+  // A side that would cover the play button loses to any side that doesn't.
+  const clear = (s: Side) =>
+    !avoid.some((a) => intersects({ ...spots[s], w: width, h: cardH }, a));
+  const side =
+    order.find((s) => onScreen(spots[s]) && clear(s)) ??
+    order.find((s) => onScreen(spots[s]));
 
   if (side) {
     const { left, top } = spots[side];
@@ -241,6 +269,8 @@ function FirstUseHints() {
   const cardRef = useRef<HTMLDivElement>(null);
 
   const close = useCallback(() => setHint(null), []);
+  // A hint asked for while the audio plays, shown at the next stop.
+  const pending = useRef<{ cfg: HintConfig; el: HTMLElement } | null>(null);
 
   // Listen for the first use of each control. Capture phase, so a control that
   // stops propagation still counts; nothing is prevented, the tap does what it
@@ -254,16 +284,42 @@ function FirstUseHints() {
       if (!el || !target?.closest(CONTROL)) return;
       const cfg = HINTS.find((h) => h.target === el.dataset.tour);
       if (!cfg || readSeenHints().has(cfg.key)) return;
-      // Seen the moment it is shown: ignoring it is an answer too.
-      markHintSeen(cfg.key);
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => setHint({ cfg, el }), HINT_DELAY_MS);
+      timer = window.setTimeout(() => {
+        if (playerIsPlaying()) {
+          pending.current = { cfg, el };
+          return;
+        }
+        // Seen the moment it is shown: ignoring it is an answer too.
+        markHintSeen(cfg.key);
+        setHint({ cfg, el });
+      }, HINT_DELAY_MS);
     };
     document.addEventListener("click", onClick, true);
     return () => {
       document.removeEventListener("click", onClick, true);
       window.clearTimeout(timer);
     };
+  }, []);
+
+  // Playback state: show a waiting hint once the player stops, and put a card
+  // away as soon as playback starts. Polled, because the playing flag lives in
+  // the player's own state and an attribute check is all this needs.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const playing = playerIsPlaying();
+      if (playing) {
+        setHint((h) => (h ? null : h));
+        return;
+      }
+      const next = pending.current;
+      if (!next) return;
+      pending.current = null;
+      if (readSeenHints().has(next.cfg.key)) return;
+      markHintSeen(next.cfg.key);
+      setHint({ cfg: next.cfg, el: next.el });
+    }, 300);
+    return () => window.clearInterval(id);
   }, []);
 
   // Follow the control while the card is up (it can scroll or re-layout).
@@ -310,7 +366,7 @@ function FirstUseHints() {
   if (!hint) return null;
 
   const title = t(`guidedTour.hints.${hint.cfg.key}.title`);
-  const layout = resolveLayout(rect, hint.cfg.side, vp.w, vp.h, cardH);
+  const layout = resolveLayout(rect, hint.cfg.side, vp.w, vp.h, cardH, measureAvoid());
   const arrowStyle = arrowStyleFor(layout);
 
   return createPortal(

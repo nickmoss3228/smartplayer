@@ -381,8 +381,19 @@ export const userLearnedWord = pgTable(
     // (config/vocabKeys.js is the server's snapshot of them).
     word: text().notNull(),
     learnedAt: ts("learned_at").notNull().defaultNow(),
+    // Spaced repetition (helpers/vocabReview.js): a learned word comes back
+    // after 1, 3 and 7 days. review_stage counts the reviews passed in a row
+    // (0..3; 3 = mastered, never due again); next_review_at is when the next
+    // one is due, null once mastered. A miss sends the word back to stage 0.
+    reviewStage: integer("review_stage").notNull().default(0),
+    nextReviewAt: ts("next_review_at").default(sql`now() + interval '1 day'`),
+    reviewedAt: ts("reviewed_at"),
   },
-  (t) => [primaryKey({ columns: [t.userId, t.word] })],
+  (t) => [
+    primaryKey({ columns: [t.userId, t.word] }),
+    index("user_learned_word_due_idx").on(t.userId, t.nextReviewAt),
+    check("user_learned_word_stage_range", sql`${t.reviewStage} BETWEEN 0 AND 3`),
+  ],
 );
 
 // ── user_vocab_bookmark ─────────────────────────────────────────────────────
@@ -869,6 +880,29 @@ export const partMarkers = pgTable(
   (t) => [
     primaryKey({ columns: [t.difficulty, t.storyId, t.partNumber] }),
     check("part_markers_difficulty_valid", oneOfRequired("difficulty", DIFFICULTIES)),
+  ],
+);
+
+// ── part_phrases ────────────────────────────────────────────────────────────
+//
+// The text of each phrase (marker to marker) of a part, from
+// scripts/alignPhrases.py: the official transcript, split where the markers
+// split the audio. Read by the gap-fill exercise (helpers/gapFill.js). Keyed by
+// identity like part_markers, not by story_part row, so saving a story in the
+// Story Builder (which rewrites its parts) keeps it.
+
+export const partPhrases = pgTable(
+  "part_phrases",
+  {
+    difficulty: text().notNull(),
+    storyId: text("story_id").notNull(),
+    partNumber: integer("part_number").notNull(),
+    phrases: jsonb("phrases").$type<{ n: number; start: number; text: string }[]>().notNull().default([]),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.difficulty, t.storyId, t.partNumber] }),
+    check("part_phrases_difficulty_valid", oneOfRequired("difficulty", DIFFICULTIES)),
   ],
 );
 

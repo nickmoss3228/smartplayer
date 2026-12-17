@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { IoBookmark, IoBookmarkOutline, IoCheckmark, IoChevronForward, IoClose, IoRefresh } from "react-icons/io5";
 import type { TextShape } from "../../../services/storyServices";
 import { shapeFor, type WindowWord } from "../../../modules/vocab/textShape";
+import { englishSpelling } from "../../../modules/vocab/spelling";
 import { useVocabBookmarks } from "../../../modules/vocab/vocabBookmarks";
 import { useWordLook, type WordLook } from "../../../modules/vocab/wordLook";
 import { JarIcon } from "../../../modules/vocab/JarIcon";
@@ -187,7 +188,15 @@ export const WordWindow: React.FC<WordWindowProps> = ({
             ))}
           </span>
         )}
-        {word.word}
+        {isLearned && englishSpelling(word.audioKey) ? (
+          // Proven words show how they are written: English first, Russian beside it.
+          <>
+            <span className="font-bold">{englishSpelling(word.audioKey)}</span>
+            <span className="text-[12.5px] font-normal opacity-70">{word.word}</span>
+          </>
+        ) : (
+          word.word
+        )}
         {isLearned && (
           <span className={`grid h-[15px] w-[15px] place-items-center rounded-full ${on ? L.tickOn : L.tick}`}>
             <IoCheckmark size={10} aria-hidden="true" />
@@ -355,7 +364,14 @@ export const WordWindow: React.FC<WordWindowProps> = ({
                 {learned(selectedWord.key) ? t("words.stateLearned") : t("words.stateNew")}
                 {selectedWord.phrasal ? ` · ${t("words.statePhrasal")}` : ""}
               </span>
-              <b className="truncate text-lg font-extrabold">{selectedWord.word}</b>
+              {learned(selectedWord.key) && englishSpelling(selectedWord.audioKey) ? (
+                <>
+                  <b className="truncate text-lg font-extrabold">{englishSpelling(selectedWord.audioKey)}</b>
+                  <span className={`truncate text-[13px] ${L.dim}`}>{selectedWord.word}</span>
+                </>
+              ) : (
+                <b className="truncate text-lg font-extrabold">{selectedWord.word}</b>
+              )}
             </div>
             <div className="flex shrink-0 gap-1.5">
               <button

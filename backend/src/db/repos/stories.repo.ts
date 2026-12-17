@@ -24,6 +24,7 @@ import { db } from "../client.js";
 import { newId } from "../ids.js";
 import {
   partMarkers,
+  partPhrases,
   story,
   storyPart,
   storyPartMarker,
@@ -648,6 +649,72 @@ export async function recallMarkers(
     .where(and(eq(partMarkers.difficulty, difficulty), eq(partMarkers.storyId, storyId)));
 
   return Object.fromEntries(rows.map((r) => [r.partNumber, r.timeMarkers]));
+}
+
+// ── part_phrases ────────────────────────────────────────────────────────────
+
+export interface PartPhrase {
+  n: number;
+  start: number;
+  text: string;
+}
+
+/** The aligned text of each phrase of a part (scripts/alignPhrases.py), or []. */
+export async function partPhraseList(
+  difficulty: Difficulty,
+  storyId: string,
+  partNumber: number,
+  tx: Tx = db(),
+): Promise<PartPhrase[]> {
+  const [row] = await tx
+    .select({ phrases: partPhrases.phrases })
+    .from(partPhrases)
+    .where(
+      and(
+        eq(partPhrases.difficulty, difficulty),
+        eq(partPhrases.storyId, storyId),
+        eq(partPhrases.partNumber, partNumber),
+      ),
+    );
+  return row?.phrases ?? [];
+}
+
+export async function savePartPhrases(
+  difficulty: Difficulty,
+  storyId: string,
+  partNumber: number,
+  phrases: readonly PartPhrase[],
+  tx: Tx = db(),
+): Promise<void> {
+  await tx
+    .insert(partPhrases)
+    .values({ difficulty, storyId, partNumber, phrases: [...phrases] })
+    .onConflictDoUpdate({
+      target: [partPhrases.difficulty, partPhrases.storyId, partPhrases.partNumber],
+      set: { phrases: [...phrases], updatedAt: new Date() },
+    });
+}
+
+/** The vocabulary words of one part: the English key and the Russian. */
+export async function partVocabWords(
+  difficulty: Difficulty,
+  storyId: string,
+  partNumber: number,
+  tx: Tx = db(),
+): Promise<{ key: string; word: string }[]> {
+  return tx
+    .select({ key: storyPartVocab.audioKey, word: storyPartVocab.word })
+    .from(storyPartVocab)
+    .innerJoin(storyPart, eq(storyPart.id, storyPartVocab.partPk))
+    .innerJoin(story, eq(story.id, storyPart.storyPk))
+    .where(
+      and(
+        eq(story.difficulty, difficulty),
+        eq(story.storyId, storyId),
+        eq(storyPart.partNumber, partNumber),
+      ),
+    )
+    .orderBy(storyPartVocab.kind, storyPartVocab.ordinal);
 }
 
 // ── story_visibility ────────────────────────────────────────────────────────

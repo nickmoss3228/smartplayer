@@ -40,6 +40,17 @@ export const PHRASE_REPEAT_MILK = {
 // 400 a day.
 export const PHRASE_REPEAT_DAILY_MILK_CAP = 400;
 
+// ── Spaced repetition of the копилка (helpers/vocabReview.js) ───────────────
+// A learned word comes back after 1, 3 and 7 days. A review answered right pays
+// milk by how far along the word is; the 7-day review (the word is mastered)
+// pays the most. Every VOCAB_MASTERED_PER_ICE_CREAM mastered words also pay an
+// ice-cream (the user's ask, 2026-12-16: "if they repeat them after 7 days,
+// give more milk or even ice-cream"). A miss pays nothing and the word starts
+// over. Each word pays at most once per stage, so the total is bounded by the
+// learned words, which the vocab game already limits. Placeholder numbers.
+export const VOCAB_REVIEW_MILK = Object.freeze({ 1: 1, 2: 2, 3: 4 });
+export const VOCAB_MASTERED_PER_ICE_CREAM = 10;
+
 // ── Surprise rewards (helpers/surpriseRewards.js) ───────────────────────────
 // Variable rewards on top of the fixed ones above, never instead of them: the
 // base payout is always paid, the surprise only ever adds. Nothing is spent to

@@ -276,8 +276,25 @@ describe("guest progress migration", () => {
 
     const story = await api("GET", "/api/progress/story/easy/leo", { token: u.token });
     assert.deepEqual(story.body.completedParts, [1]);
-    // Migration never pays: guest results were not earned under an account.
-    assert.equal((await userRow(u.id)).bitAward, 0);
+    // The valid pass pays the quiz milk, like a signed-in pass; the forged
+    // entries pay nothing.
+    assert.equal((await userRow(u.id)).bitAward, QUIZ_PASS_BITAWARD);
+
+    // Sending the same guest results again pays nothing: a part pays once.
+    const again = await api("POST", "/api/progress/migrate-guest", {
+      token: u.token,
+      body: {
+        stories: [
+          {
+            difficulty: "easy",
+            storyId: "leo",
+            results: [{ partNumber: 1, correctAnswers: 5, totalQuestions: 5 }],
+          },
+        ],
+      },
+    });
+    assert.equal(again.status, 200);
+    assert.equal((await userRow(u.id)).bitAward, QUIZ_PASS_BITAWARD);
   });
 
   // Logging into an EXISTING account after listening as a guest: the guest's
@@ -316,7 +333,13 @@ describe("guest progress migration", () => {
     const story = await api("GET", "/api/progress/story/easy/leo", { token: u.token });
     assert.deepEqual(story.body.completedParts, [1, 2, 3]);
     assert.equal(story.body.currentPart, 4);
-    assert.equal((await userRow(u.id)).bitAward, paidBefore, "migration never pays");
+    // Only the part the account had not passed yet (3) pays; the guest's
+    // fail on part 1 neither pays nor takes anything back.
+    assert.equal(
+      (await userRow(u.id)).bitAward,
+      paidBefore + QUIZ_PASS_BITAWARD,
+      "only a first pass pays",
+    );
   });
 
   it("refuses non-array input", async () => {

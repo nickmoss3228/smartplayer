@@ -41,6 +41,8 @@ import {
   setSkinTone,
   setCharacterLook,
 } from "../controllers/progress.controller.js";
+import { getVocabReview, submitVocabReview } from "../controllers/vocabReview.controller.js";
+import { getGapFill } from "../controllers/gapFill.controller.js";
 import {
   getSchool,
   getPlayerSchool,
@@ -74,6 +76,11 @@ router.post("/progress/vocab-lookup",              optionalAuth, vocabLookupLimi
 // Limiters sit AFTER authenticateToken so they can key by user id — see the
 // byUser note in middleware/rateLimit.js.
 router.post("/progress/vocab-complete",            authenticateToken, vocabCompleteLimiter, completeVocabQuiz);
+// Spaced repetition of the копилка (controllers/vocabReview.controller.js).
+router.get("/progress/vocab-review",               authenticateToken, getVocabReview);
+router.post("/progress/vocab-review",              authenticateToken, vocabCompleteLimiter, submitVocabReview);
+// Gap-fill of a passed part (controllers/gapFill.controller.js).
+router.get("/progress/gap-fill/:difficulty/:storyId/:partNumber", authenticateToken, getGapFill);
 router.post("/progress/complete",                  authenticateToken, quizCompleteLimiter, completeLevel);
 router.post("/progress/migrate-guest",             authenticateToken, migrateGuestLimiter, migrateGuestProgress);
 router.patch("/progress/listening-time",           authenticateToken, syncListeningTime);

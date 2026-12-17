@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { IoChevronForward, IoPlay } from 'react-icons/io5';
 import MilkGlass from '../Levels/MilkGlass';
 import { themes } from '../../modules/levelprogress/themes.levelprogress';
-import { buttonPrimary } from '../ui/buttonStyles';
+import { buttonPrimary, buttonSecondary } from '../ui/buttonStyles';
 import { CURRENCIES } from '../../config/currencies';
 import { useWallet } from '../../context/WalletContext';
 import { saveLastLevel, type LevelId } from '../../services/lastLevel';
@@ -19,7 +19,8 @@ import { saveShelfBack } from '../../services/shelfBack';
 import type { ContinueTarget, StartedStory } from '../../modules/hub/hubData';
 import type { OverviewData } from '../../types/Dashboard';
 import type { SchoolState } from '../../services/schoolServices';
-import { useContinueComic } from './useHubData';
+import { formatPartList } from '../../modules/hub/remainingParts';
+import { useContinueComic, usePartTitles } from './useHubData';
 import stockSchool from '../../assets/landing/f-school.webp';
 
 const card = 'bg-white rounded-card border border-line';
@@ -97,7 +98,62 @@ export const ContinueCard = ({ target, loading }: { target: ContinueTarget | nul
     );
   }
 
-  return <ContinueHero target={target} />;
+  if (target.skipped.length === 0) return <ContinueHero target={target} />;
+
+  return (
+    <div className="flex h-full flex-col gap-3">
+      <div className="flex-1">
+        <ContinueHero target={target} />
+      </div>
+      <SkippedParts target={target} />
+    </div>
+  );
+};
+
+/**
+ * Under the hero, when the part last opened is passed but earlier ones were
+ * left behind: which of them to listen to, plus the normal next part as the
+ * one filled button.
+ */
+const SkippedParts = ({ target }: { target: ContinueTarget }) => {
+  const { t, i18n } = useTranslation();
+  const titles = usePartTitles(target, true);
+  const href = (part: number) => `/levels/${target.difficulty}/${target.storyId}/${part}`;
+  // With no part after the passed one, the hero points at the first skipped part.
+  const next = target.skipped.includes(target.part) ? null : target.part;
+
+  return (
+    <div className={`${card} p-4 sm:p-5`}>
+      <p className="m-0 text-[15px] font-semibold text-ink">
+        {t('skippedParts.prompt', {
+          count: target.skipped.length,
+          parts: formatPartList(target.skipped, i18n.language),
+        })}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {next !== null && (
+          <Link to={href(next)} onClick={() => saveLastLevel(target.difficulty)} className={`${buttonPrimary} w-full sm:w-auto`}>
+            {t('skippedParts.next', { part: next })}
+            {titles[next] ? ` · ${titles[next]}` : ''}
+            <IoChevronForward className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        )}
+        {target.skipped.map((part) => (
+          <Link
+            key={part}
+            to={href(part)}
+            onClick={() => saveLastLevel(target.difficulty)}
+            className={`${buttonSecondary} min-w-0 max-w-full`}
+          >
+            <span className="truncate">
+              {t('skippedParts.part', { part })}
+              {titles[part] ? ` · ${titles[part]}` : ''}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
 };
 
 /**
@@ -164,6 +220,25 @@ const ContinueHero = ({ target }: { target: ContinueTarget }) => {
           <IoPlay className="ml-0.5 h-5 w-5 sm:h-6 sm:w-6" />
         </span>
       </span>
+    </Link>
+  );
+};
+
+// ── Words due for review ─────────────────────────────────────────────────────
+
+export const ReviewDueCard = ({ due }: { due: number }) => {
+  const { t } = useTranslation();
+  return (
+    <Link
+      to="/review"
+      className={`${card} flex items-center justify-between gap-3 px-4 py-3.5 no-underline hover:border-line-strong transition-colors
+        focus-visible:outline-2 focus-visible:outline-signal`}
+    >
+      <span className="min-w-0">
+        <span className={`block ${eyebrow}`}>{t('review.eyebrow')}</span>
+        <span className="mt-1 block text-[17px] font-extrabold text-ink">{t('review.entryDue', { count: due })}</span>
+      </span>
+      <IoChevronForward size={18} aria-hidden="true" className="flex-none text-muted" />
     </Link>
   );
 };

@@ -4,6 +4,7 @@ import { IoCheckmark, IoDocumentTextOutline, IoListOutline, IoVolumeHigh } from 
 import type { TextShape } from "../../../services/storyServices";
 import type { WindowWord } from "../../../modules/vocab/textShape";
 import { useRailView } from "../../../modules/vocab/railView";
+import { englishSpelling } from "../../../modules/vocab/spelling";
 import { useWordClip } from "./useWordClip";
 import { WordWindow } from "./WordWindow";
 
@@ -26,6 +27,7 @@ interface WordRowProps extends RailWord {
 const WordRow: React.FC<WordRowProps> = React.memo(({ word, audioKey, audioUrl, onPlay, volume, isLearned }) => {
   const { t } = useTranslation();
   const { isPlaying, toggle } = useWordClip({ word, audioKey, audioUrl, onPlay, volume });
+  const spelled = isLearned ? englishSpelling(audioKey) : null;
 
   return (
     <button
@@ -38,7 +40,15 @@ const WordRow: React.FC<WordRowProps> = React.memo(({ word, audioKey, audioUrl, 
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/15" aria-hidden="true">
         <IoVolumeHigh size={14} />
       </span>
-      <span className="min-w-0 flex-1 leading-snug">{word}</span>
+      {spelled ? (
+        // Proven words show how they are written: English first, Russian under it.
+        <span className="min-w-0 flex-1 leading-snug">
+          <span className="block font-bold">{spelled}</span>
+          <span className="block text-xs font-normal text-white/75">{word}</span>
+        </span>
+      ) : (
+        <span className="min-w-0 flex-1 leading-snug">{word}</span>
+      )}
       {isLearned && (
         // White, not the app's success green: on the easy level's green
         // gradient a green tick all but disappears.

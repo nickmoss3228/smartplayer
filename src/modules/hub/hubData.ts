@@ -7,6 +7,7 @@
 
 import type { DetailedProgressMap, Difficulty, OverviewData, StoryOverview } from '../../types/Dashboard';
 import { lastPlayedTitle, type LastPlayed } from '../../services/lastPlayed';
+import { nextUndonePart, skippedParts } from './remainingParts';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard'];
 
@@ -16,6 +17,11 @@ export interface ContinueTarget {
   part: number;
   totalParts: number | null;
   completedParts: number[];
+  /**
+   * Earlier parts left undone when the part last opened is already passed:
+   * the card asks which of them to listen to. Empty otherwise.
+   */
+  skipped: number[];
   title: string;
   href: string;
   source: 'device' | 'server' | 'start';
@@ -154,12 +160,18 @@ function deviceCandidate(lp: LastPlayed | null, overview: OverviewData | null) {
   if (!lp || !isDifficulty(lp.difficulty)) return null;
   const story = findStory(overview, lp.difficulty, lp.storySlug);
   let part = lp.part;
+  let skipped: number[] = [];
   if (story) {
     const next = lowestUndone(story);
     if (next === null) return null;
-    if (doneOf(story).includes(part)) part = next;
+    if (doneOf(story).includes(part)) {
+      // Passed already. Parts left behind before it are offered as a choice,
+      // next to the part after it (or on their own when it is the last).
+      skipped = skippedParts(doneOf(story), Math.min(part, totalOf(story)));
+      part = skipped.length ? (nextUndonePart(doneOf(story), part, totalOf(story)) ?? skipped[0]) : next;
+    }
   }
-  return { difficulty: lp.difficulty, storyId: lp.storySlug, part, story };
+  return { difficulty: lp.difficulty, storyId: lp.storySlug, part, story, skipped };
 }
 
 export function pickContinue(args: {
@@ -175,7 +187,7 @@ export function pickContinue(args: {
   const device = deviceCandidate(lastPlayed, overview);
 
   const build = (
-    c: { difficulty: Difficulty; storyId: string; part: number },
+    c: { difficulty: Difficulty; storyId: string; part: number; skipped?: number[] },
     source: ContinueTarget['source'],
   ): ContinueTarget => {
     const story = findStory(overview, c.difficulty, c.storyId);
@@ -189,6 +201,7 @@ export function pickContinue(args: {
       part: c.part,
       totalParts: story ? totalOf(story) : null,
       completedParts: story ? doneOf(story) : [],
+      skipped: c.skipped ?? [],
       title,
       href: playerHref(c.difficulty, c.storyId, c.part),
       source,

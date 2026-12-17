@@ -31,6 +31,9 @@ import { resolveStory, findResolvedTrack, withLocalizedTitles } from "../modules
 import { useAppLocale } from "../types/storyGroups";
 import { useVocabAudio } from "../components/Player/hooks/useVocabAudio";
 import { WordBoard } from "../components/Player/Vocabulary/WordBoard";
+import { DictationBoard } from "../components/Player/Vocabulary/DictationBoard";
+import { GapFillBoard } from "../components/Player/Vocabulary/GapFillBoard";
+import { fetchGapFill, type GapFillItem } from "../services/gapFillServices";
 import { wordKey, type WindowWord } from "../modules/vocab/textShape";
 import { PanelQuiz } from "../components/Player/PanelQuiz/PanelQuiz";
 import {
@@ -55,6 +58,7 @@ import { getGuestStoryProgress, saveGuestQuizResult } from "../services/guestPro
 import { fetchQuizQuestions } from "../services/quizServices";
 import { preloadAudio } from "../services/preload";
 import { QuizQuestion } from "../types/Quiz";
+import { formatPartList, skippedParts } from "../modules/hub/remainingParts";
 
 // Whether a track's «Практика» button (the quiz and the practice games) stays
 // unlocked persists across visits (not just the current session) once the
@@ -99,7 +103,7 @@ const Player = React.memo(() => {
   const { owns, entitlementsLoading } = useEntitlements();
   const { setWalletDirect, announceBonus } = useWallet();
   const [searchParams] = useSearchParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const locale = useAppLocale();
 
   const {
@@ -144,7 +148,7 @@ const Player = React.memo(() => {
   // Bumped when progress kept in this browser changes (a guest's quiz, the
   // comic game), so the ticks in the practice window are read again.
   const [localProgressTick, setLocalProgressTick] = useState(0);
-  const [, setQuizResults] = useState<QuizResults | null>(null);
+  const [quizResults, setQuizResults] = useState<QuizResults | null>(null);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestion[] | null>(null);
   const [quizLoading, setQuizLoading] = useState(false);
   const [quizLoadError, setQuizLoadError] = useState(false);
@@ -511,6 +515,8 @@ const Player = React.memo(() => {
   );
 
   const [showVocabQuiz, setShowVocabQuiz] = useState(false);
+  const [showDictation, setShowDictation] = useState(false);
+  const [showGapFill, setShowGapFill] = useState(false);
   const { playVocabWord } = useVocabAudio(String(audioTrack.id));
 
   const resolvedTrack = useMemo(
@@ -575,13 +581,32 @@ const Player = React.memo(() => {
   const partAlreadyPassedRef = useRef(partAlreadyPassed);
   partAlreadyPassedRef.current = partAlreadyPassed;
 
+  // «Пропуски» is open only once the part is passed, and only to an account.
+  // partAlreadyPassed flips on a pass in this session, which fetches again.
+  const [gapFillItems, setGapFillItems] = useState<GapFillItem[]>([]);
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!user || !token || !partAlreadyPassed) {
+      setGapFillItems([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const items = await fetchGapFill(token, difficulty, String(resolvedStorySlug), level);
+      if (!cancelled) setGapFillItems(items);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, partAlreadyPassed, difficulty, resolvedStorySlug, level]);
+
   // ── «Повтори за мной» ─────────────────────────────────────────────────
   // After each sentence the player waits for the student to say it back —
   // listening through the microphone, or for a fixed time without one — and
   // only then plays the next. Any part with sentence markers, any level.
   // What they said is kept for «Послушай себя» in the practice window.
   const isPlaying = useAppSelector((state) => state.player.isPlaying);
-  const playerVisible = !showQuiz && !showVocabQuiz && !(showPanelQuiz && panelQuiz) && !showReplay;
+  const playerVisible = !showQuiz && !showVocabQuiz && !showDictation && !showGapFill && !(showPanelQuiz && panelQuiz) && !showReplay;
   const canRepeat = (audioTrack.timeMarkers?.length ?? 0) > 0;
   const repeat = useRepeatMode({
     isPlaying,
@@ -632,6 +657,10 @@ const Player = React.memo(() => {
         done: allVocabWords.every((w) => learnedWords.has((w.audioKey ?? w.word).toLowerCase())),
       });
     }
+    // «Диктант» asks the same words, but only those with a clip to hear.
+    const dictationCount = boardWords.filter((w) => w.audioUrl).length;
+    if (dictationCount >= 4) options.push({ kind: "dictation", count: dictationCount, done: false });
+    if (gapFillItems.length > 0) options.push({ kind: "gapFill", count: gapFillItems.length, done: false });
     if (comicQuestions > 0) {
       options.push({
         kind: "comic",
@@ -644,10 +673,34 @@ const Player = React.memo(() => {
     // localProgressTick is not read inside: it is the signal to read this
     // browser's storage again after the guest quiz or the comic game wrote to it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quizCount, completedParts, allVocabWords, learnedWords, comicQuestions, difficulty, resolvedStorySlug, level, localProgressTick, repeat.takeCount]);
+  }, [quizCount, completedParts, allVocabWords, boardWords, learnedWords, gapFillItems, comicQuestions, difficulty, resolvedStorySlug, level, localProgressTick, repeat.takeCount]);
 
   const practiceKinds = useMemo(() => practiceOptions.map((o) => o.kind), [practiceOptions]);
   const practicesDone = practiceOptions.filter((o) => o.done).length;
+
+  // Earlier parts of this story not passed yet, offered after the quiz and in
+  // the practice window as «which one next?». Guests' come from this browser.
+  const skipped = useMemo(
+    () =>
+      skippedParts(
+        completedParts ?? getGuestStoryProgress(difficulty, resolvedStorySlug).completedParts,
+        level,
+      ).filter((p) => p <= audioTracks.length),
+    // localProgressTick: the guest's storage was written again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [completedParts, difficulty, resolvedStorySlug, level, audioTracks.length, localProgressTick],
+  );
+  const skippedOptions = useMemo(
+    () => skipped.map((part) => ({ part, title: audioTracks.find((tr) => tr.id === String(part))?.title })),
+    [skipped, audioTracks],
+  );
+  const openSkippedPart = useCallback(
+    (part: number) => navigate(`/levels/${difficulty}/${resolvedStorySlug}/${part}`),
+    [navigate, difficulty, resolvedStorySlug],
+  );
+  const quizPassed = Boolean(
+    (completedParts ?? getGuestStoryProgress(difficulty, resolvedStorySlug).completedParts).includes(level),
+  );
 
   const openPractice = useCallback(() => setShowPractice(true), []);
   const closePractice = useCallback(() => setShowPractice(false), []);
@@ -655,8 +708,11 @@ const Player = React.memo(() => {
     setShowPractice(false);
     if (kind === "quiz") {
       setQuizRewardAvailable(!partAlreadyPassedRef.current);
+      setQuizResults(null);
       setShowQuiz(true);
     } else if (kind === "words") setShowVocabQuiz(true);
+    else if (kind === "dictation") setShowDictation(true);
+    else if (kind === "gapFill") setShowGapFill(true);
     else if (kind === "voice") setShowReplay(true);
     else setShowPanelQuiz(true);
   }, []);
@@ -759,7 +815,11 @@ const Player = React.memo(() => {
                   ? setShowQuiz(false)
                   : showVocabQuiz
                     ? setShowVocabQuiz(false)
-                    : showPanelQuiz
+                    : showDictation
+                      ? setShowDictation(false)
+                      : showGapFill
+                        ? setShowGapFill(false)
+                        : showPanelQuiz
                       ? setShowPanelQuiz(false)
                       : showReplay
                         ? setShowReplay(false)
@@ -899,6 +959,7 @@ const Player = React.memo(() => {
                   {quizLoadError ? t("player.quiz-load-error") : t("player.quiz-loading")}
                 </p>
               ) : (
+                <>
                 <Quiz
                   questions={quizQuestions}
                   difficulty={difficulty}
@@ -919,7 +980,40 @@ const Player = React.memo(() => {
                   }
                   isSubmitting={isSubmitting}
                   rewardAvailable={quizRewardAvailable}
+                  storyAudio={
+                    audioTrack.audio
+                      ? { src: audioTrack.audio, markers: (audioTrack.timeMarkers ?? []).map((m) => m.time) }
+                      : null
+                  }
                 />
+                {/* The quiz is off to the next part; the parts left behind
+                    before it stay one tap away. */}
+                {quizResults && quizPassed && skippedOptions.length > 0 && level < audioTracks.length && (
+                  <div className="mt-2 shrink-0 rounded-[3px] bg-white px-3 py-2.5 text-left shadow-sm ring-1 ring-black/5">
+                    <p className="text-xs font-semibold text-gray-700">
+                      {t("skippedParts.prompt", {
+                        count: skippedOptions.length,
+                        parts: formatPartList(skipped, i18n.language),
+                      })}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {skippedOptions.map(({ part, title }) => (
+                        <button
+                          key={part}
+                          type="button"
+                          onClick={() => openSkippedPart(part)}
+                          className="inline-flex max-w-full cursor-pointer items-center rounded-[3px] border border-gray-300 bg-transparent px-3 py-1.5 text-xs font-semibold text-gray-900 transition-colors hover:border-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+                        >
+                          <span className="truncate">
+                            {t("skippedParts.part", { part })}
+                            {title ? ` · ${title}` : ""}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                </>
               )}
             </div>
           ) : showVocabQuiz ? (
@@ -930,6 +1024,24 @@ const Player = React.memo(() => {
                 onClose={() => setShowVocabQuiz(false)}
                 onComplete={markLearned}
                 learnedWords={learnedWords}
+                eyebrow={t("words.eyebrow", { n: level })}
+              />
+            </div>
+          ) : showDictation ? (
+            <div className="flex-1 min-h-0 flex flex-col px-3 pb-3 md:px-0 md:pb-0">
+              <DictationBoard
+                words={boardWords}
+                onPlay={playVocabWordUnified}
+                onClose={() => setShowDictation(false)}
+                eyebrow={t("words.eyebrow", { n: level })}
+              />
+            </div>
+          ) : showGapFill && gapFillItems.length > 0 ? (
+            <div className="flex-1 min-h-0 flex flex-col px-3 pb-3 md:px-0 md:pb-0">
+              <GapFillBoard
+                items={gapFillItems}
+                audioSrc={audioTrack.audio}
+                onClose={() => setShowGapFill(false)}
                 eyebrow={t("words.eyebrow", { n: level })}
               />
             </div>
@@ -994,6 +1106,8 @@ const Player = React.memo(() => {
         <PracticeModal
           part={level}
           nextPart={level < audioTracks.length ? level + 1 : null}
+          skipped={skippedOptions}
+          onPickPart={openSkippedPart}
           options={practiceOptions}
           onPick={handlePickPractice}
           onClose={closePractice}

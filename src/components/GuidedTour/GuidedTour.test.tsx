@@ -141,6 +141,27 @@ describe('GuidedTour', () => {
       expect(dialog()).toBeNull();
     });
 
+    it('waits while the audio plays and shows the hint once it stops', () => {
+      mount();
+      const play = document.getElementById('play')!;
+      play.setAttribute('data-playing', 'true');
+      click(document.getElementById('speed')!);
+      advance(1500);
+      expect(dialog()).toBeNull();
+      expect(localStorage.getItem('playerHintsV1')).toBeNull();
+      play.setAttribute('data-playing', 'false');
+      advance(300);
+      expect(dialog()?.getAttribute('aria-label')).toBe('Почему три скорости?');
+    });
+
+    it('puts a card away when playback starts', () => {
+      showSpeedHint();
+      expect(dialog()).not.toBeNull();
+      document.getElementById('play')!.setAttribute('data-playing', 'true');
+      advance(300);
+      expect(dialog()).toBeNull();
+    });
+
     it('a pointerdown outside the card closes it, inside does not', () => {
       showSpeedHint();
       act(() => { dialog()!.dispatchEvent(new Event('pointerdown', { bubbles: true })); });

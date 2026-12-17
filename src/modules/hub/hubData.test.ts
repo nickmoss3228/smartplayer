@@ -142,6 +142,24 @@ describe('pickContinue', () => {
       expect(r).toMatchObject({ source: 'device', part: 3 });
     });
 
+    it('keeps the part last opened when it is not done, even with earlier ones skipped', () => {
+      const ov = mkOverview({ easy: [['leo', 6, [1]]] });
+      const r = pickContinue({ ...base, overview: ov, lastPlayed: lp({ part: 4 }) })!;
+      expect(r).toMatchObject({ part: 4, skipped: [] });
+    });
+
+    it('offers the skipped parts when the part last opened is passed', () => {
+      const ov = mkOverview({ easy: [['leo', 6, [1, 4]]] });
+      const r = pickContinue({ ...base, overview: ov, lastPlayed: lp({ part: 4 }) })!;
+      expect(r).toMatchObject({ source: 'device', part: 5, skipped: [2, 3] });
+    });
+
+    it('lists only the skipped parts when the passed part was the last', () => {
+      const ov = mkOverview({ easy: [['leo', 4, [1, 3, 4]]] });
+      const r = pickContinue({ ...base, overview: ov, lastPlayed: lp({ part: 4 }) })!;
+      expect(r).toMatchObject({ part: 2, skipped: [2] });
+    });
+
     it('has no device candidate when the story is fully done', () => {
       const done = mkOverview({ easy: [['leo', 2, [1, 2]], ['next', 2, []]] });
       const r = pickContinue({ ...base, overview: done, lastPlayed: lp() })!;
