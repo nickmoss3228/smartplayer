@@ -391,6 +391,72 @@ export async function learnedWordCount(userId: string, tx: Tx = db()): Promise<n
   return row?.n ?? 0;
 }
 
+// ── Spaced repetition (helpers/vocabReview.js) ─────────────────────────────
+
+export interface DueWord {
+  word: string;
+  stage: number;
+}
+
+/** Words due for review now, longest-waiting first. */
+export async function dueReviewWords(
+  userId: string,
+  now: Date,
+  limit: number,
+  tx: Tx = db(),
+): Promise<DueWord[]> {
+  return tx
+    .select({ word: userLearnedWord.word, stage: userLearnedWord.reviewStage })
+    .from(userLearnedWord)
+    .where(and(eq(userLearnedWord.userId, userId), sql`${userLearnedWord.nextReviewAt} <= ${now}`))
+    .orderBy(userLearnedWord.nextReviewAt, userLearnedWord.word)
+    .limit(limit);
+}
+
+/** How many are due now, when the next one is due, and how many are mastered. */
+export async function reviewSummary(userId: string, now: Date, tx: Tx = db()) {
+  const [row] = await tx
+    .select({
+      due: sql<number>`count(*) FILTER (WHERE ${userLearnedWord.nextReviewAt} <= ${now})`.mapWith(Number),
+      mastered: sql<number>`count(*) FILTER (WHERE ${userLearnedWord.reviewStage} = 3)`.mapWith(Number),
+      nextDueAt: sql<Date | null>`min(${userLearnedWord.nextReviewAt}) FILTER (WHERE ${userLearnedWord.nextReviewAt} > ${now})`,
+    })
+    .from(userLearnedWord)
+    .where(eq(userLearnedWord.userId, userId));
+  return {
+    due: row?.due ?? 0,
+    mastered: row?.mastered ?? 0,
+    nextDueAt: row?.nextDueAt ? new Date(row.nextDueAt) : null,
+  };
+}
+
+/**
+ * Record one review, only if the word is still due at the stage the caller
+ * saw. Returns false when it was not (already reviewed by a racing request,
+ * not due yet, not learned), so the caller pays nothing for it.
+ */
+export async function recordReview(
+  userId: string,
+  word: string,
+  fromStage: number,
+  to: { stage: number; nextReviewAt: Date | null },
+  now: Date,
+  tx: Tx = db(),
+): Promise<boolean> {
+  const result = await tx
+    .update(userLearnedWord)
+    .set({ reviewStage: to.stage, nextReviewAt: to.nextReviewAt, reviewedAt: now })
+    .where(
+      and(
+        eq(userLearnedWord.userId, userId),
+        eq(userLearnedWord.word, word),
+        eq(userLearnedWord.reviewStage, fromStage),
+        sql`${userLearnedWord.nextReviewAt} <= ${now}`,
+      ),
+    );
+  return (result.rowCount ?? 0) > 0;
+}
+
 // ── user_vocab_bookmark ─────────────────────────────────────────────────────
 
 /** Bookmarked word keys, newest first. */

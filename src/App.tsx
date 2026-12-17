@@ -49,6 +49,7 @@ const Players = lazy(() => import("./pages/Players"));
 const PlayerRoom = lazy(() => import("./pages/PlayerRoom"));
 const PenguinHouse = lazy(() => import("./pages/PenguinHouse"));
 const Kopilka = lazy(() => import("./pages/Kopilka"));
+const Review = lazy(() => import("./pages/Review"));
 const Onboarding = lazy(() => import("./modules/onboarding/OnboardingPage"));
 // The signed-in hub, behind HUB_ENABLED (config/features.ts).
 const Home = lazy(() => import("./pages/Home"));
@@ -205,6 +206,10 @@ function App() {
                 <Route
                   path="/players/:userId"
                   element={<ProtectedRoute><PlayerRoom /></ProtectedRoute>}
+                />
+                <Route
+                  path="/review"
+                  element={<ProtectedRoute><Review /></ProtectedRoute>}
                 />
 
 

@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IoCheckmark, IoChevronDown, IoClose, IoLockClosedOutline, IoPlay, IoRefresh, IoTimerOutline, IoVolumeHigh } from "react-icons/io5";
+import { IoCheckmark, IoChevronDown, IoClose, IoEarOutline, IoLockClosedOutline, IoPlay, IoRefresh, IoTimerOutline, IoVolumeHigh } from "react-icons/io5";
 import { QuizProps } from "../../types/Quiz";
 import { useQuestionAudio } from "./useQuestionAudio";
+import { segmentFor, usePhraseReplay } from "./usePhraseReplay";
 import QuizConfetti from "./QuizConfetti";
 import QuizPenguin from "./QuizPenguin";
 import { playFanfare } from "../../utils/soundEffects";
@@ -63,6 +64,7 @@ const Quiz: React.FC<QuizProps> = ({
   rewardAvailable = true,
   autoPlay = true,
   checkAnswer,
+  storyAudio = null,
 }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -98,6 +100,15 @@ const Quiz: React.FC<QuizProps> = ({
   const hasAudio = Boolean(question?.audio?.fast);
   const locked = hasAudio && !audio.heard && !current;
 
+  // After a miss: the phrase of the story where the answer was said.
+  const replay = usePhraseReplay(storyAudio?.src);
+  const segment = storyAudio ? segmentFor(question?.referenceTime, storyAudio.markers) : null;
+  const replaySegment = () => {
+    if (!segment) return;
+    audio.stop();
+    replay.play(segment);
+  };
+
   // Each question plays by itself as it appears. The quiz is opened by a tap,
   // so the browser allows it; where it does not, the button waits for one.
   // With autoPlay off — a quiz that is simply on the page, like the landing's —
@@ -129,8 +140,10 @@ const Quiz: React.FC<QuizProps> = ({
     return () => cancelAnimationFrame(frame);
   }, [audioPlaying, audioHeard, audioProgress, current]);
 
+  const stopReplay = replay.stop;
   const advance = useCallback(() => {
     if (!current) return;
+    stopReplay();
     const all = [...answers, current];
     setAnswers(all);
     setCurrent(null);
@@ -145,7 +158,7 @@ const Quiz: React.FC<QuizProps> = ({
       totalQuestions: total,
       answers: all.map((a) => a.picked),
     });
-  }, [current, answers, index, total, onQuizComplete]);
+  }, [current, answers, index, total, onQuizComplete, stopReplay]);
 
   // A right answer moves on by itself.
   const advanceRef = useRef(advance);
@@ -186,6 +199,9 @@ const Quiz: React.FC<QuizProps> = ({
     setChecking(false);
     setCurrent(result);
     onAnswerResult?.(result.correct, index);
+    // A miss plays the phrase with the answer once, by itself: the tap that
+    // answered lets the browser start it.
+    if (!result.correct && segment) replay.play(segment);
   };
 
   const restart = () => {
@@ -556,10 +572,22 @@ const Quiz: React.FC<QuizProps> = ({
                 <span className="text-[13px] text-panel-dim">{last ? t("quiz.lastQuestion") : t("quiz.nextSoon")}</span>
               </>
             ) : (
-              <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold text-red-300">
-                <IoClose size={18} aria-hidden="true" />
-                {rightOption !== undefined ? t("quiz.wrongMarked") : t("quiz.wrong")}
-              </span>
+              <>
+                <span className="flex items-center gap-1.5 text-[15.5px] font-extrabold text-red-300">
+                  <IoClose size={18} aria-hidden="true" />
+                  {rightOption !== undefined ? t("quiz.wrongMarked") : t("quiz.wrong")}
+                </span>
+                {segment && (
+                  <button
+                    type="button"
+                    onClick={replaySegment}
+                    className="flex w-fit items-center gap-1.5 text-left text-[13px] font-semibold text-panel-text underline decoration-panel-dim underline-offset-4 hover:decoration-panel-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+                  >
+                    <IoEarOutline size={15} aria-hidden="true" />
+                    {replay.playing ? t("quiz.replay.playing") : t("quiz.replay.button")}
+                  </button>
+                )}
+              </>
             )}
           </div>
           <button type="button" onClick={advance} disabled={!current} className={`${primaryOnInk} min-h-11 shrink-0 px-4 text-sm`}>

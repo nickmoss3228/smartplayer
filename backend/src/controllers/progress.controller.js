@@ -431,6 +431,12 @@ export async function migrateGuestProgress(req, res) {
 
         if (!isValid) continue; // skip anything out of trial bounds or malformed
 
+        // A quiz passed as a guest pays the same milk as one passed signed in,
+        // once per part (firstPass), so a new account doesn't start at zero
+        // with a hungry penguin after the guest already earned it. The score
+        // is the browser's claim, which is why there is no surprise bonus
+        // here and why it is bounded to the parts a guest can open in full:
+        // at most a few quizzes' worth per story, paid once.
         await applyLevelCompletion({
           userId,
           difficulty,
@@ -439,6 +445,11 @@ export async function migrateGuestProgress(req, res) {
           correctAnswers,
           totalQuestions,
           storyMeta,
+          inTransaction: async (tx, { isCompleted: passed, firstPass }) => {
+            if (!passed || !firstPass) return {};
+            await awardCurrency(userId, { bitAward: QUIZ_PASS_BITAWARD }, tx);
+            return {};
+          },
         });
       }
     }

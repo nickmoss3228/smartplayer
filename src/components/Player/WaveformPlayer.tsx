@@ -30,6 +30,8 @@ import ComicsDisplay from "./Comics/ComicsDisplay";
 import { useTranslation } from "react-i18next";
 import {
   IoChevronForward,
+  IoCreateOutline,
+  IoEllipsisHorizontalOutline,
   IoGridOutline,
   IoListOutline,
   IoLockClosedOutline,
@@ -289,6 +291,8 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     const practiceIcon: Record<PracticeKind, React.ReactNode> = {
       quiz: <IoListOutline key="quiz" size={16} />,
       words: <IoVolumeHighOutline key="words" size={16} />,
+      dictation: <IoCreateOutline key="dictation" size={16} />,
+      gapFill: <IoEllipsisHorizontalOutline key="gapFill" size={16} />,
       comic: <IoGridOutline key="comic" size={16} />,
       voice: <IoMicOutline key="voice" size={16} />,
     };

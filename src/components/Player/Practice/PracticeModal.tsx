@@ -2,8 +2,9 @@ import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { IoCheckmark, IoClose } from "react-icons/io5";
+import { formatPartList } from "../../../modules/hub/remainingParts";
 
-export type PracticeKind = "quiz" | "words" | "comic" | "voice";
+export type PracticeKind = "quiz" | "words" | "dictation" | "gapFill" | "comic" | "voice";
 
 export interface PracticeOption {
   kind: PracticeKind;
@@ -21,6 +22,9 @@ interface PracticeModalProps {
   part: number;
   /** The part the quiz opens; null on the last one. */
   nextPart: number | null;
+  /** Earlier parts of the story not passed yet; offered as a choice. */
+  skipped?: { part: number; title?: string }[];
+  onPickPart?: (part: number) => void;
   /** Only what this part has, quiz first. */
   options: PracticeOption[];
   onPick: (kind: PracticeKind) => void;
@@ -60,6 +64,28 @@ const WordsArt = ({ className }: { className: string }) => (
   </svg>
 );
 
+/** A word heard, then written: a sound wave, and a line of letters with the last one in signal red. */
+const DictationArt = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 120 64" className={className} aria-hidden="true">
+    <path {...line} d="M12 26h8l10-8v28l-10-8h-8z" />
+    <path {...line} d="M36 24a8 8 0 0 1 0 16M42 18a16 16 0 0 1 0 28" />
+    <path {...line} d="M60 44h50" strokeDasharray="2 3" />
+    <path {...line} d="M62 40v-12l5 6 5-6v12M82 40V28M92 40V28" />
+    <path {...accent} d="M102 40V28" />
+  </svg>
+);
+
+/** A line of text with a gap in it, and the missing word picked from below in signal red. */
+const GapFillArt = ({ className }: { className: string }) => (
+  <svg viewBox="0 0 120 64" className={className} aria-hidden="true">
+    <path {...line} d="M10 20h26M62 20h48" />
+    <path {...line} d="M42 22h14" strokeDasharray="2 3" />
+    <rect {...line} x="10" y="36" width="30" height="14" rx="3" />
+    <rect {...accent} x="48" y="36" width="30" height="14" rx="3" />
+    <rect {...line} x="86" y="36" width="24" height="14" rx="3" />
+  </svg>
+);
+
 /** A comic page with the tapped panel ringed. */
 const ComicArt = ({ className }: { className: string }) => (
   <svg viewBox="0 0 120 64" className={className} aria-hidden="true">
@@ -81,6 +107,8 @@ const VoiceArt = ({ className }: { className: string }) => (
 const ART: Record<PracticeKind, React.FC<{ className: string }>> = {
   quiz: QuizArt,
   words: WordsArt,
+  dictation: DictationArt,
+  gapFill: GapFillArt,
   comic: ComicArt,
   voice: VoiceArt,
 };
@@ -105,8 +133,8 @@ const GAME_COLUMNS: Record<number, string> = {
  * than a menu. Dialog rules from the design manifest §8: flat 70% backdrop,
  * no blur, dialog-backdrop-in / dialog-panel-in.
  */
-export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, options, onPick, onClose }) => {
-  const { t } = useTranslation();
+export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, skipped = [], onPickPart, options, onPick, onClose }) => {
+  const { t, i18n } = useTranslation();
   const titleId = useId();
   const firstRef = useRef<HTMLButtonElement>(null);
 
@@ -125,6 +153,8 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, op
 
   const meta = (o: PracticeOption) => {
     if (o.kind === "words") return t("practice.words", { count: o.count });
+    if (o.kind === "dictation") return t("practice.dictationSub");
+    if (o.kind === "gapFill") return t("practice.gapFillSub");
     if (o.kind === "comic" || o.kind === "voice") return t("practice.lines", { count: o.count });
     const unlock = !nextPart
       ? t("practice.lastPart")
@@ -243,6 +273,35 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, op
             {games.map((o, i) => renderTile(o, hero ? i + 1 : i))}
           </div>
         </div>
+
+        {skipped.length > 0 && onPickPart && (
+          <div className="flex flex-col gap-2 border-t border-panel-line pt-3">
+            <p className="text-[13px] text-panel-dim">
+              {t("skippedParts.prompt", {
+                count: skipped.length,
+                parts: formatPartList(
+                  skipped.map((s) => s.part),
+                  i18n.language,
+                ),
+              })}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {skipped.map(({ part: p, title }) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => onPickPart(p)}
+                  className="inline-flex min-h-11 max-w-full items-center rounded-tile border border-panel-line bg-white/[0.04] px-3 text-sm font-semibold transition-colors hover:border-panel-dim focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+                >
+                  <span className="truncate">
+                    {t("skippedParts.part", { part: p })}
+                    {title ? ` · ${title}` : ""}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <button
           type="button"

@@ -21,7 +21,7 @@
   "draft": "Черновик",
   "studentPreview": "Как видит ученик",
   "languages": { "en": "Английский", "ru": "Русский" },
-  "difficulty": { "easy": "Базовый", "medium": "Средний", "hard": "Продвинутый" },
+  "difficulty": { "easy": "Лёгкий", "medium": "Средний", "hard": "Сложный" },
   "part": "Часть",
   "prompt": "Фраза",
   "partN": "Часть {{n}}",

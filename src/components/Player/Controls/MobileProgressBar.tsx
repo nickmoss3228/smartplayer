@@ -101,7 +101,7 @@ export const MobileProgressBar: React.FC<MobileProgressBarProps> = ({
     return (
       <div className="w-full flex items-center justify-center gap-2 py-6">
         <div className="w-5 h-5 border-2 border-white/50 border-t-white rounded-full animate-spin" />
-        <span className="text-black/70 text-xs">Loading audio…</span>
+        <span className="text-black/70 text-xs">{t("player.loadingAudio")}</span>
       </div>
     );
   }

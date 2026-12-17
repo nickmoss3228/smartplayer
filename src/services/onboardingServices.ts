@@ -3,6 +3,7 @@
 // The /welcome flow's two endpoints. Through `api`, so the bearer token and the
 // dead-session sign-out are handled the same way as everywhere else.
 import { api } from "./apiClient";
+import type { OverviewData } from "../types/Dashboard";
 import type { EnglishLevel, ListeningExperience } from "../modules/onboarding/onboardingOptions";
 
 export interface OnboardingState {
@@ -56,4 +57,27 @@ export const skipOnboarding = async (answers: {
 export const restartOnboarding = async (): Promise<OnboardingState> => {
   const res = await api.post<{ onboarding: OnboardingState }>("/api/user/onboarding/restart");
   return res.data.onboarding;
+};
+
+/**
+ * Which parts of one story the account has passed, and how many it has — read
+ * once at the end of the flow to pick the part to land on. Null when the
+ * request fails or the story is not listed.
+ */
+export const fetchStoryCompletion = async (
+  difficulty: string,
+  storyId: string,
+): Promise<{ completed: number[]; totalParts: number | null } | null> => {
+  try {
+    const res = await api.get<OverviewData>("/api/progress/overview");
+    const list = res.data?.[difficulty as keyof OverviewData]?.stories;
+    const story = Array.isArray(list) ? list.find((s) => s.storyId === storyId) : undefined;
+    if (!story) return null;
+    return {
+      completed: Array.isArray(story.completedParts) ? story.completedParts : [],
+      totalParts: Number.isInteger(story.totalParts) && story.totalParts > 0 ? story.totalParts : null,
+    };
+  } catch {
+    return null;
+  }
 };

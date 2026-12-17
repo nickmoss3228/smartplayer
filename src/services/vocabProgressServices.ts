@@ -49,6 +49,46 @@ export const setVocabBookmark = async (
   return res.data.bookmarks;
 };
 
+// ── Spaced review of the копилка ────────────────────────────────────────────
+
+export interface VocabReviewSession {
+  /** Lowercased English keys, at most 15; stage 0..2 is the step they are on. */
+  words: { word: string; stage: number }[];
+  due: number;
+  mastered: number;
+  nextDueAt: string | null;
+}
+
+export interface VocabReviewResult {
+  reviewed: number;
+  mastered: number;
+  /** Paid by this submit. */
+  milk: number;
+  iceCream: number;
+  wallet: Wallet | null;
+  due: number;
+  nextDueAt: string | null;
+}
+
+export const fetchVocabReview = async (token: string): Promise<VocabReviewSession> => {
+  const res = await axios.get(`${API_BASE}/api/progress/vocab-review`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.data;
+};
+
+export const submitVocabReview = async (
+  token: string,
+  results: { word: string; correct: boolean }[],
+): Promise<VocabReviewResult> => {
+  const res = await axios.post(
+    `${API_BASE}/api/progress/vocab-review`,
+    { results },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  return { ...res.data, wallet: res.data.wallet ?? null };
+};
+
 // ── Where words come from ───────────────────────────────────────────────────
 
 /** One place a word appears — a row of the копилка. Mirrors VocabPlace in the backend's stories repo. */

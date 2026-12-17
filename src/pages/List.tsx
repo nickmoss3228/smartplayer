@@ -135,7 +135,7 @@ const List = () => {
                 <span className="inline-block h-3 w-24 rounded-[3px] bg-gray-200 align-middle animate-pulse" />
               ) : (
                 <>
-                  {libraryCount} {t('list.stories')}
+                  {t('list.storiesCount', { count: libraryCount })}
                 </>
               )}
             </p>

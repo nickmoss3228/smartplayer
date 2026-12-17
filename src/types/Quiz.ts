@@ -42,4 +42,11 @@ export interface QuizProps {
   autoPlay?: boolean;
   /** Private admin draft preview; regular student quizzes are checked by the server. */
   checkAnswer?: (questionIndex: number, selectedOption: number) => Promise<{ correct: boolean; correctOption?: number }>;
+  /**
+   * The part's own audio and phrase markers. After a miss, the phrase where
+   * the answer was said (the question's referenceTime to the next marker)
+   * plays once, and can be played again. Without it, or without a
+   * referenceTime, the quiz behaves as before.
+   */
+  storyAudio?: { src: string; markers: number[] } | null;
 }

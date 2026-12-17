@@ -161,3 +161,31 @@ export const useContinueComic = (target: { difficulty: string; storyId: string; 
 
   return (comic?.key === key ? comic.url : null) ?? fallback;
 };
+
+/**
+ * Titles of one story's parts, by part number, for the «which one next?»
+ * buttons. Empty until the story arrives (or if it never does); the buttons
+ * read fine with just the number.
+ */
+export const usePartTitles = (target: { difficulty: string; storyId: string } | null, enabled: boolean) => {
+  const key = target && enabled ? `${target.difficulty}/${target.storyId}` : '';
+  const [loaded, setLoaded] = useState<{ key: string; titles: Record<number, string> } | null>(null);
+
+  useEffect(() => {
+    if (!target || !key) return;
+    let alive = true;
+    (async () => {
+      const story = await fetchPublishedStory(target.difficulty, target.storyId);
+      if (!alive || !story) return;
+      const titles: Record<number, string> = {};
+      for (const p of story.parts ?? []) if (p.title?.trim()) titles[p.partNumber] = p.title.trim();
+      setLoaded({ key, titles });
+    })();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key stands for the target
+  }, [key]);
+
+  return loaded?.key === key ? loaded.titles : {};
+};

@@ -123,6 +123,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
           {/* Row A — Help · Prev · Play/Pause · Next · Mode toggle */}
           <div className="flex items-center justify-between gap-0">
             <button
+              data-tour="tour-sos"
               onClick={onOpenHelp}
               disabled={!hasHelpAudio}
               aria-label={
@@ -170,6 +171,8 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             : "bg-black/20 hover:bg-black/30"
         } text-white`}
                 onClick={onPlayPause}
+              data-tour-avoid=""
+              data-playing={showPauseIcon ? "true" : "false"}
                 aria-label={showPauseIcon ? t("controls.pause") : t("controls.play")}
               >
                 {showPauseIcon ? (
@@ -266,6 +269,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
         <div className="grid grid-cols-[1fr_auto_1fr] items-center">
           <button
             type="button"
+            data-tour="tour-sos"
             onClick={onOpenHelp}
             disabled={!hasHelpAudio}
             title={
@@ -295,6 +299,8 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             <button
               type="button"
               onClick={onPlayPause}
+              data-tour-avoid=""
+              data-playing={showPauseIcon ? "true" : "false"}
               aria-label={showPauseIcon ? t("controls.pause") : t("controls.play")}
               className={`flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full border-none
                 text-white transition-all duration-200 active:scale-95 ${

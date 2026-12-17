@@ -4,9 +4,16 @@ import {
   ENGLISH_LEVEL_OPTIONS,
   LISTENING_OPTIONS,
   difficultyForLevel,
+  levelForDifficulty,
 } from './onboardingOptions';
 import { shouldRedirectToOnboarding } from './gate';
-import { onboardingDestination, skipDestination } from './destination';
+import {
+  afterFinishedPart,
+  guestDifficulty,
+  onboardingDestination,
+  parsePartPath,
+  skipDestination,
+} from './destination';
 import { TOUR_ORDER } from './tourFeatures';
 import { ENGLISH_LEVELS, LISTENING_EXPERIENCES } from '../../../backend/src/config/onboarding.js';
 import ru from '../../locales/ru/translation.json';
@@ -139,5 +146,64 @@ describe('onboardingDestination', () => {
 
   it('never leaves the app', () => {
     expect(onboardingDestination({ returnTo: '//evil.example' }, 'easy').to).toBe('/levels/easy');
+  });
+});
+
+describe('levelForDifficulty', () => {
+  it('is the lowest level of the shelf, and round-trips through difficultyForLevel', () => {
+    expect(levelForDifficulty('easy')).toBe('beginner');
+    expect(levelForDifficulty('medium')).toBe('intermediate');
+    expect(levelForDifficulty('hard')).toBe('advanced');
+    for (const d of ['easy', 'medium', 'hard'] as const) {
+      expect(difficultyForLevel(levelForDifficulty(d))).toBe(d);
+    }
+  });
+});
+
+describe('guestDifficulty', () => {
+  it('reads the level of the story the guest came from', () => {
+    expect(guestDifficulty({ returnTo: '/levels/medium/leo/2' }, 'easy')).toBe('medium');
+    expect(guestDifficulty({ returnTo: '/levels/hard/ann' }, null)).toBe('hard');
+  });
+
+  it('falls back to the last level opened on this browser', () => {
+    expect(guestDifficulty(null, 'easy')).toBe('easy');
+    expect(guestDifficulty({ returnTo: '/levels' }, 'hard')).toBe('hard');
+  });
+
+  it('is null for someone who never chose', () => {
+    expect(guestDifficulty(null, null)).toBeNull();
+    expect(guestDifficulty(null, 'expert')).toBeNull();
+  });
+});
+
+describe('afterFinishedPart', () => {
+  const to = '/levels/easy/leo/1';
+
+  it('goes to the next part not done when the part came from is finished', () => {
+    expect(afterFinishedPart(to, { completed: [1], totalParts: 4 })).toBe('/levels/easy/leo/2');
+    expect(afterFinishedPart('/levels/easy/leo/2', { completed: [1, 2, 3], totalParts: 4 })).toBe('/levels/easy/leo/4');
+  });
+
+  it('returns to the first part left behind when nothing is after it', () => {
+    expect(afterFinishedPart('/levels/easy/leo/4', { completed: [1, 3, 4], totalParts: 4 })).toBe('/levels/easy/leo/2');
+  });
+
+  it('keeps a part that is not finished', () => {
+    expect(afterFinishedPart(to, { completed: [], totalParts: 4 })).toBe(to);
+  });
+
+  it('opens the story page when completion is unknown or the story is done', () => {
+    expect(afterFinishedPart(to, null)).toBe('/levels/easy/leo');
+    expect(afterFinishedPart(to, { completed: null, totalParts: null })).toBe('/levels/easy/leo');
+    expect(afterFinishedPart(to, { completed: [1], totalParts: null })).toBe('/levels/easy/leo');
+    expect(afterFinishedPart(to, { completed: [1, 2], totalParts: 2 })).toBe('/levels/easy/leo');
+  });
+
+  it('leaves every other path alone', () => {
+    for (const path of ['/home', '/levels/easy/leo', '/how-to-use', '/levels/easy']) {
+      expect(afterFinishedPart(path, { completed: [1], totalParts: 4 }), path).toBe(path);
+    }
+    expect(parsePartPath('/levels/easy/leo/3?practice=quiz')).toEqual({ difficulty: 'easy', storyId: 'leo', part: 3 });
   });
 });

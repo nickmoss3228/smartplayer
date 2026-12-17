@@ -10,9 +10,11 @@ import { Notice } from '../../auth/authKit';
 import { buttonBase, buttonTone } from '../../components/ui/buttonStyles';
 import { motionEnter } from '../../components/ui/motion';
 import { GREEN, guideCta } from '../../components/Guide/guideKit';
-import { saveLastLevel } from '../../services/lastLevel';
+import { readLastLevel, saveLastLevel } from '../../services/lastLevel';
+import { getGuestStoryProgress } from '../../services/guestProgress';
 import {
   completeOnboarding,
+  fetchStoryCompletion,
   saveOnboardingAnswers,
   skipOnboarding,
   type OnboardingState,
@@ -20,10 +22,18 @@ import {
 import { LevelQuestion, ListeningQuestion } from './ChoiceStep';
 import { FeatureTour } from './FeatureTour';
 import { OnboardingGuide } from './OnboardingGuide';
-import { onboardingDestination, skipDestination } from './destination';
+import {
+  afterFinishedPart,
+  guestDifficulty,
+  onboardingDestination,
+  parsePartPath,
+  parseStoryPath,
+  skipDestination,
+} from './destination';
 import { clearResume, loadResume, saveResume } from './resume';
 import {
   difficultyForLevel,
+  levelForDifficulty,
   isEnglishLevel,
   isListeningExperience,
   type EnglishLevel,
@@ -66,17 +76,30 @@ const OnboardingPage: React.FC = () => {
 
   // Read once: the answers the server already has, and the local position.
   const initial = useMemo(() => {
-    const level = isEnglishLevel(user?.englishLevel) ? user.englishLevel : null;
+    const saved = isEnglishLevel(user?.englishLevel) ? user.englishLevel : null;
+    // Someone who picked a level as a guest is not asked again: the level of
+    // the story they were on (else the last one opened) stands in for the
+    // answer. An account that already has an answer (a restart) keeps today's flow.
+    const chosen = saved === null ? guestDifficulty(location.state, readLastLevel()) : null;
+    const level = saved ?? (chosen ? levelForDifficulty(chosen) : null);
+    const skipLevel = chosen !== null;
+    // What this browser knows of the story they came from, before the sign-up's
+    // migration (which clears it) gets a chance to run.
+    const story = parseStoryPath(returnPathFrom(location.state));
+    const guestParts = story ? getGuestStoryProgress(story.difficulty, story.storyId).completedParts : [];
     const listening = isListeningExperience(user?.listeningExperience)
       ? user.listeningExperience
       : null;
     const resume = user ? loadResume(user.id) : null;
     // Never resume past a question that has no answer yet.
     const maxStep = level === null ? 0 : listening === null ? 1 : TOUR_STEP;
+    const firstStep = skipLevel ? 1 : 0;
     return {
       level,
       listening,
-      step: Math.max(0, Math.min(resume?.step ?? maxStep, maxStep)),
+      skipLevel,
+      guestParts,
+      step: Math.max(firstStep, Math.min(resume?.step ?? maxStep, maxStep)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately once, on arrival
   }, []);
@@ -120,19 +143,24 @@ const OnboardingPage: React.FC = () => {
     );
   }
 
+  const firstStep = initial.skipLevel ? 1 : 0;
+  const totalSteps = TOTAL_STEPS - firstStep;
   const isTour = step === TOUR_STEP;
   const canNext = step === 0 ? level !== null : step === 1 ? listening !== null : true;
 
   /** Ends the flow on the server, then leaves for `to`. */
   const leave = async (
     send: () => Promise<OnboardingState>,
-    destination: { to: string; state: unknown },
+    destination: { to: string; state: unknown } | (() => Promise<{ to: string; state: unknown }>),
   ) => {
     if (busy) return;
     setBusy(true);
     setSaveError(false);
     try {
       const state = await send();
+      // Before anything is committed on this side, so a slow answer cannot
+      // leave the page half-finished.
+      const { to, state: nextState } = typeof destination === 'function' ? await destination() : destination;
       if (state.englishLevel) saveLastLevel(difficultyForLevel(state.englishLevel));
       setFinished(true);
       clearResume(user.id);
@@ -141,11 +169,31 @@ const OnboardingPage: React.FC = () => {
         englishLevel: state.englishLevel,
         listeningExperience: state.listeningExperience,
       });
-      navigate(destination.to, { replace: true, state: destination.state });
+      navigate(to, { replace: true, state: nextState });
     } catch {
       setSaveError(true);
       setBusy(false);
     }
+  };
+
+  /**
+   * A return path that is a story part the person has since finished (their
+   * guest progress is migrated into the account) goes on to the next part
+   * left, or to the story page when that cannot be known. Never throws.
+   */
+  const settle = (dest: { to: string; state: unknown }) => async () => {
+    const target = parsePartPath(dest.to);
+    if (!target) return dest;
+    const cameFrom = parseStoryPath(returnPathFrom(location.state));
+    const sameStory = cameFrom?.difficulty === target.difficulty && cameFrom.storyId === target.storyId;
+    const guestParts = sameStory ? initial.guestParts : [];
+    const server = await fetchStoryCompletion(target.difficulty, target.storyId);
+    const completed = server
+      ? Array.from(new Set([...server.completed, ...guestParts]))
+      : guestParts.includes(target.part)
+        ? guestParts
+        : null;
+    return { ...dest, to: afterFinishedPart(dest.to, { completed, totalParts: server?.totalParts ?? null }) };
   };
 
   const finish = (to?: string) => {
@@ -153,7 +201,7 @@ const OnboardingPage: React.FC = () => {
     const suggested = onboardingDestination(location.state, difficultyForLevel(level));
     void leave(
       () => completeOnboarding({ englishLevel: level, listeningExperience: listening }),
-      to ? { to, state: undefined } : suggested,
+      to ? { to, state: undefined } : settle(suggested),
     );
   };
 
@@ -164,7 +212,7 @@ const OnboardingPage: React.FC = () => {
           ...(level ? { englishLevel: level } : {}),
           ...(listening ? { listeningExperience: listening } : {}),
         }),
-      skipDestination(location.state),
+      settle(skipDestination(location.state)),
     );
   };
 
@@ -192,7 +240,7 @@ const OnboardingPage: React.FC = () => {
 
   const handleBack = () => {
     setSaveError(false);
-    setStep((s) => Math.max(0, s - 1));
+    setStep((s) => Math.max(firstStep, s - 1));
   };
 
   const width = isTour ? 'max-w-3xl' : 'max-w-xl';
@@ -209,7 +257,7 @@ const OnboardingPage: React.FC = () => {
           </span>
           <span className="flex items-center gap-4">
             <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-dim">
-              {t('onboarding.stepOf', { n: step + 1, total: TOTAL_STEPS })}
+              {t('onboarding.stepOf', { n: step + 1 - firstStep, total: totalSteps })}
             </span>
             {!isTour && (
               <button
@@ -227,11 +275,11 @@ const OnboardingPage: React.FC = () => {
         </div>
 
         <div className="mt-4 flex gap-1.5" aria-hidden>
-          {Array.from({ length: TOTAL_STEPS }, (_, i) => (
+          {Array.from({ length: totalSteps }, (_, i) => (
             <span
               key={i}
               className="h-1.5 flex-1 rounded-full bg-line transition-colors duration-200"
-              style={i <= step ? { background: GREEN } : undefined}
+              style={i <= step - firstStep ? { background: GREEN } : undefined}
             />
           ))}
         </div>
@@ -287,7 +335,7 @@ const OnboardingPage: React.FC = () => {
               {nudge ? t('onboarding.pickHint') : ''}
             </p>
             <div className="mt-1 flex gap-3">
-              {step > 0 && (
+              {step > firstStep && (
                 <button
                   type="button"
                   onClick={handleBack}

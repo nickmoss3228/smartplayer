@@ -71,7 +71,7 @@ export const WaveformDisplay: React.FC<WaveformDisplayProps> = React.memo(
                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20 rounded-tile">
                   <div className="flex items-center gap-2">
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span className="text-white text-sm">Loading audio...</span>
+                    <span className="text-white text-sm">{t("player.loadingAudio")}</span>
                   </div>
                 </div>
               )}

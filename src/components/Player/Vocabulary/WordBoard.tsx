@@ -6,6 +6,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { playChime } from "../../../utils/soundEffects";
 import type { WindowWord } from "../../../modules/vocab/textShape";
 import { useVocabBookmarks } from "../../../modules/vocab/vocabBookmarks";
+import { englishSpelling } from "../../../modules/vocab/spelling";
 import { JarDrawing, JarIcon } from "../../../modules/vocab/JarIcon";
 
 interface WordBoardProps {
@@ -30,7 +31,7 @@ interface WordBoardProps {
 }
 
 /** Right answers wait this long before the next word. A miss waits for «Дальше». */
-const NEXT_AFTER_RIGHT_MS = 650;
+const NEXT_AFTER_RIGHT_MS = 1100; // long enough to read the spelling that appears
 const FLY_MS = 560;
 
 const shuffle = <T,>(list: readonly T[]): T[] => {
@@ -372,6 +373,8 @@ export const WordBoard: React.FC<WordBoardProps> = ({ words, onPlay, learnedWord
   const small = board.length <= 6;
   const basis = small ? "40%" : board.length <= 12 ? "28%" : "21%";
   const currentWord = current ? byKey.get(current) : null;
+  // Shown only for a right answer: a wrong one keeps hiding the spelling.
+  const rightSpelling = status === "right" ? englishSpelling(currentWord?.audioKey) : null;
 
   return (
     <div className={card}>
@@ -399,16 +402,28 @@ export const WordBoard: React.FC<WordBoardProps> = ({ words, onPlay, learnedWord
           )}
         </button>
         <div className="flex min-w-0 flex-col gap-0.5" aria-live="polite">
-          <b className="text-[17px] font-extrabold leading-snug">
-            {!current
-              ? t("wordGame.start")
-              : status === "right"
-                ? t("wordGame.intoJar")
-                : playing
-                  ? t("wordGame.listening")
-                  : t("wordGame.ask")}
-          </b>
-          <span className="text-[13px] text-panel-dim">{current ? t("wordGame.askHint") : t("wordGame.startHint")}</span>
+          {status === "right" && rightSpelling ? (
+            // A word proven: now it may be seen. English big, Russian under it.
+            <>
+              <b className="truncate text-[26px] font-extrabold leading-tight tracking-[-0.01em]">{rightSpelling}</b>
+              <span className="text-[13px] text-panel-dim">
+                {currentWord?.word} · {t("wordGame.intoJar")}
+              </span>
+            </>
+          ) : (
+            <>
+              <b className="text-[17px] font-extrabold leading-snug">
+                {!current
+                  ? t("wordGame.start")
+                  : status === "right"
+                    ? t("wordGame.intoJar")
+                    : playing
+                      ? t("wordGame.listening")
+                      : t("wordGame.ask")}
+              </b>
+              <span className="text-[13px] text-panel-dim">{current ? t("wordGame.askHint") : t("wordGame.startHint")}</span>
+            </>
+          )}
         </div>
       </div>
 

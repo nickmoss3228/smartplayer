@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { IoBookmark, IoBookmarkOutline, IoChevronBack, IoClose, IoVolumeHigh } from "react-icons/io5";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +11,10 @@ import { JarDrawing } from "../modules/vocab/JarIcon";
 import type { WindowWord } from "../modules/vocab/textShape";
 import { lookupVocabPlaces, type VocabPlace } from "../services/vocabProgressServices";
 import { buttonPrimary } from "../components/ui/buttonStyles";
+import { englishSpelling } from "../modules/vocab/spelling";
+import { loadLastPlayed, lastPlayedHref } from "../services/lastPlayed";
+import { useVocabDue } from "../modules/vocab/useVocabDue";
+import { dueText } from "../components/Review/dueText";
 
 const DIFFICULTY_ORDER: Record<string, number> = { easy: 0, medium: 1, hard: 2 };
 const REVIEW_LIMIT = 21;
@@ -36,6 +40,8 @@ const Kopilka: React.FC = () => {
   const { learnedWords, markLearned } = useVocabProgress(!!user);
   const bookmarks = useVocabBookmarks();
   const { playVocabWord } = useVocabAudio("kopilka");
+  const review = useVocabDue(!!user);
+  const reviewWhen = dueText(t, review?.nextDueAt);
 
   const [tab, setTab] = useState<Tab>("words");
   const [places, setPlaces] = useState<VocabPlace[]>([]);
@@ -148,12 +154,23 @@ const Kopilka: React.FC = () => {
     return () => window.removeEventListener("keydown", onKey);
   }, [reviewOpen]);
 
+  // The empty page's way on: the part this browser last opened (the word game
+  // opens after its listen), or the levels when nothing was opened yet.
+  const startHref = useMemo(() => {
+    const last = loadLastPlayed();
+    return last ? lastPlayedHref(last) : null;
+  }, []);
+
   const loading = !bookmarks.ready || !lookedUp;
   const learnedCount = learnedWords.size;
   const markCount = bookmarks.keys.length;
 
   const renderRow = (p: VocabPlace, showSpot = false) => {
     const marked = bookmarks.has(p.key);
+    // Spelling is the reward for a proven word: a bookmark that is not in the
+    // копилка yet keeps showing Russian only.
+    const learned = learnedWords.has(p.key);
+    const spelled = learned ? englishSpelling(p.key) : null;
     return (
       <li key={showSpot ? p.key : undefined} className="flex min-h-[50px] items-center gap-3 border-b border-line">
         <button
@@ -166,7 +183,17 @@ const Kopilka: React.FC = () => {
           <IoVolumeHigh size={16} />
         </button>
         <div className="min-w-0 flex-1 py-2">
-          <p className="m-0 truncate text-[15.5px] font-semibold text-ink">{p.word}</p>
+          {spelled ? (
+            <>
+              <p className="m-0 truncate text-[18px] font-extrabold leading-snug text-ink">{spelled}</p>
+              <p className="m-0 truncate text-[13px] text-dim">{p.word}</p>
+            </>
+          ) : (
+            <>
+              <p className="m-0 truncate text-[17px] font-extrabold leading-snug text-ink">{p.word}</p>
+              {!learned && <p className="m-0 text-[12px] text-dim">{t("kopilka.spellingLocked")}</p>}
+            </>
+          )}
           {showSpot && (
             <p className="m-0 truncate text-[12px] text-dim">
               {pick(p.storyTitle)} · {t("kopilka.part", { n: p.partNumber })}
@@ -214,7 +241,10 @@ const Kopilka: React.FC = () => {
           >
             <IoChevronBack size={22} />
           </button>
-          <h1 className="m-0 text-2xl font-extrabold text-ink">{t("kopilka.title")}</h1>
+          <div className="min-w-0">
+            <h1 className="m-0 text-2xl font-extrabold text-ink">{t("kopilka.title")}</h1>
+            <p className="m-0 mt-0.5 text-[13px] text-dim">{t("kopilka.subtitle")}</p>
+          </div>
         </div>
 
         <div className="mb-4 flex items-center gap-4 rounded-card border border-line bg-white p-4 sm:p-6">
@@ -229,6 +259,22 @@ const Kopilka: React.FC = () => {
             </p>
           </div>
         </div>
+
+        {review && (review.due > 0 || reviewWhen) && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-card border border-line bg-white p-4 sm:px-6">
+            <div className="min-w-0">
+              <p className="m-0 text-[17px] font-extrabold text-ink">
+                {review.due > 0 ? t("review.entryDue", { count: review.due }) : t("review.entryNext", { when: reviewWhen })}
+              </p>
+              <p className="m-0 mt-0.5 text-[13px] text-dim">{t("review.entryHint")}</p>
+            </div>
+            {review.due > 0 && (
+              <Link to="/review" className={`${buttonPrimary} flex-shrink-0 px-6`}>
+                {t("review.start")}
+              </Link>
+            )}
+          </div>
+        )}
 
         {!user && <p className="m-0 mb-4 text-[13px] text-dim">{t("kopilka.guestNote")}</p>}
 
@@ -246,7 +292,12 @@ const Kopilka: React.FC = () => {
             </p>
           ) : tab === "words" ? (
             groups.length === 0 ? (
-              <p className="m-0 py-6 text-[14px] text-dim">{t("kopilka.emptyWords")}</p>
+              <div className="py-6">
+                <p className="m-0 text-[14px] text-dim">{t("kopilka.emptyWords")}</p>
+                <Link to={startHref ?? "/levels"} className={`${buttonPrimary} mt-4 w-full sm:w-auto sm:px-8`}>
+                  {startHref ? t("kopilka.emptyCta") : t("kopilka.emptyCtaLevels")}
+                </Link>
+              </div>
             ) : (
               groups.map((g) => (
                 <section key={g.id} className="pt-4">

@@ -62,7 +62,7 @@ export const quizData = {
             "18"
           ],
           "correctAnswer": 1,
-          "referenceTime": 0,
+          "referenceTime": 4.5,
           "audio": {
             "fast": "leo/quiz/1.leo's%20life/q1-fast.mp3",
             "slow": "leo/quiz/1.leo's%20life/q1-slow.mp3"
@@ -77,7 +77,7 @@ export const quizData = {
             "Shadow"
           ],
           "correctAnswer": 0,
-          "referenceTime": 0,
+          "referenceTime": 6.4,
           "audio": {
             "fast": "leo/quiz/1.leo's%20life/q2-fast.mp3",
             "slow": "leo/quiz/1.leo's%20life/q2-slow.mp3"
@@ -92,7 +92,7 @@ export const quizData = {
             "At a local shop"
           ],
           "correctAnswer": 3,
-          "referenceTime": 0,
+          "referenceTime": 16.947399010823013,
           "audio": {
             "fast": "leo/quiz/1.leo's%20life/q3-fast.mp3",
             "slow": "leo/quiz/1.leo's%20life/q3-slow.mp3"
@@ -107,7 +107,7 @@ export const quizData = {
             "Paris"
           ],
           "correctAnswer": 2,
-          "referenceTime": 0,
+          "referenceTime": 60.5,
           "audio": {
             "fast": "leo/quiz/1.leo's%20life/q4-fast.mp3",
             "slow": "leo/quiz/1.leo's%20life/q4-slow.mp3"
@@ -122,7 +122,7 @@ export const quizData = {
             "Drinking coffee"
           ],
           "correctAnswer": 1,
-          "referenceTime": 0,
+          "referenceTime": 37.6,
           "audio": {
             "fast": "leo/quiz/1.leo's%20life/q5-fast.mp3",
             "slow": "leo/quiz/1.leo's%20life/q5-slow.mp3"
@@ -139,7 +139,7 @@ export const quizData = {
             "Five o'clock"
           ],
           "correctAnswer": 2,
-          "referenceTime": 0,
+          "referenceTime": 0.1,
           "audio": {
             "fast": "leo/quiz/2.%20leo's%20mornings/q1fast.mp3",
             "slow": "leo/quiz/2.%20leo's%20mornings/q1slow.mp3"
@@ -154,7 +154,7 @@ export const quizData = {
             "Pancakes and juice"
           ],
           "correctAnswer": 1,
-          "referenceTime": 0,
+          "referenceTime": 31.3,
           "audio": {
             "fast": "leo/quiz/2.%20leo's%20mornings/q2fast.mp3",
             "slow": "leo/quiz/2.%20leo's%20mornings/q2slow.mp3"
@@ -169,7 +169,7 @@ export const quizData = {
             "Leo forgot his keys"
           ],
           "correctAnswer": 2,
-          "referenceTime": 0,
+          "referenceTime": 69.8,
           "audio": {
             "fast": "leo/quiz/2.%20leo's%20mornings/q3fast.mp3",
             "slow": "leo/quiz/2.%20leo's%20mornings/q3slow.mp3"
@@ -184,7 +184,7 @@ export const quizData = {
             "He needed to work faster"
           ],
           "correctAnswer": 2,
-          "referenceTime": 0,
+          "referenceTime": 90.5,
           "audio": {
             "fast": "leo/quiz/2.%20leo's%20mornings/q4fast.mp3",
             "slow": "leo/quiz/2.%20leo's%20mornings/q4slow.mp3"
@@ -199,7 +199,7 @@ export const quizData = {
             "He cooked dinner for Ginger"
           ],
           "correctAnswer": 2,
-          "referenceTime": 0,
+          "referenceTime": 109.9,
           "audio": {
             "fast": "leo/quiz/2.%20leo's%20mornings/q5fast.mp3",
             "slow": "leo/quiz/2.%20leo's%20mornings/q5slow.mp3"
@@ -216,7 +216,7 @@ export const quizData = {
             "Lasagna"
           ],
           "correctAnswer": 2,
-          "referenceTime": 0,
+          "referenceTime": 14.3,
           "audio": {
             "fast": "leo/quiz/3.%20leo's%20favorite%20food/q1fast.mp3",
             "slow": "leo/quiz/3.%20leo's%20favorite%20food/q1slow.mp3"
@@ -231,7 +231,7 @@ export const quizData = {
             "Cheese"
           ],
           "correctAnswer": 3,
-          "referenceTime": 0,
+          "referenceTime": 18,
           "audio": {
             "fast": "leo/quiz/3.%20leo's%20favorite%20food/q2fast.mp3",
             "slow": "leo/quiz/3.%20leo's%20favorite%20food/q2slow.mp3"
@@ -246,7 +246,7 @@ export const quizData = {
             "He makes it at home"
           ],
           "correctAnswer": 0,
-          "referenceTime": 0,
+          "referenceTime": 28,
           "audio": {
             "fast": "leo/quiz/3.%20leo's%20favorite%20food/q3fast.mp3",
             "slow": "leo/quiz/3.%20leo's%20favorite%20food/q3slow.mp3"
@@ -261,7 +261,7 @@ export const quizData = {
             "Pizza"
           ],
           "correctAnswer": 1,
-          "referenceTime": 0,
+          "referenceTime": 49,
           "audio": {
             "fast": "leo/quiz/3.%20leo's%20favorite%20food/q4fast.mp3",
             "slow": "leo/quiz/3.%20leo's%20favorite%20food/q4slow.mp3"
@@ -275,8 +275,8 @@ export const quizData = {
             "Burgers",
             "Lasagna"
           ],
-          "correctAnswer": 0,
-          "referenceTime": 0,
+          "correctAnswer": 3,
+          "referenceTime": 77.2,
           "audio": {
             "fast": "leo/quiz/3.%20leo's%20favorite%20food/q5fast.mp3",
             "slow": "leo/quiz/3.%20leo's%20favorite%20food/q5slow.mp3"

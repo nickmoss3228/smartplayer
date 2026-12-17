@@ -45,6 +45,15 @@ const LEVEL_DIFFICULTY: Record<EnglishLevel, DifficultySlug> = {
 export const difficultyForLevel = (level: EnglishLevel): DifficultySlug =>
   LEVEL_DIFFICULTY[level];
 
+/**
+ * The inverse of difficultyForLevel, for someone who already chose a shelf as
+ * a guest: the lowest level that opens it (easy -> beginner, medium ->
+ * intermediate, hard -> advanced).
+ */
+export const levelForDifficulty = (difficulty: DifficultySlug): EnglishLevel =>
+  (Object.keys(LEVEL_DIFFICULTY) as EnglishLevel[]).find((l) => LEVEL_DIFFICULTY[l] === difficulty) ??
+  'beginner';
+
 /** Easiest first. `fill` is the milk in the option's little glass. */
 export const ENGLISH_LEVEL_OPTIONS: { id: EnglishLevel; fill: number }[] = [
   { id: 'beginner', fill: 0.14 },

@@ -19,7 +19,8 @@ import { pickContinue, startedStories, partsCompletedSince, startOfWeek } from '
 import { difficultyForLevel, isEnglishLevel } from '../modules/onboarding/onboardingOptions';
 import KopilkaCard from '../auth/Dashboard/KopilkaCard';
 import { useHubProgress } from '../components/Home/useHubData';
-import { ContinueCard, LevelsCard, StartedCard, WeekCard } from '../components/Home/HubCards';
+import { ContinueCard, LevelsCard, ReviewDueCard, StartedCard, WeekCard } from '../components/Home/HubCards';
+import { useVocabDue } from '../modules/vocab/useVocabDue';
 import PenguinHouseCard from '../components/Home/PenguinHouseCard';
 
 const Home = () => {
@@ -27,6 +28,7 @@ const Home = () => {
   const { user } = useAuth();
   const { profile } = useProfile();
   const { overview, detailed, loading } = useHubProgress();
+  const review = useVocabDue(!!user);
   const [lastPlayed] = useState(loadLastPlayed);
   const [lastLevel] = useState(readLastLevel);
 
@@ -79,6 +81,11 @@ const Home = () => {
           {started.length > 0 && (
             <div className="lg:col-span-2 animate-fade-in-delay-3">
               <StartedCard stories={started} />
+            </div>
+          )}
+          {review && review.due > 0 && (
+            <div className="animate-fade-in-delay-3">
+              <ReviewDueCard due={review.due} />
             </div>
           )}
           <div className={`animate-fade-in-delay-3 ${started.length > 0 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
