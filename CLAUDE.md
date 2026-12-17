@@ -123,12 +123,31 @@ Local (`backend/.env` and the frontend `.env`) uses the staging bucket, because
 upload keys are deterministic and a local upload into production replaced live audio.
 
 ### The production VM over SSH — yes
-`ssh smartplayer` — an alias in `~/.ssh/config` for `deploy@89.169.159.92`, key
+`ssh smartplayer` — an alias in `~/.ssh/config` for `deploy@95.163.228.35`, key
 `smartplayer_vm`. Confirmed working non-interactively with `-o BatchMode=yes`.
 When the DurevVPN tunnel is up it swallows traffic to the VM (SSH times out during
 the banner exchange), and adding the IP to its bypass list does not help. Ask the
 user to run this in an admin PowerShell; it lasts until the VPN reconnects:
-`New-NetRoute -DestinationPrefix "89.169.159.92/32" -InterfaceAlias "Беспроводная сеть" -NextHop "192.168.1.1" -RouteMetric 1`
+`New-NetRoute -DestinationPrefix "95.163.228.35/32" -InterfaceAlias "Беспроводная сеть" -NextHop "192.168.1.1" -RouteMetric 1`
+
+**Why this IP, and not 89.169.159.92:** the app used to run on a Yandex Cloud VM
+(`smartplayer-vm`, 89.169.159.92, zone ru-central1-a in Vladimir). That data centre
+was struck on 2026-10-11 and the VM became unreachable, so on 2026-10-25 the app was
+rebuilt on a reg.ru cloud server (Рег.облако, Moscow, `Stdp C2-M2-D40`) from the repo,
+the 2026-10-10 database backup and the Yandex image registry. `docs/new-server-migration.md`
+is the full guide. Afterwards:
+- малако.рф (`xn--80aa4acdq.xn--p1ai`) has its DNS at reg.ru and points to 95.163.228.35.
+- The GitHub secret `VM_SSH_HOST` was switched on 2026-10-25 and already reaches the
+  new server; don't "fix" it because its date looks old.
+- Images are still built into Yandex Container Registry (`cr.yandex`) and pulled from there.
+- The old Yandex VM still exists but is STOPPED, with its IP reserved. Don't start it
+  or deploy to it.
+- The new server was down once, from 2026-12-14 21:30 UTC to about 2026-12-16 18:00 UTC.
+  Deploys then fail with `dial tcp ***:22: i/o timeout` and the uptime check fails;
+  once it is back, `gh run rerun <id>` on the failed deploy is enough.
+
+This machine's DNS often can't resolve малако.рф. To check production from here, pin
+the address: `curl --resolve xn--80aa4acdq.xn--p1ai:443:95.163.228.35 https://xn--80aa4acdq.xn--p1ai/healthz`.
 
 ### Docker — local and on the VM
 Installed locally, where it runs the dev Postgres container above. On the VM the
