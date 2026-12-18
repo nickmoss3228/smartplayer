@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "tsx watch src/server.js",
     "start": "node --import tsx src/server.js",
-    "test": "node --import tsx --test \"src/**/*.test.js\"",
+    "test": "node --import tsx --test \"src/**/*.test.js\" \"src/{config,helpers,services,jobs,middleware,controllers,routes,scripts}/**/*.test.ts\"",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "build": "tsc",
