@@ -95,6 +95,8 @@ export interface AuthContextValue {
   resendPhoneCode: (ticket: string) => Promise<ResendCodeResult>;
   startPhoneVerification: (usernameOrEmail: string, password: string, phoneNumber: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
+  /** Staging only: sign in as a new throwaway tester (POST /api/guest-login). */
+  signInAsTester: (preset: 'fresh' | 'unlocked') => Promise<AuthResult>;
   /** Merge server-confirmed fields into the signed-in user (e.g. onboarding state). */
   updateUser: (patch: Partial<User>) => void;
   requestPasswordReset: (email: string) => Promise<ResetPasswordResult>;

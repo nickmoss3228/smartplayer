@@ -107,6 +107,15 @@ export const config = {
     // test/api/harness.js registers every test user through the real OTP
     // flow, which only keeps working because the default is on.
     phoneVerificationRequired: process.env.PHONE_VERIFICATION_REQUIRED !== 'false',
+    // Throwaway tester accounts (controllers/guest.controller.js): a
+    // "Войти как тестер" button that makes an account with no signup, deleted
+    // after ttlHours. For the staging site, which a password page already
+    // guards. Never on in production, whatever the variable says — there it
+    // would hand anyone a full wallet and every pack.
+    guestLogin: {
+        enabled: process.env.GUEST_LOGIN === 'true' && process.env.NODE_ENV !== 'production',
+        ttlHours: Number(process.env.GUEST_TTL_HOURS ?? 24),
+    },
     adminCode: process.env.ADMIN_CODE,
     adminCodes: parseAdminCodes(process.env.ADMIN_CODES, process.env.ADMIN_CODE),
     // Audit rows are expired by a pg_cron job, not by the app (see

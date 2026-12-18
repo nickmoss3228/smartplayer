@@ -447,6 +447,15 @@
     "submitting": "Signing In...",
     "noAccount": "Don't have an account?",
     "signUpLink": "Sign up",
+    "tester": {
+      "title": "Test server",
+      "description": "Sign in without registering. The account is temporary and is deleted after {{hours}} hours.",
+      "fresh": "New learner",
+      "freshHint": "Onboarding, empty wallet",
+      "unlocked": "Everything unlocked",
+      "unlockedHint": "Full wallet, every pack",
+      "failed": "Could not create a test account. Try again."
+    },
     "errors": {
       "tooManyAttempts": "Too many attempts. Please try again in {{minutes}} minutes.",
       "sessionExpired": "Your session expired. Please sign in again.",

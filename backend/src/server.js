@@ -3,6 +3,7 @@ import { connectDB } from "./config/db.js";
 import { config } from "./config/env.js";
 import { closeDb } from "./db/index.js";
 import { startReconciliation } from "./jobs/reconcilePayments.js";
+import { startGuestExpiry } from "./jobs/expireGuests.js";
 import {
   assertProvidersValid,
   assertPaymentsSafeForEnvironment,
@@ -46,6 +47,12 @@ async function start() {
   assertPaymentsSafeForEnvironment();
 
   let reconcileTimer = null;
+  let guestTimer = null;
+  if (config.guestLogin.enabled) {
+    console.log(`[guests] tester login is ON; accounts expire after ${config.guestLogin.ttlHours} h`);
+  } else if (process.env.GUEST_LOGIN === "true") {
+    console.error("[guests] GUEST_LOGIN=true ignored: NODE_ENV is production");
+  }
 
   const server = app.listen(config.port, async () => {
     console.log(`Server is running on http://localhost:${config.port}`);
@@ -54,6 +61,7 @@ async function start() {
     // request pipeline, server.js owns the process lifecycle. Also means
     // importing app.js in a test never starts a timer.
     reconcileTimer = startReconciliation();
+    guestTimer = startGuestExpiry();
 
     // A real acquirer's retry queue survives its own restarts. The fake's has to
     // survive nodemon, or restarting the backend during a delivery delay strands
@@ -97,6 +105,7 @@ async function start() {
     console.log(`[server] ${signal} received — finishing open requests, then exiting`);
 
     if (reconcileTimer) clearInterval(reconcileTimer);
+    if (guestTimer) clearInterval(guestTimer);
 
     const forceExit = setTimeout(() => {
       console.error(`[server] requests still open after ${SHUTDOWN_GRACE_MS} ms — exiting anyway`);

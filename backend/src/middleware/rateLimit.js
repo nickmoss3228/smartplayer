@@ -89,6 +89,10 @@ export const loginLimiter = make("login", 15 * MINUTE, 10, {
   skipSuccessfulRequests: true,
 });
 export const signupLimiter = make("signup", 60 * MINUTE, 5);
+// APPLIED to POST /api/guest-login (staging tester accounts). Looser than
+// signup: a tester legitimately makes several in a sitting, and the password
+// page in front of staging is the real gate. This only stops a runaway loop.
+export const guestLoginLimiter = make("guest-login", 60 * MINUTE, 30);
 export const phoneVerificationLimiter = make("phone-verification", 15 * MINUTE, 10);
 
 // POST /api/sessions/evict is the only unauthenticated route that can remove

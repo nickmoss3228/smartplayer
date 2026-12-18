@@ -1,0 +1,116 @@
+<!doctype html>
+<!--
+  The staging password page. Caddy serves it for every page request that does
+  not carry the right `gate` cookie (see the staging block in Caddyfile).
+
+  Typing the password sets that cookie here, in the browser, and reloads the
+  same address. Caddy decides whether it matches: if it does, the reload
+  reaches the app; if not, this page comes back, sees its own cookie still
+  set, says the password was wrong and clears it.
+
+  Self-contained on purpose: nothing else is reachable before the cookie is set.
+-->
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>малако · тестовый сервер</title>
+  <style>
+    :root {
+      --ink: #111111;
+      --dim: #6b6b6b;
+      --line: #e3e3e3;
+      --bg: #fafaf8;
+      --card: #ffffff;
+      --signal: #e5484d;
+      --error: #8f2126;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px;
+    }
+    main {
+      width: 100%; max-width: 380px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 32px 28px 28px;
+    }
+    .mark { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+    .mark svg { width: 22px; height: 22px; flex: none; }
+    .word { font-weight: 700; font-size: 20px; letter-spacing: -0.01em; }
+    .tag {
+      font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--dim); border: 1px solid var(--line); border-radius: 3px; padding: 1px 6px;
+    }
+    h1 { font-size: 22px; margin: 0 0 6px; }
+    p { margin: 0 0 22px; color: var(--dim); font-size: 15px; }
+    label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+    input {
+      width: 100%; height: 48px; padding: 0 14px;
+      font: inherit; color: var(--ink); background: #fff;
+      border: 1px solid #cfcfcf; border-radius: 3px;
+    }
+    input:focus { outline: 2px solid var(--signal); outline-offset: 1px; border-color: var(--ink); }
+    button {
+      width: 100%; height: 48px; margin-top: 16px;
+      font: inherit; font-weight: 600; color: #fff; background: var(--ink);
+      border: 0; border-radius: 3px; cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    button:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+    .error {
+      display: none; margin: 0 0 16px; padding: 10px 12px;
+      font-size: 14px; color: var(--error);
+      background: #fdf4f4; border: 1px solid #f3cdce; border-left: 3px solid var(--signal); border-radius: 3px;
+    }
+    .error.show { display: block; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+        <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+      </svg>
+      <span class="word">малако</span>
+      <span class="tag">тест</span>
+    </div>
+    <h1>Тестовый сервер</h1>
+    <p>Здесь проверяют новые функции. Введите пароль, чтобы войти.</p>
+    <div class="error" id="error" role="alert">Неверный пароль.</div>
+    <form id="form" autocomplete="on">
+      <label for="password">Пароль</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+      <button type="submit">Войти</button>
+    </form>
+  </main>
+  <script>
+    (function () {
+      var NAME = 'gate';
+      var has = new RegExp('(^|;\\s*)' + NAME + '=').test(document.cookie);
+      if (has) {
+        // We set a cookie and Caddy still sent this page: the password was wrong.
+        document.getElementById('error').className = 'error show';
+        document.cookie = NAME + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+      }
+      document.getElementById('form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        var value = document.getElementById('password').value.trim();
+        if (!value) return;
+        document.cookie =
+          NAME + '=' + encodeURIComponent(value) + '; Max-Age=31536000; Path=/; Secure; SameSite=Lax';
+        // Same address, so a shared deep link lands where it pointed.
+        location.reload();
+      });
+    })();
+  </script>
+</body>
+</html>

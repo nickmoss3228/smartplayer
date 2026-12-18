@@ -9,6 +9,7 @@ import {
 import { DeviceLimitError } from "../../types/Auth";
 import { formatPhoneInput, isValidPhoneNumber } from "../../utils/phone";
 import DeviceLimitPanel from "./DeviceLimitPanel";
+import TesterLogin from "./TesterLogin";
 import { forwardedState, returnPathFrom } from "../returnTo";
 import {
   AuthShell,
@@ -322,6 +323,8 @@ const Login = () => {
           onCancel={() => setDeviceLimit(null)}
         />
       )}
+
+      <TesterLogin onSignedIn={() => navigate(from, { replace: true, state: returnState })} />
 
       {error && <Notice kind="error">{error}</Notice>}
 

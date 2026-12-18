@@ -6,46 +6,72 @@ production apart — see [staging.md](./staging.md).
 
 ## Getting in
 
-Visit the unlock URL **once per browser or device**. It sets a cookie and
-redirects you into the app:
+Open `https://test.малако.рф` and type the password. That is all: the page
+sets a cookie, so each browser asks once (the cookie lasts a year).
 
-```
-https://test.малако.рф/__unlock/<secret>
-```
-
-The secret is deliberately **not in this repo, which is public**. It lives on
-the VM:
+The password is `STAGING_GATE_SECRET`, which is deliberately **not in this
+repo, which is public**. It lives on the VM:
 
 ```bash
 ssh smartplayer 'grep STAGING_GATE_SECRET ~/smartplayer/.env'
 ```
 
-After that first visit, use `https://test.малако.рф` normally. The cookie lasts
-a year, and your app login behaves exactly as it does in production.
+Use only letters, digits and hyphens in it. The page URL-encodes what is typed
+before putting it in the cookie, so any other character never matches.
 
-Without the cookie every path returns a bare **404** — not a 403 — so the site
-never advertises that it exists. That includes `/api/`, so the data is gated,
-not just the UI.
+The old unlock link still works and sets the same cookie:
+`https://test.малако.рф/__unlock/<password>`.
+
+### No registration: tester accounts
+
+With `GUEST_LOGIN=true` in `backend/.env.staging`, the login page shows a
+**Тестовый сервер** block with two buttons:
+
+- **Новый ученик** — a brand-new learner: onboarding, empty wallet.
+- **Всё открыто** — onboarding skipped, 5000 milk / 1000 cream / 300 ice cream,
+  every level pack granted.
+
+Each press makes a new account named `tester-xxxxxx`, with no phone, email or
+password, and signs this browser into it. The backend deletes tester accounts
+24 hours after they were made (`GUEST_TTL_HOURS`), with everything they did:
+progress, wallet, penguin, house, sessions, and their fake-driver payments.
+Real signups cannot take a `tester-` name while this is on.
+
+The switch is refused when `NODE_ENV=production`, whatever the variable says.
+Code: `backend/src/controllers/guest.controller.js`,
+`backend/src/jobs/expireGuests.js`, `src/auth/Login/TesterLogin.tsx`.
 
 ## How the gate works
 
 ```
-GET /__unlock/<secret>   ->  302, Set-Cookie: stg=<secret>  (a year)
-GET /anything            ->  404      unless the cookie is present
-GET /anything + cookie   ->  proxied to frontend-staging
+GET /anything              ->  password page (200)   without the cookie
+GET /api/...               ->  404                    without the cookie
+GET /__unlock/<secret>     ->  302, Set-Cookie: gate=<secret>  (a year)
+GET /anything + cookie     ->  proxied to frontend-staging
 ```
 
-Defined in [`Caddyfile`](../Caddyfile). The secret comes from
-`STAGING_GATE_SECRET` in `~/smartplayer/.env` on the VM, injected into the Caddy
-container by [`docker-compose.yml`](../docker-compose.yml).
+Defined in [`Caddyfile`](../Caddyfile); the page is
+[`staging-gate/index.html`](../staging-gate/index.html), mounted into the Caddy
+container at `/srv/staging-gate`. Typing the password sets the `gate` cookie in
+JavaScript and reloads the same address. Caddy compares the cookie with the
+secret: a match reaches the app, a mismatch gets the page again, which notices
+its own cookie, says the password was wrong and clears it. The password never
+travels in a URL, so it stays out of the access log (Caddy redacts `Cookie`).
 
-The secret sits in the unlock *path* on purpose. A bare `/__unlock` that set the
-cookie would let anyone in who guessed the path.
+The cookie is not HttpOnly on purpose: a browser will not let a script replace
+an HttpOnly cookie, so after a password change an old one would trap that
+browser at the page.
 
+The secret comes from `STAGING_GATE_SECRET` in `~/smartplayer/.env` on the VM,
+injected into the Caddy container by [`docker-compose.yml`](../docker-compose.yml).
 `docker-compose.yml` defaults the variable to an unguessable placeholder rather
 than an empty string. That matters: an empty secret would reduce the cookie
-check to `*stg=*` and let anyone through. With the placeholder, a missing
-variable makes staging 404 for everyone — it **fails closed**.
+check to `*gate=*` and let anyone through. With the placeholder, a missing
+variable makes the password unguessable — the gate **fails closed**.
+
+The repo is public, so how the gate works is no secret; only the password is.
+Caddy does not rate-limit guesses, so pick something long (four or five words
+joined by hyphens).
 
 ## Do not put basic_auth on this site
 
@@ -77,7 +103,7 @@ entirely. A cookie works. So would a `remote_ip` allowlist, or `forward_auth`.
 ## Rotating the secret
 
 ```bash
-NEW=$(openssl rand -base64 24 | tr '+/' '-_' | tr -d '=')
+NEW=new-staging-password-here   # letters, digits, hyphens
 ssh smartplayer "cd ~/smartplayer \
   && sed -i '/^STAGING_GATE_SECRET=/d' .env \
   && echo 'STAGING_GATE_SECRET=$NEW' >> .env \
@@ -90,7 +116,7 @@ recreate briefly interrupts **production**, which sits behind the same Caddy —
 it returns within seconds, and certificates live in a volume so nothing is
 re-issued.
 
-Everyone must re-visit the new unlock URL; old cookies stop working immediately.
+Every browser is asked for the new password on its next visit.
 
 ## Caddyfile traps
 
@@ -125,14 +151,13 @@ the same surprise on any future gated origin.
 B=https://test.xn--80aa4acdq.xn--p1ai
 S=$(ssh smartplayer 'grep -oP "(?<=^STAGING_GATE_SECRET=).*" ~/smartplayer/.env')
 
-curl -s -o /dev/null -w "%{http_code}\n" $B/                      # 404
+curl -s $B/ | grep -c "Тестовый сервер"                           # 1 (the password page)
 curl -s -o /dev/null -w "%{http_code}\n" $B/api/stories/easy      # 404
-curl -s -o /dev/null -w "%{http_code}\n" $B/__unlock/wrongsecret  # 404
-curl -s -o /dev/null -w "%{http_code}\n" -c j.txt $B/__unlock/$S  # 302
-curl -s -o /dev/null -w "%{http_code}\n" -b j.txt $B/             # 200
+curl -s -o /dev/null -w "%{http_code}\n" -b "gate=wrong" $B/api/stories/easy  # 404
+curl -s -o /dev/null -w "%{http_code}\n" -b "gate=$S" $B/api/guest-login      # 200
 
 # the one that matters — cookie and bearer token together
-curl -s -o /dev/null -w "%{http_code}\n" -b j.txt \
+curl -s -o /dev/null -w "%{http_code}\n" -b "gate=$S" \
   -H "Authorization: Bearer x.y.z" $B/api/stories/easy            # 200
 ```
 

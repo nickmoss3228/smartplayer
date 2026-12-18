@@ -5,6 +5,7 @@ import { attachSession, signDeviceTicket } from "../helpers/sessionStore.js";
 import { config } from "../config/env.js";
 import { MIN_PASSWORD_LENGTH } from "../config/password.js";
 import { sendVerificationSms } from "../services/sms.service.js";
+import { isGuestUsername } from "./guest.controller.js";
 import {
   normalizePhoneNumber,
   maskPhoneNumber,
@@ -192,6 +193,12 @@ export async function signup(req, res) {
       return res
         .status(400)
         .json({ message: `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`, code: "PASSWORD_TOO_SHORT" });
+    }
+
+    // Where tester logins exist, the cleanup deletes every "tester-" account a
+    // day after it was made — a real signup with that name would go with them.
+    if (config.guestLogin.enabled && isGuestUsername(username)) {
+      return res.status(400).json({ message: "Usernames starting with tester- are reserved here" });
     }
 
     // Email remains optional for password recovery; phone is the verified

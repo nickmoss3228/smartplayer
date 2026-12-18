@@ -373,6 +373,26 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  // Staging's "sign in as a tester" buttons. The server makes a brand-new
+  // temporary account and answers with the same { token, user } as login, so
+  // from here on the tester is an ordinary signed-in user. No guest-progress
+  // migration: whatever this browser did before belongs to nobody in particular.
+  const signInAsTester = async (preset: 'fresh' | 'unlocked'): Promise<AuthResult> => {
+    try {
+      const response = await api.post<AuthResponse>('/api/guest-login', { preset }, { skipAuthRedirect: true });
+      const { token, user } = response.data;
+      if (!token || !user) throw new Error('Tester login response was incomplete');
+      localStorage.removeItem('progressData');
+      localStorage.removeItem('progressCacheTime');
+      localStorage.setItem('token', token);
+      setUser(user);
+      seedListeningTimeFromServer(token);
+      return { user, error: null };
+    } catch (error) {
+      return { user: null, error: toAuthError(error, 'Tester login failed') };
+    }
+  };
+
   const verifyPhone = async (ticket: string, code: string): Promise<AuthResult> => {
     try {
       const response = await api.post<AuthResponse>('/api/verify-phone', { ticket, code }, { skipAuthRedirect: true });
@@ -491,6 +511,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     resendPhoneCode,
     startPhoneVerification,
     signOut,
+    signInAsTester,
     updateUser,
     requestPasswordReset,
     confirmPasswordReset

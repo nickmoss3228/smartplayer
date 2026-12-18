@@ -90,12 +90,20 @@ www.xn--80aa4acdq.xn--p1ai {
 # Bearer token, on the same URL.
 #
 # The gate below uses a Cookie instead, which no part of the app touches, so
-# the collision cannot recur. Everything without the cookie gets a bare 404 —
-# not 403 — so the site does not advertise that it exists.
+# the collision cannot recur.
 #
-# To let a new browser or device in, visit the unlock URL once:
+# PASSWORD PAGE (since 2026-12-18). A browser without the cookie gets
+# staging-gate/index.html, a one-field password form. Typing the password sets
+# the `gate` cookie from JavaScript and reloads; Caddy compares the cookie with
+# the secret, so the password never travels in a URL and never lands in the
+# access log (Caddy redacts the Cookie header). A wrong password just shows the
+# page again. API calls without the cookie still get a bare 404.
+#
+# The password IS STAGING_GATE_SECRET. Use letters, digits and hyphens only:
+# the page URL-encodes the cookie, so any other character would never match.
+#
+# The old unlock URL still works too, and sets the same cookie:
 #   https://test.xn--80aa4acdq.xn--p1ai/__unlock/<secret>
-# The secret is in the path on purpose: a bare /__unlock would let anyone in.
 # The secret is NOT in this file: this repo is public. It comes from
 # STAGING_GATE_SECRET in ~/smartplayer/.env on the VM, substituted below as
 # {$STAGING_GATE_SECRET}. Note the $: that is Caddyfile-level substitution,
@@ -135,7 +143,10 @@ test.xn--80aa4acdq.xn--p1ai {
 	# is not protecting anything of value beyond keeping strangers out.
 	@unlock path /__unlock/{$STAGING_GATE_SECRET}
 	handle @unlock {
-		header Set-Cookie "stg={$STAGING_GATE_SECRET}; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=Lax"
+		# Not HttpOnly: the password page sets this same cookie from JavaScript,
+		# and a browser refuses to let a script replace an HttpOnly cookie, so a
+		# rotated secret would leave an unlocked browser stuck at the page.
+		header Set-Cookie "gate={$STAGING_GATE_SECRET}; Max-Age=31536000; Path=/; Secure; SameSite=Lax"
 		# `redir * / 302`, not `redir / 302`. Caddy reads a leading / as an
 		# inline path matcher, so the short form means "redirect only the
 		# request for exactly / — to a URL literally called 302", which never
@@ -170,9 +181,20 @@ test.xn--80aa4acdq.xn--p1ai {
 
 	# Everything else needs the cookie. Same-origin XHR always sends cookies
 	# regardless of SameSite, so the app's API calls pass this untouched.
-	@nocookie not header Cookie *stg={$STAGING_GATE_SECRET}*
+	# Without it: the API is a bare 404, every page is the password form.
+	# Nested `handle`s, not one block, because Caddy sorts directives inside a
+	# block (rewrite runs before respond), which would hide /api/ from the 404.
+	@nocookie not header Cookie *gate={$STAGING_GATE_SECRET}*
 	handle @nocookie {
-		respond "Not found" 404
+		handle /api/* {
+			respond "Not found" 404
+		}
+		handle {
+			root * /srv/staging-gate
+			rewrite * /index.html
+			header Cache-Control "no-store"
+			file_server
+		}
 	}
 
 	handle {
@@ -218,11 +240,11 @@ test.xn--80aa4acdq.xn--p1ai {
 #
 # 	@unlock path /__unlock/{$STAGING_GATE_SECRET}
 # 	handle @unlock {
-# 		header Set-Cookie "stg={$STAGING_GATE_SECRET}; Max-Age=31536000; Path=/; Secure; HttpOnly; SameSite=Lax"
+# 		header Set-Cookie "gate={$STAGING_GATE_SECRET}; Max-Age=31536000; Path=/; Secure; SameSite=Lax"
 # 		redir * / 302
 # 	}
 #
-# 	@nocookie not header Cookie *stg={$STAGING_GATE_SECRET}*
+# 	@nocookie not header Cookie *gate={$STAGING_GATE_SECRET}*
 # 	handle @nocookie {
 # 		respond "Not found" 404
 # 	}

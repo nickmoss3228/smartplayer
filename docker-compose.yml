@@ -54,6 +54,9 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile
       - caddy_data:/data
       - caddy_config:/config
+      # The staging password page (see the staging block in Caddyfile). Copy
+      # the folder to the VM along with the Caddyfile.
+      - ./staging-gate:/srv/staging-gate:ro
     networks: [smartplayer-net]
     depends_on: [frontend]
     logging:
