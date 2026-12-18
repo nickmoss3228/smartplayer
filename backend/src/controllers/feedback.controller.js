@@ -11,17 +11,30 @@ const MAX_MESSAGE = 2000;
 // an admin page without bound. Paging the tab is the real fix, and a separate one.
 const LIST_LIMIT = 500;
 
+// The page the form was opened on. A pathname only: anything else (a query, a
+// fragment, a full URL) is cut off, because a reset link carries its token
+// there and this column is read by admins.
+const MAX_PAGE = 200;
+export function cleanPage(page) {
+  if (typeof page !== "string") return null;
+  const path = page.trim().split(/[?#]/)[0];
+  if (!path.startsWith("/") || path.startsWith("//")) return null;
+  return path.slice(0, MAX_PAGE);
+}
+
 // The admin tab keys rows on `_id`, as the Mongoose documents had it.
 const toJson = (row) => ({
   _id: row.id,
   name: row.name,
   message: row.message,
+  userId: row.userId ?? null,
+  page: row.page ?? null,
   createdAt: row.createdAt,
 });
 
 export const createFeedback = async (req, res) => {
   try {
-    const { name, message } = req.body;
+    const { name, message, page } = req.body;
     if (typeof name !== "string" || typeof message !== "string" || !name.trim() || !message.trim()) {
       return res.status(400).json({ error: "Name and message are required." });
     }
@@ -31,7 +44,10 @@ export const createFeedback = async (req, res) => {
       });
     }
 
-    const feedback = await audit.createFeedback(name.trim(), message.trim());
+    const feedback = await audit.createFeedback(name.trim(), message.trim(), {
+      userId: req.user?._id ? String(req.user._id) : null,
+      page: cleanPage(page),
+    });
 
     res.status(201).json({ success: true, feedback: toJson(feedback) });
   } catch (err) {

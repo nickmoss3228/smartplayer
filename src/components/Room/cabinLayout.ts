@@ -1,6 +1,5 @@
-// The penguin's room, built in 3D: the log cabin of the 2D room's painting
-// (Room2D/roomProto.ts), measured off it through the same camera, so the two
-// versions look at the same corner of the house. Units are penguin heights; the
+// The penguin's room, built in 3D: the log cabin, looking at the corner with the
+// fireplace, the tree and the window. Units are penguin heights; the
 // floor is y = 0, x runs right, z toward the camera (the room is at negative z).
 
 import type { Floor } from './roomGeometry';
@@ -46,11 +45,12 @@ export const FIREPLACE = {
 
 /** The arched window in the back wall. */
 export const WINDOW = {
-  x: 1.0,
-  /** The glass: its width, its sill and where the arch starts (the arch is a half circle). */
-  w: 1.2,
+  x: 1.3,
+  /** The glass: its width, its sill and where the arch starts (the arch is a flat half ellipse, `rise` high). */
+  w: 2.4,
   sill: 0.46,
   spring: 1.4,
+  rise: 0.6,
   frame: 0.09,
   /** The window seat built in under it. */
   seat: { w: 1.44, h: 0.42, d: 0.32 },
@@ -59,11 +59,11 @@ export const WINDOW = {
 /** The wall lamps either side of the window. */
 export const LAMPS: readonly { x: number; y: number }[] = [
   // the left one gave way to the Christmas tree in the corner
-  { x: 2.02, y: 1.35 },
+  { x: 2.95, y: 1.35 },
 ];
 
 /** Upright posts on the back wall. */
-export const POSTS: readonly number[] = [CORNER.x + 0.06, 0.2, 1.8, RIGHT_X - 0.06];
+export const POSTS: readonly number[] = [CORNER.x + 0.06, 2.75, RIGHT_X - 0.06];
 
 /** Ceiling beams, running from the back wall toward us. */
 export const BEAMS: readonly number[] = [-1.3, 0.55, 2.45];

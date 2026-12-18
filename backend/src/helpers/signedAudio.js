@@ -75,3 +75,14 @@ export async function signAudioUrl(url, now = Date.now()) {
     return url;
   }
 }
+
+/**
+ * A signed URL for a private object, by key. Unlike signAudioUrl this is not
+ * behind PAID_AUDIO_SIGNING: a private object has no other way to be played.
+ * Throws if signing fails, since there is no public URL to fall back to.
+ */
+export async function signPrivateKey(key, expiresIn) {
+  return getSignedUrl(getClient(), new GetObjectCommand({ Bucket: config.yandex.bucket, Key: key }), {
+    expiresIn,
+  });
+}

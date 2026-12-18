@@ -22,6 +22,7 @@ import { useHubProgress } from '../components/Home/useHubData';
 import { ContinueCard, LevelsCard, ReviewDueCard, StartedCard, WeekCard } from '../components/Home/HubCards';
 import { useVocabDue } from '../modules/vocab/useVocabDue';
 import PenguinHouseCard from '../components/Home/PenguinHouseCard';
+import TestingCard from '../components/Testing/TestingCard';
 
 const Home = () => {
   const { t, i18n } = useTranslation();
@@ -90,6 +91,9 @@ const Home = () => {
           )}
           <div className={`animate-fade-in-delay-3 ${started.length > 0 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
             <KopilkaCard quiet />
+          </div>
+          <div className="lg:col-span-3 animate-fade-in-delay-3">
+            <TestingCard />
           </div>
         </div>
       </div>

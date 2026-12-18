@@ -1,6 +1,7 @@
 // controllers/user.controller.js
 import { penguin, userDocs, users as usersRepo } from "../db/index.js";
 import { publicLook } from "./penguin.controller.js";
+import { recordActivity } from "../helpers/activityDay.js";
 import { ownedStoryKeys } from "../config/entitlements.js";
 import { CURRENCY } from "../config/priceCatalog.js";
 import { getCatalog } from "../helpers/catalogStore.js";
@@ -168,9 +169,12 @@ export async function restartOnboarding(req, res) {
 // PATCH /user/heartbeat — called periodically by the frontend while a
 // session is open, so other players see this user as "online" (see
 // searchPlayers below). A bumped timestamp is the simplest presence signal.
+// It also marks today as an active day in user_activity_day (the pilot's
+// "how many days did they use it" measure).
 export async function heartbeat(req, res) {
   try {
     await usersRepo.touchLastActive(req.user._id);
+    await recordActivity(req.user._id, { heartbeats: 1 });
     res.json({ ok: true });
   } catch (error) {
     console.error("Heartbeat error:", error);

@@ -3,7 +3,7 @@
 // own frame has its centre on the floor, x to its right, z out of its front.
 //
 // Every kind starts as simple shapes (RoomFurniture.tsx). To swap in a model
-// built from a reference, export it as a GLB into src/assets/room/furniture/,
+// built from a reference, export it as a GLB into src/assets/house/furniture/,
 // set `model` to its URL: it is scaled to the footprint and stood on the floor,
 // and the seat, the footprint and the walking round it stay as they are.
 
@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { Floor } from './roomGeometry';
 import type { SeatSpot } from './RoomPenguin';
 
-export type FurnitureKind = 'armchair' | 'tree' | 'fridge' | 'table' | 'chair';
+export type FurnitureKind = 'armchair' | 'greenArmchair' | 'bigHearth' | 'tree' | 'smallTree' | 'fridge' | 'cornerFridge' | 'table' | 'coffeeTable' | 'chair' | 'sofa' | 'wingChair' | 'tallFridge' | 'hearth' | 'windowSeat';
 
 export interface FurnitureSpec {
   /** The footprint: a box w x d, or a round one w across. */
@@ -24,21 +24,46 @@ export interface FurnitureSpec {
   from?: { x: number; z: number };
   /** A model built from a reference (a GLB URL). Unset: the simple shapes. */
   model?: string;
+  /** Drawn by the room itself (the ArchiCAD house's own furniture): here only to walk round, sit on and tap. */
+  inShell?: boolean;
 }
 
 export const FURNITURE: Record<FurnitureKind, FurnitureSpec> = {
-  // the 2D room's leather armchair: a cosy chair for a penguin, he fits between its arms
+  // the leather armchair: a cosy chair for a penguin, he fits between its arms
   // (the footprint takes in the rolled arms and the throw over the right one)
   armchair: { shape: 'box', w: 1.0, d: 0.8, seat: { y: 0.46, x: 0, z: 0.02 }, from: { x: 0, z: 0.85 } },
+  // the same armchair in dark green leather (the ArchiCAD house)
+  greenArmchair: { shape: 'box', w: 1.0, d: 0.8, seat: { y: 0.46, x: 0, z: 0.02 }, from: { x: 0, z: 0.85 } },
   // the Christmas tree in the corner, its presents round its foot (ChristmasTree.tsx)
   tree: { shape: 'round', w: 1.5, d: 1.5 }, // its lowest branches reach 0.7 out: he keeps clear of them
+  // the same tree, smaller (SMALL_TREE of it: 1.3 tall, its branches 0.47 out), for the ArchiCAD house
+  smallTree: { shape: 'round', w: 1.0, d: 1.0 },
   // a rounded retro fridge, the milk inside (Fridge.tsx); its door is hinged on its right, so
   // he stands to its left to open it, out of the way of what's inside
   fridge: { shape: 'box', w: 0.66, d: 0.62, from: { x: -0.74, z: 0.5 } },
+  // the same fridge with something standing close on its left (the ArchiCAD house's tree): he opens
+  // it from in front, a little left of its middle, clear of the door swinging to its right
+  cornerFridge: { shape: 'box', w: 0.66, d: 0.62, from: { x: -0.15, z: 0.8 } },
   // the kitchen's round table under its gingham cloth (KitchenTable.tsx)
   table: { shape: 'round', w: 0.9, d: 0.9 },
+  // a small oval coffee table (CoffeeTable.tsx), 0.9 × 0.55 m and 0.42 m high in the ArchiCAD house
+  coffeeTable: { shape: 'round', w: 0.62, d: 0.62 }, // round (CoffeeTable.tsx)
+  // the window seat built in under the ArchiCAD house's big window (WindowSeat.tsx: 3.5 × 0.55 m,
+  // the cushion 0.53 m up); he sits on its left part, clear of the pillows, and hops up from in front
+  windowSeat: { shape: 'box', w: 2.92, d: 0.46, seat: { y: 0.45, x: -0.55, z: 0.02 }, from: { x: -0.55, z: 0.62 } },
   // a wooden kitchen chair with a cushion; he hops on from its side, as the table is in front
   chair: { shape: 'box', w: 0.42, d: 0.42, seat: { y: 0.4, x: 0, z: 0.02 }, from: { x: -0.62, z: 0.1 } },
+  // the ArchiCAD house's furniture (HouseModel.tsx draws it; sizes from the model, 1.2 m a penguin):
+  // the sofa "Диван 02" (1.8 × 0.84 m, seat 0.42 m up), wide enough to sit him between its arms
+  sofa: { shape: 'box', w: 1.5, d: 0.7, seat: { y: 0.35, x: 0, z: 0.04 }, from: { x: 0, z: 0.75 }, inShell: true },
+  // the wing chair "Кресло 05" (0.97 × 1.06 m): too narrow between its wings for him, so not a seat
+  wingChair: { shape: 'box', w: 0.81, d: 0.88, inShell: true },
+  // the fridge "Холодильник 27" (0.88 × 0.81 m)
+  tallFridge: { shape: 'box', w: 0.73, d: 0.68, inShell: true },
+  // the fireplace "Камин 27": its base, 1.8 m along the wall and 0.8 m out
+  hearth: { shape: 'box', w: 1.5, d: 0.67, inShell: true },
+  // the same, 1.4 times as big (the ArchiCAD house's, houseLayout.ts FIREPLACE)
+  bigHearth: { shape: 'box', w: 2.1, d: 0.94, inShell: true },
 };
 
 export interface PlacedFurniture {
@@ -54,7 +79,7 @@ export interface PlacedFurniture {
 const deg = Math.PI / 180;
 
 /**
- * The cabin room, as in the 2D room: the armchair on the rug turned toward the
+ * The cabin room: the armchair on the rug turned toward the
  * fire, the tree against the left wall past the fireplace (the log basket in the
  * corner between the fireplace and the window).
  * (The fridge has moved to the kitchen; its door is where it stood.)

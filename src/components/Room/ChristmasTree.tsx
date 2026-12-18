@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import FairyLights, { WARM_MULTI } from './FairyLights';
 import { cabinTextures } from './cabinTextures';
 import { Q } from './roomQuality';
+import { surfaceMaterial } from './surfaceMaterials';
 
 /**
  * The Christmas tree, made in code, in the cartoon style of the room: a full
@@ -172,14 +173,22 @@ function Tufts() {
   );
 }
 
-/** Baubles hanging from the tiers' points, on a short gold cap. */
+/**
+ * Baubles hanging from the tiers' points, on a short gold cap. Two in three wear the
+ * ornament textures (surfaces.config.ts: baubleA, baubleB), the rest are plain glossy
+ * colours, so the tree keeps its mix.
+ */
 function Baubles() {
-  const ref = useRef<THREE.InstancedMesh>(null);
+  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
   const caps = useRef<THREE.InstancedMesh>(null);
+  const kinds = useMemo(
+    () => [surfaceMaterial('baubleA'), surfaceMaterial('baubleB'), new THREE.MeshStandardMaterial({ roughness: 0.16, metalness: 0.5 })],
+    [],
+  );
   const items = useMemo(() => {
     const r = rng(29);
     const colors = ['#c8102e', '#e0b03a', '#2456c9', '#eeeef5', '#a3238f', '#c8102e', '#e0b03a', '#2e8b57'];
-    const out: { p: THREE.Vector3; s: number; c: THREE.Color }[] = [];
+    const out: { p: THREE.Vector3; s: number; c: THREE.Color; kind: number; spin: number }[] = [];
     let k = 0;
     TIERS.forEach((tr, ti) => {
       if (ti === TIERS.length - 1) return;
@@ -188,39 +197,52 @@ function Baubles() {
         const a = (i * 2 * Math.PI - tr.spin) / tr.points;
         const rad = tr.r * 1.07;
         const s = (0.03 + r() * 0.016) * (0.75 + 0.35 * tr.r);
+        const kind = k % 3;
         out.push({
           p: new THREE.Vector3(Math.cos(a) * rad, tr.bottom - 0.04 - s, Math.sin(a) * rad),
           s,
-          c: new THREE.Color(colors[k++ % colors.length]),
+          c: new THREE.Color(kind === 2 ? colors[k % colors.length] : '#ffffff'),
+          kind,
+          spin: r() * Math.PI * 2,
         });
+        k++;
       }
     });
     return out;
   }, []);
+  const byKind = useMemo(() => [0, 1, 2].map((kind) => items.filter((it) => it.kind === kind)), [items]);
   const placed = useRef(false);
   useFrame(() => {
-    const mesh = ref.current;
     const cap = caps.current;
-    if (!mesh || !cap || placed.current) return;
+    if (!cap || placed.current || refs.current.some((m) => !m)) return;
     const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const y = new THREE.Vector3(0, 1, 0);
+    byKind.forEach((list, kind) => {
+      const mesh = refs.current[kind]!;
+      list.forEach((it, i) => {
+        // each turned its own way, so the pattern doesn't line up from bauble to bauble
+        m.compose(it.p, q.setFromAxisAngle(y, it.spin), new THREE.Vector3(it.s, it.s, it.s));
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, it.c);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    });
     items.forEach((it, i) => {
-      m.makeScale(it.s, it.s, it.s).setPosition(it.p);
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, it.c);
       m.makeScale(it.s * 0.35, it.s * 0.3, it.s * 0.35).setPosition(it.p.x, it.p.y + it.s * 1.02, it.p.z);
       cap.setMatrixAt(i, m);
     });
-    mesh.instanceMatrix.needsUpdate = true;
     cap.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     placed.current = true;
   });
   return (
     <>
-      <instancedMesh ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
-        <sphereGeometry args={[1, ...Q.baubleSegments]} />
-        <meshStandardMaterial roughness={0.16} metalness={0.5} />
-      </instancedMesh>
+      {byKind.map((list, kind) => (
+        <instancedMesh key={kind} ref={(el) => { refs.current[kind] = el; }} args={[undefined, kinds[kind], list.length]} frustumCulled={false}>
+          <sphereGeometry args={[1, ...Q.baubleSegments]} />
+        </instancedMesh>
+      ))}
       <instancedMesh ref={caps} args={[undefined, undefined, items.length]} frustumCulled={false}>
         <cylinderGeometry args={[1, 1, 1, 10]} />
         <meshStandardMaterial color="#d8b24a" roughness={0.3} metalness={0.85} />

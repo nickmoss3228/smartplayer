@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { surfaceMaterial } from './surfaceMaterials';
 
 /**
  * The fridge: a rounded retro one in powder blue with chrome, a penguin's
@@ -51,7 +52,10 @@ function roundRect<P extends THREE.Path>(path: P, w: number, h: number, r: numbe
   return path;
 }
 
-const paint = new THREE.MeshStandardMaterial({ color: '#5fb0e6', emissive: '#5fb0e6', emissiveIntensity: 0.07, roughness: 0.28, metalness: 0.05 });
+// the enamel: Plastic008 (surfaces.config.ts), with a breath of its own colour so it reads in the dim kitchen
+const paint = surfaceMaterial('fridgePaint', [0.66, 1.4], 'glow') as THREE.MeshStandardMaterial;
+paint.emissive?.set('#5fb0e6');
+paint.emissiveIntensity = 0.07;
 const chrome = new THREE.MeshStandardMaterial({ color: '#e3e7ec', roughness: 0.12, metalness: 0.95 });
 const dark = new THREE.MeshStandardMaterial({ color: '#33373b', roughness: 0.7 });
 const gasket = new THREE.MeshStandardMaterial({ color: '#5b6166', roughness: 0.8, side: THREE.DoubleSide });
@@ -411,7 +415,8 @@ export default function Fridge({ open, still }: { open: boolean; still?: boolean
         <meshStandardMaterial ref={lining} color="#f4f8fb" emissive="#eaf6ff" emissiveIntensity={0.08} roughness={0.6} side={THREE.BackSide} />
       </mesh>
       {/* one light at its mouth: it lights the inside, and the floor and him in front */}
-      <pointLight ref={spill} position={[0, 0.85, D / 2 + 0.12]} color="#e6f4ff" intensity={0} distance={2.2} decay={2} />
+      {/* only while it is open: a light at 0 still costs every lit pixel in the room */}
+      {open && <pointLight ref={spill} position={[0, 0.85, D / 2 + 0.12]} color="#e6f4ff" intensity={0} distance={2.2} decay={2} />}
       <group ref={inside} visible={false}>
         <Contents />
       </group>

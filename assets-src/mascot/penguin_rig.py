@@ -360,6 +360,11 @@ class Poser:
 DRINK_ROT, DRINK_LIFT = (40, 120), (0.16, -0.2, 0.3)
 HOLD_ROT = (-70, 30, 30)               # armature-axis euler, searched so the glass stands upright
 GLASS_TILT = 50                        # degrees the glass leans back towards him while he drinks
+# drink v2: HOLD_ROT put the glass inside the v2 penguin's rounder belly, so it was only ever
+# seen at his beak. These hold it out in front of him, upright and clear of the belly (a
+# numeric search, Dec 18 2026): OUT at his chest, ADMIRE a little higher, nearer his eyes.
+HOLD_OUT = {"rot": (-75, 30, -30), "loc": (0.12, -0.18, 0.2)}
+HOLD_ADMIRE = {"rot": (-75, 30, -15), "loc": (0.16, -0.2, 0.3)}
 
 
 def DRINK_FLIPPER(tilt):
@@ -792,22 +797,36 @@ def make_actions(arm, info):
                       "toe_L": {"rot": (-14, 0, 0)}, "toe_R": {"rot": (-18, 0, 0)}})
     clip(poser, "reach", B, [(f, reaching(2 * math.pi * f / 48)) for f in range(0, 49, 4)], loop=True)
 
-    # drink: the milk moment (the glass prop in his right flipper). He reaches out to his
-    # right as if taking the glass, brings it up to his beak, tips his head back and drinks
-    # in three gulps, lowers it and ends holding it at his chest, satisfied. One shot, 3 s;
-    # it holds the last pose. The glass is built so that it stands upright in "holding".
-    def sipping(gulp, tilt=0.0):
-        return merge({"root": {"loc": (0, 0, 0.01 * gulp)},
-                      "hips": {"scl": (1.0 - 0.01 * gulp, 1.0 - 0.01 * gulp, 1.02 + 0.02 * gulp)},
-                      "chest": {"rot": (-10, -2, -4)},
-                      "head": {"rot": (-20 - 4 * gulp, -2, -6)},
+    # drink (v2, Dec 18 2026): the milk moment as a cartoon beat, readable from across the room
+    # and in the app's close-up. The glass prop rides his right flipper. He reaches out to his
+    # right for the glass (0-28, as before; the room starts the clip at 28), draws it in and
+    # holds it up to admire it, squashes down in anticipation, then stretches up and chugs:
+    # leaning right back from the hips (the legs hang off the root, so his feet stay put and
+    # the glass stays at his beak: both ride the chest), three big gulps, each a squash and a
+    # stretch, bottoms up on the last. Then he snaps the glass down, squashes, and stretches
+    # up with his free flipper flung out (the "ahh!"), and settles holding the empty glass.
+    # One shot, 4.4 s; it holds the last pose. Gulps land on frames 62, 74 and 86.
+    def body(lean=0.0, sq=0.0, chest=(0, 0, 0)):
+        """hips: lean back (negative) or forward, squash (+) or stretch (-) keeping the volume."""
+        z = 1.0 - sq
+        w = 1.0 / math.sqrt(max(z, 0.5))
+        return {"hips": {"rot": (lean, 0, 0), "scl": (w, w, z)}, "chest": {"rot": chest}}
+
+    def sipping(gulp, tilt=0.0, lean=0.0):
+        return merge(body(lean, 0.05 * gulp - 0.03 * (1 - gulp), (-10, -2, -4)),
+                     {"head": {"rot": (-20 - 4 * gulp, -2, -6)},
                       "flipper_R": DRINK_FLIPPER(tilt + 4 * gulp),
-                      "flipper_L": {"rot": flap(1, 14, 6)},
-                      "tail": {"rot": (-6, 0, 0)}})
+                      "flipper_L": {"rot": flap(1, 22 + 10 * gulp, 10)},
+                      "tail": {"rot": (-10, 0, 0)}})
     holding = merge({"hips": {"scl": (1.01, 1.01, 0.99)}, "chest": {"rot": (3, -2, -4)},
                      "head": {"rot": (6, -3, -8)},
-                     "flipper_R": {"rot": HOLD_ROT},
+                     "flipper_R": HOLD_OUT,
                      "flipper_L": {"rot": flap(1, 9, 4)}})
+    # looking at the glass in his flipper, delighted: head down and round to it, leaning in
+    admire = lambda sq, nod: merge(body(5, sq, (8, -6, -8)),   # noqa: E731
+                                   {"head": {"rot": (14 + nod, -8, -18)},
+                                    "flipper_R": HOLD_ADMIRE,
+                                    "flipper_L": {"rot": flap(1, 16, 10)}})
     clip(poser, "drink", B, [
         (0, {}),
         # a glance and a lean towards the glass
@@ -820,15 +839,32 @@ def make_actions(arm, info):
         # took it: draws it in
         (30, merge({"chest": {"rot": (2, -4, -4)}, "head": {"rot": (2, -6, -8)},
                     "flipper_R": {"rot": (-80, 35, -10)}, "flipper_L": {"rot": flap(1, 10, 4)}})),
-        # up to the beak, head tipping back
-        (40, sipping(0.0, -10)),
-        (47, sipping(1.0)), (53, sipping(0.0, 4)),
-        (59, sipping(1.0, 8)), (65, sipping(0.0, 12)),
-        (71, sipping(1.0, 16)),
-        # lowers it with a contented sigh
-        (79, merge(holding, {"hips": {"scl": (1.03, 1.03, 0.97)}, "head": {"rot": (10, -3, -6)},
-                             "chest": {"rot": (6, -2, -4)}})),
-        (90, holding),
+        # holds it up and looks at it ("ooh!"), a little bob of delight
+        (37, admire(-0.03, 0)),
+        (41, admire(0.02, 4)),
+        # anticipation: a deep squash
+        (46, admire(0.1, 6)),
+        # up it goes: a big stretch as the glass meets the beak, leaning back
+        (52, sipping(0.0, -6, -4)),
+        (56, sipping(0.2, 0, -6)),
+        # three gulps, leaning further back each time (not far: his face must stay to us)
+        (62, sipping(1.0, 4, -7)), (68, sipping(0.0, 8, -8)),
+        (74, sipping(1.0, 12, -9)), (80, sipping(0.0, 16, -10)),
+        # bottoms up
+        (86, sipping(1.0, 20, -11)), (93, sipping(0.0, 24, -12)),
+        # snaps it down: squash, leaning forward
+        (100, merge(holding, body(8, 0.12, (8, -2, -4)), {"head": {"rot": (16, -3, -6)},
+                    "flipper_L": {"rot": flap(1, 20, 12)}})),
+        # "ahh!": stretched up tall, head back, both flippers flung out, the empty glass raised
+        (106, merge(holding, body(-6, -0.09, (-6, -2, -4)), {"head": {"rot": (-14, -2, -4)},
+                    "flipper_L": {"rot": flap(1, 78, -6)}, "flipper_R": {"rot": flap(-1, 62, 14)},
+                    "tail": {"rot": (14, 0, 0)}})),
+        (112, merge(holding, body(-4, -0.06, (-4, -2, -4)), {"head": {"rot": (-10, -2, -4)},
+                    "flipper_L": {"rot": flap(1, 70, -4)}, "flipper_R": {"rot": flap(-1, 56, 12)},
+                    "tail": {"rot": (8, 0, 0)}})),
+        # and down again, content
+        (120, merge(holding, body(2, 0.04, (5, -2, -4)), {"head": {"rot": (9, -3, -6)}})),
+        (132, holding),
     ])
     orient_glass(poser, sipping(0.0))
 
@@ -1106,11 +1142,61 @@ def make_actions(arm, info):
                       "tail": {"rot": (0, 0, 8 * s)}}, flips(CLASP, CLAP_OPEN, 0.12 + 0.12 * math.sin(4 * ph)))
     clip(poser, "plead", B, [(f, begging(2 * math.pi * f / 60)) for f in range(0, 61, 5)], loop=True)
 
+    # ---- the log for the fire (Dec 18 2026). The app pins the log between his flipper tips
+    # (RoomPenguin.tsx), so these only need the flippers held together in front of him.
+    # HOLD: clasped round a log at the top of his belly.
+    HOLD = flips(CLASP, CLAP_SHUT, 0.3)
+
+    # pickUp: bends right over the basket, flippers out to it, grabs the log (frame 18, where
+    # the app gives it to him) and heaves it up with an "oof" (a stretch), ending in the carry
+    # stance. One shot, 1.4 s.
+    clip(poser, "pickUp", B, [
+        (0, {}),
+        (7, merge({"hips": {"scl": (0.97, 0.97, 1.05)}, "head": {"rot": (14, 0, 0)}}, flips(CLASP, CLAP_OPEN, 0.6))),
+        (16, merge({"hips": {"rot": (30, 0, 0), "scl": (1.05, 1.05, 0.92)}, "chest": {"rot": (14, 0, 0)},
+                    "head": {"rot": (8, 0, 0)}, "tail": {"rot": (-16, 0, 0)}}, flips(CLAP_OPEN, CLAP_SHUT, 0.2))),
+        (21, merge({"hips": {"rot": (32, 0, 0), "scl": (1.07, 1.07, 0.9)}, "chest": {"rot": (14, 0, 0)},
+                    "head": {"rot": (6, 0, 0)}, "tail": {"rot": (-18, 0, 0)}}, HOLD)),
+        # heave: up and a little back, stretched
+        (30, merge({"hips": {"rot": (-8, 0, 0), "scl": (0.95, 0.95, 1.09)}, "chest": {"rot": (-4, 0, 0)},
+                    "head": {"rot": (-10, 0, 0)}, "tail": {"rot": (10, 0, 0)}}, HOLD)),
+        (36, merge({"hips": {"rot": (-3, 0, 0), "scl": (1.04, 1.04, 0.96)}, "head": {"rot": (-2, 0, 0)}}, HOLD)),
+        (42, merge({"hips": {"rot": (-4, 0, 0), "scl": (1.02, 1.02, 0.98)}, "head": {"rot": (-3, 0, 0)}}, HOLD)),
+    ])
+
+    # carry: the trot with the log clasped to his chest, leaning back a touch under its weight,
+    # the flippers bobbing with each step instead of pumping. Same lap as the walk, 0.8 s loop.
+    def carrying(f):
+        out = trot(f)
+        b = bounce(f / WALK_N) / BOB
+        out["hips"]["rot"] = (-5, 0, out["hips"]["rot"][2] * 0.6)
+        out["chest"]["rot"] = (-2 - 3 * b, out["chest"]["rot"][1], out["chest"]["rot"][2])
+        out.update(flips(CLASP, CLAP_SHUT, 0.3 + 0.08 * b))
+        return out
+    clip(poser, "carry", B, [(f, carrying(f)) for f in range(0, WALK_N + 1)], loop=True)
+
+    # toss: on goes the log. A wind-up (leaning back, the log hoisted up to his chin), then he
+    # flings it forward and up, leaning right into it (released at frame 13: the app flies the
+    # log into the fire from there), follows through and comes back up, pleased. One shot, 1.2 s.
+    UP_HIGH = ((-95, 50, -30), (-0.3, -0.45, 0.05))
+    FLING = ((-80, 85, 10), (-0.15, -0.3, 0.05))
+    clip(poser, "toss", B, [
+        (0, merge({"hips": {"rot": (-4, 0, 0), "scl": (1.02, 1.02, 0.98)}}, HOLD)),
+        (9, merge({"hips": {"rot": (-16, 0, 0), "scl": (1.05, 1.05, 0.93)}, "chest": {"rot": (-8, 0, 0)},
+                   "head": {"rot": (-12, 0, 0)}, "tail": {"rot": (14, 0, 0)}}, flips(UP_HIGH))),
+        (13, merge({"hips": {"rot": (22, 0, 0), "scl": (0.95, 0.95, 1.09)}, "chest": {"rot": (10, 0, 0)},
+                    "head": {"rot": (2, 0, 0)}, "tail": {"rot": (-14, 0, 0)}}, flips(FLING))),
+        (19, merge({"hips": {"rot": (16, 0, 0), "scl": (1.0, 1.0, 1.02)}, "chest": {"rot": (8, 0, 0)},
+                    "head": {"rot": (-4, 0, 0)}}, flips(FLING, CLAP_OPEN, 0.5))),
+        (28, merge({"hips": {"rot": (2, 0, 0), "scl": (1.03, 1.03, 0.97)}, "head": {"rot": (-6, 0, 0)}}, fl(20))),
+        (36, {}),
+    ])
+
     # on the floor: the lowest foot exactly on it in the standing clips, and never through it
     # in the ones with hops (their hops stay)
-    ground_clips(arm, ["reach", "drink", "stretch", "clap", "plead"], lift=True)
+    ground_clips(arm, ["reach", "drink", "stretch", "clap", "plead", "pickUp", "toss"], lift=True)
     # the walk keeps its bounce: only feet that dip through the floor are lifted
-    ground_clips(arm, ["jump", "dance", "groove"], lift=False)
+    ground_clips(arm, ["jump", "dance", "groove", "carry"], lift=False)
 
     arm.animation_data.action = None
     poser.reset(B + FACE_BONES)
@@ -1330,9 +1416,10 @@ def action_sheet(arm, out, scale):
                          ("dive", (0, 7, 12, 24)), ("wave", (8, 15, 22, 29)), ("sad", (0, 30, 44, 58)),
                          ("sit", (0, 18, 36, 54)), ("walk", (0, 8, 16, 24)), ("jump", (8, 13, 19, 29)),
                          ("sitDown", (8, 17, 23, 30)), ("standUp", (0, 8, 16, 23)),
-                         ("listen", (0, 18, 36, 54)), ("phone", (0, 18, 36, 54)), ("reach", (0, 12, 24, 36)), ("drink", (20, 30, 47, 90)),
+                         ("listen", (0, 18, 36, 54)), ("phone", (0, 18, 36, 54)), ("reach", (0, 12, 24, 36)), ("drink", (62, 74, 86, 93)),
                          ("patBelly", (8, 13, 23, 36)), ("sleep", (0, 24, 48, 72)), ("warm", (0, 15, 30, 45)),
-                         ("stretch", (8, 20, 28, 49))):
+                         ("stretch", (8, 20, 28, 49)), ("pickUp", (0, 18, 30, 42)),
+                         ("carry", (0, 6, 12, 18)), ("toss", (0, 9, 13, 28))):
         if only and name not in only:
             continue
         for f in frames:

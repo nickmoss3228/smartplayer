@@ -134,6 +134,34 @@
       "when": 1797600000000,
       "tag": "0020_milk_cream_go_stale",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797601888834,
+      "tag": "0018_pilot_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797603695256,
+      "tag": "0019_test_item",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797609158289,
+      "tag": "0021_test_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797611514834,
+      "tag": "0022_certificate",
+      "breakpoints": true
     }
   ]
 }

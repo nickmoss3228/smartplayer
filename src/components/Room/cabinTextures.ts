@@ -221,7 +221,7 @@ const OUTSIDE: Record<DayTime, { sky: [number, string][]; stars: number; sun?: {
     drift: 'rgba(230, 190, 210, .45)',
   },
   night: {
-    sky: [[0, '#081030'], [0.55, '#16285c'], [0.75, '#2a3f78'], [1, '#2a3f78']],
+    sky: [[0, '#08113a'], [0.5, '#122a6a'], [0.8, '#1f3c86'], [1, '#2a4a94']],
     stars: 220,
     farFir: '#0f1c3e',
     nearFir: '#0a1430',
@@ -237,15 +237,17 @@ const OUTSIDE: Record<DayTime, { sky: [number, string][]; stars: number; sun?: {
  * and dusk), snowy hills, dark firs and the little town's towers, their windows
  * lit when it is dark.
  */
-function outside(time: DayTime) {
+function outside(time: DayTime, skyOnly = false) {
   const o = OUTSIDE[time];
-  const W = 1024;
+  const W = skyOnly ? 2048 : 1024;
   const H = 512;
   const { c, g } = canvas(W, H);
   const r = rng(11);
   const lit = rng(29);
   const sky = g.createLinearGradient(0, 0, 0, H);
-  for (const [at, color] of o.sky) sky.addColorStop(at, color);
+  // the sky-only picture is the backdrop of the 3D outside: its horizon sits at 78% of the height
+  for (const [at, color] of o.sky) sky.addColorStop(skyOnly ? at * 0.78 : at, color);
+  if (skyOnly) sky.addColorStop(1, o.sky[o.sky.length - 1][1]);
   g.fillStyle = sky;
   g.fillRect(0, 0, W, H);
   for (let k = 0; k < 220; k++) {
@@ -259,7 +261,7 @@ function outside(time: DayTime) {
     g.arc(x, y, rr, 0, Math.PI * 2);
     g.fill();
   }
-  if (o.sun) {
+  if (o.sun && !skyOnly) {
     const { x, y, r: sr, color, glow } = o.sun;
     const halo = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, sr * 6);
     halo.addColorStop(0, glow);
@@ -292,6 +294,13 @@ function outside(time: DayTime) {
     g.closePath();
     g.fill();
   };
+  if (skyOnly) {
+    // a long ridge of far firs on a low snowy rise, then done: the 3D town and ground stand in front
+    g.fillStyle = o.farFir;
+    g.fillRect(0, H * 0.79, W, H * 0.21);
+    for (let k = 0; k < 120; k++) fir(r() * W, H * 0.8, 30 + r() * 50, o.farFir);
+    return texture(c, false);
+  }
   for (let k = 0; k < 40; k++) fir(r() * W, H * 0.78, 40 + r() * 50, o.farFir);
   // the town: towers with pointed roofs and lit windows
   const tower = (x: number, w: number, h: number) => {
@@ -439,6 +448,246 @@ function make() {
     picture: picture(),
     flame: flame(),
   };
+}
+
+/**
+ * The view out of the windows, painted in the style of the user's reference (the 2D room's night
+ * picture): a deep sky with stars, castle-like towers with spires, little turrets and warm
+ * windows, layered firs with snow along every tier (a few hung with small lights), and soft
+ * rounded snowdrifts. One wide panorama per time of day (4:1, wide enough that no window ever
+ * reaches its edge); Outside.tsx cross-fades them with the clock.
+ */
+const PANO_W = 3072;
+const PANO_H = 768;
+/** The snow line (the drifts' tops) as a share of the height: Outside.tsx puts it at eye level. */
+export const PANO_HORIZON = 0.74;
+
+/** The panorama's three layers, for depth: the sky, the town with the far firs, the near firs and drifts. */
+export type PanoLayer = 'sky' | 'far' | 'near';
+
+function panorama(time: DayTime): Record<PanoLayer, THREE.Texture> {
+  const o = OUTSIDE[time];
+  const W = PANO_W;
+  const H = PANO_H;
+  // three see-through canvases (the sky's is solid): each part is painted onto its own layer
+  const layers = { sky: canvas(W, H), far: canvas(W, H), near: canvas(W, H) };
+  let g = layers.sky.g;
+  const r = rng(41);
+  const night = time === 'night' || time === 'evening';
+  const hz = H * PANO_HORIZON;
+  // the sky
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  for (const [at, color] of o.sky) sky.addColorStop(Math.min(1, at), color);
+  g.fillStyle = sky;
+  g.fillRect(0, 0, W, H); // all the way down: nothing ever shows through under the snow
+  for (let k = 0; k < o.stars * 3; k++) {
+    const x = r() * W;
+    const y = r() * hz * 0.85;
+    g.fillStyle = `rgba(225, 235, 255, ${(0.3 + r() * 0.6) * (time === 'evening' ? 1 - y / hz : 1)})`;
+    g.beginPath();
+    g.arc(x, y, 0.6 + r() * 1.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  if (o.sun) {
+    // low sun at dawn and dusk, its glow spread along the horizon
+    const sx = o.sun.x * W;
+    const sy = Math.min(o.sun.y, 0.9) * hz;
+    const halo = g.createRadialGradient(sx, sy, 0, sx, sy, o.sun.r * 9);
+    halo.addColorStop(0, o.sun.glow);
+    halo.addColorStop(1, 'rgba(255, 200, 140, 0)');
+    g.fillStyle = halo;
+    g.fillRect(0, 0, W, hz);
+    g.fillStyle = o.sun.color;
+    g.beginPath();
+    g.arc(sx, sy, o.sun.r * 1.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  const shade = (hex: string, k: number) => {
+    const n = parseInt(hex.slice(1), 16);
+    const ch = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
+    return `rgb(${ch(n >> 16)}, ${ch((n >> 8) & 255)}, ${ch(n & 255)})`;
+  };
+  const warm = () => (r() < 0.5 ? '#ffc06a' : '#ffa94a');
+
+  // a fir in the reference's way: tiers that droop at their tips, snow along each tier's lower
+  // edge; some hung with small warm lights
+  const fir = (x: number, base: number, h: number, body: string, snowy: number, lights: boolean) => {
+    const tiers = 5 + Math.floor(r() * 2);
+    const top = base - h;
+    const wMax = h * 0.36;
+    for (let t = 0; t < tiers; t++) {
+      const y0 = top + (h * t) / tiers * 0.92;
+      const y1 = top + (h * (t + 1)) / tiers + h * 0.05;
+      const half = wMax * ((t + 1) / tiers) * (0.85 + r() * 0.15);
+      g.fillStyle = body;
+      g.beginPath();
+      g.moveTo(x, y0);
+      g.quadraticCurveTo(x - half * 0.35, y0 + (y1 - y0) * 0.55, x - half, y1);
+      g.quadraticCurveTo(x - half * 0.5, y1 - (y1 - y0) * 0.12, x, y1 - (y1 - y0) * 0.05);
+      g.quadraticCurveTo(x + half * 0.5, y1 - (y1 - y0) * 0.12, x + half, y1);
+      g.quadraticCurveTo(x + half * 0.35, y0 + (y1 - y0) * 0.55, x, y0);
+      g.fill();
+      // snow on the tier's lower edge, heavier on the left (the light's side)
+      if (snowy > 0) {
+        g.strokeStyle = o.snow;
+        g.globalAlpha = snowy;
+        g.lineWidth = Math.max(1.5, h * 0.018);
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(x - half * 0.95, y1 - 1);
+        g.quadraticCurveTo(x - half * 0.45, y1 - (y1 - y0) * 0.16, x - half * 0.05, y1 - (y1 - y0) * 0.08);
+        g.stroke();
+        g.globalAlpha = snowy * 0.6;
+        g.beginPath();
+        g.moveTo(x + half * 0.1, y1 - (y1 - y0) * 0.08);
+        g.quadraticCurveTo(x + half * 0.5, y1 - (y1 - y0) * 0.14, x + half * 0.9, y1 - 1);
+        g.stroke();
+        g.globalAlpha = 1;
+      }
+    }
+    if (lights && night) {
+      for (let k = 0; k < 12; k++) {
+        const ty = top + h * (0.15 + r() * 0.8);
+        const span = wMax * ((ty - top) / h) * 0.8;
+        const lx = x + (r() * 2 - 1) * span;
+        g.fillStyle = warm();
+        g.shadowColor = '#ffb04a';
+        g.shadowBlur = 8;
+        g.beginPath();
+        g.arc(lx, ty, 1.6 + r() * 1.2, 0, Math.PI * 2);
+        g.fill();
+        g.shadowBlur = 0;
+      }
+    }
+  };
+
+  // a castle-like tower: a tall body, a steep spire, sometimes turrets beside it, warm windows
+  const tower = (x: number, base: number, s: number, body: string) => {
+    const w = 46 * s;
+    const h = (150 + r() * 120) * s;
+    const top = base - h;
+    const side = (dx: number, tw: number, th: number) => {
+      g.fillStyle = body;
+      g.fillRect(x + dx - tw / 2, base - th, tw, th);
+      // the shaded side
+      g.fillStyle = 'rgba(0, 0, 20, 0.22)';
+      g.fillRect(x + dx + tw * 0.15, base - th, tw * 0.35, th);
+      // its spire
+      g.fillStyle = shade(body.startsWith('#') ? body : '#18204a', 0.8);
+      g.beginPath();
+      g.moveTo(x + dx - tw / 2 - 4 * s, base - th);
+      g.lineTo(x + dx, base - th - tw * 1.9);
+      g.lineTo(x + dx + tw / 2 + 4 * s, base - th);
+      g.closePath();
+      g.fill();
+      // windows: arched, warm when lit
+      const rows = Math.max(1, Math.floor((th - 30 * s) / (34 * s)));
+      for (let k = 0; k < rows; k++) {
+        if (r() < 0.3) continue;
+        const wy = base - th + 22 * s + k * 34 * s;
+        const on = r() < o.lit;
+        g.fillStyle = on ? warm() : 'rgba(10, 14, 30, 0.45)';
+        if (on) {
+          g.shadowColor = '#ffb04a';
+          g.shadowBlur = 12;
+        }
+        g.beginPath();
+        g.moveTo(x + dx - 5 * s, wy + 14 * s);
+        g.lineTo(x + dx - 5 * s, wy + 4 * s);
+        g.arc(x + dx, wy + 4 * s, 5 * s, Math.PI, 0);
+        g.lineTo(x + dx + 5 * s, wy + 14 * s);
+        g.closePath();
+        g.fill();
+        g.shadowBlur = 0;
+      }
+    };
+    if (r() < 0.7) side(-w * 0.8, w * 0.6, h * (0.45 + r() * 0.2));
+    if (r() < 0.6) side(w * 0.85, w * 0.55, h * (0.4 + r() * 0.2));
+    side(0, w, h);
+    // a small round window high in the spire
+    g.fillStyle = o.lit > 0.5 ? '#ffd27a' : 'rgba(10,14,30,.4)';
+    g.beginPath();
+    g.arc(x, top - w * 0.55, 4 * s, 0, Math.PI * 2);
+    g.fill();
+  };
+
+  // far: a line of small firs along the snow line, the town, and the farthest drift
+  g = layers.far.g;
+  for (let k = 0; k < 120; k++) fir(r() * W, hz + 6, 34 + r() * 40, o.farFir, 0.35, false);
+  // the town: castle groups along it, the reference's tall towers
+  for (let x = 90 + r() * 80; x < W - 80; x += 260 + r() * 260) tower(x, hz + 10, 1.0 + r() * 0.4, o.town);
+  // a drift under the town, so the far layer stands on snow of its own
+  g.fillStyle = shade(o.snow.startsWith('#') ? o.snow : '#8ea4d6', 0.6);
+  g.beginPath();
+  g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 24) g.lineTo(x, hz + 14 - Math.abs(Math.sin(x * 0.004)) * 10);
+  g.lineTo(W, H);
+  g.closePath();
+  g.fill();
+  // near firs, between the towers, a few hung with lights: smaller than the towers, as in the reference
+  g = layers.near.g;
+  for (let k = 0; k < 30; k++) fir(r() * W, hz + 38 + r() * 26, 70 + r() * 70, o.nearFir, 0.8, r() < 0.3);
+  // the snowdrifts: soft mounds, three layers, lighter toward us
+  const drifts = [
+    { y: hz + 28, amp: 18, c: shade(o.snow.startsWith('#') ? o.snow : '#8ea4d6', 0.7) },
+    { y: hz + 62, amp: 22, c: shade(o.snow.startsWith('#') ? o.snow : '#8ea4d6', 0.85) },
+    { y: hz + 104, amp: 26, c: o.snow },
+  ];
+  for (const d of drifts) {
+    g.fillStyle = d.c;
+    g.beginPath();
+    g.moveTo(0, H);
+    for (let x = 0; x <= W; x += 24) g.lineTo(x, d.y - Math.abs(Math.sin(x * 0.006 + d.amp)) * d.amp - Math.sin(x * 0.021) * d.amp * 0.3);
+    g.lineTo(W, H);
+    g.closePath();
+    g.fill();
+  }
+  const glow = g.createLinearGradient(0, hz, 0, H);
+  glow.addColorStop(0, o.drift);
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  g.fillStyle = glow;
+  g.fillRect(0, hz + 20, W, H - hz);
+  return { sky: texture(layers.sky.c, false), far: texture(layers.far.c, false), near: texture(layers.near.c, false) };
+}
+
+const panoramas: Partial<Record<DayTime, Record<PanoLayer, THREE.Texture>>> = {};
+/** One layer of the painted view out of the windows at a time of day, made on first use. */
+export function panoramaTexture(time: DayTime, layer: PanoLayer = 'sky') {
+  return (panoramas[time] ??= panorama(time))[layer];
+}
+
+const skies: Partial<Record<DayTime, THREE.Texture>> = {};
+/** Just the sky and the far firs at a time of day: the backdrop of the 3D outside (Outside.tsx). */
+export function skyTexture(time: DayTime) {
+  return (skies[time] ??= outside(time, true));
+}
+
+/** The palette of the 3D outside (the town, the snow, the haze) at each time, matched to the sky. */
+export const OUTSIDE_LOOK: Record<DayTime, { town: string; roof: string; ground: string; road: string; haze: string; cloud: string; cloudI: number; fir: string }> = {
+  morning: { town: '#6e5a86', roof: '#4a3a66', ground: '#f0d2dc', road: '#c9aebb', haze: '#e9b08a', cloud: '#ffc0a8', cloudI: 0.7, fir: '#34285a' },
+  afternoon: { town: '#9aa6bf', roof: '#6c7a96', ground: '#f6f9ff', road: '#d3dceb', haze: '#d8ecff', cloud: '#ffffff', cloudI: 0.9, fir: '#2a5446' },
+  evening: { town: '#37305e', roof: '#262045', ground: '#b4a6cc', road: '#8e82a8', haze: '#d97a58', cloud: '#e08a9a', cloudI: 0.55, fir: '#1c1a42' },
+  night: { town: '#1d2650', roof: '#121a3c', ground: '#8ea4d6', road: '#6e86b8', haze: '#2a3f78', cloud: '#5a6aa0', cloudI: 0.22, fir: '#0e1938' },
+};
+
+/** A soft cloud: a few overlapping puffs, white, tinted by the material that uses it. */
+export function cloudTexture() {
+  const W = 256;
+  const H = 96;
+  const { c, g } = canvas(W, H);
+  const r = rng(5);
+  g.filter = 'blur(5px)';
+  for (let k = 0; k < 14; k++) {
+    const x = 40 + r() * (W - 80);
+    const y = H * 0.62 - r() * 16;
+    const rad = 14 + r() * 18;
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, 'rgba(255,255,255,.95)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  return texture(c, false);
 }
 
 const outsides: Partial<Record<DayTime, THREE.Texture>> = {};

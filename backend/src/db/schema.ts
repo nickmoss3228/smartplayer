@@ -451,6 +451,41 @@ export const userGoldenPhrase = pgTable(
   ],
 );
 
+// ── user_activity_day ───────────────────────────────────────────────────────
+//
+// One row per learner per Moscow calendar day on which they did anything.
+// users.last_active_at is overwritten and users.total_listening_seconds is a
+// single running total, so neither can answer "on how many different days did
+// this person use the app" — the main engagement question of the pilot. This
+// table can.
+//
+// Written best-effort from three places (helpers/activityDay.js): the heartbeat
+// (the app was open), the listening-time sync (seconds added that day) and
+// the quiz completion. A failed write here never fails the request it rides on.
+//
+// `day` is the Moscow date, the same day helpers/moscowDay.js gives the streak.
+
+export const userActivityDay = pgTable(
+  "user_activity_day",
+  {
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: date().notNull(),
+    heartbeats: integer().notNull().default(0),
+    listeningSeconds: integer("listening_seconds").notNull().default(0),
+    quizSubmissions: integer("quiz_submissions").notNull().default(0),
+    partsPassed: integer("parts_passed").notNull().default(0),
+    firstSeenAt: ts("first_seen_at").notNull().defaultNow(),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "user_activity_day_pkey", columns: [t.userId, t.day] }),
+    // Cohort reports read a date range across everyone.
+    index("user_activity_day_day_idx").on(t.day),
+  ],
+);
+
 // ── wallet batches: milk and cream go stale ─────────────────────────────────
 //
 // Every amount of milk (currency "bitAward") or cream credited to a learner is
@@ -1122,6 +1157,12 @@ export const feedback = pgTable(
     id: id().primaryKey(),
     name: text().notNull(),
     message: text().notNull(),
+    // Who sent it, when they were signed in, so a complaint can be read next to
+    // that person's usage. Null for guests. SET NULL rather than CASCADE: the
+    // message is still worth keeping after the account is deleted.
+    userId: fk("user_id").references(() => users.id, { onDelete: "set null" }),
+    // The app path the form was opened on (pathname only, no query or hash).
+    page: text(),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [index("feedback_created_idx").on(t.createdAt.desc())],
@@ -1181,6 +1222,209 @@ export const fakePayment = pgTable(
   ],
 );
 
+// ── test_item ───────────────────────────────────────────────────────────────
+//
+// One recording of the listening tests (/testing) and every task that can be
+// asked about it. docs/testing-engine.md has the whole design; the short of it:
+// a student's test is drawn from APPROVED items they have never been given,
+// so an item is made once and heard by many students, never twice by one.
+//
+// Items are made by hand in the admin panel's Test Bank tab (source 'manual')
+// or, later, by the generator job (source 'generated', which also fills
+// `generator` and `checks`). A draft is invisible to students until approved.
+//
+// The audio is a PRIVATE object (no public-read ACL), addressed by key rather
+// than by URL: it is only ever handed out as a short-lived signed URL, so a
+// link copied out of a test does not keep working.
+//
+// `tasks` is jsonb under rule 3: the Test Bank writes the list whole and a
+// test reads it whole. Its shape, and every rule about it, is in
+// helpers/testItems.js, the one place that validates it.
+//
+// An item that was ever approved is never deleted, only retired: students'
+// histories will point at it.
+
+/** Mirror TEST_LEVEL_IDS / TEST_ITEM_GENRES in config/testLevels.js. */
+const TEST_LEVELS = ["A1", "A2", "B1", "B2", "C1"] as const;
+const TEST_ITEM_STATUSES = ["draft", "approved", "retired"] as const;
+const TEST_ITEM_GENRES = ["dialogue", "monologue", "announcement", "interview", "story"] as const;
+
+export type TestTask =
+  | { id: string; kind: "quiz"; question: string; options: string[]; answer: number }
+  | { id: string; kind: "gapFill"; sentence: string; options: string[]; answer: number }
+  | { id: string; kind: "dictation"; start: number; end: number; answer: string }
+  | { id: string; kind: "words"; phrase: string; options: string[]; answer: number };
+
+export const testItem = pgTable(
+  "test_item",
+  {
+    id: id().primaryKey(),
+    level: text().notNull(),
+    status: text().notNull().default("draft"),
+    source: text().notNull().default("manual"),
+    // For the people in the Test Bank, never shown to a student.
+    title: text().notNull().default(""),
+    genre: text().notNull().default("dialogue"),
+    topic: text().notNull().default(""),
+    // What is said, as voiced. Never sent to a student during a test.
+    script: text().notNull().default(""),
+    audioKey: text("audio_key"),
+    durationSeconds: doublePrecision("duration_seconds"),
+    tasks: jsonb().$type<TestTask[]>().notNull().default([]),
+    // Generated items only: what made it, and what the automatic checks found.
+    generator: jsonb().$type<Record<string, unknown>>(),
+    checks: jsonb().$type<Record<string, unknown>>(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    // The admin code-word name that approved it (req.admin.name), as the audit
+    // log records actors. Kept after a retire, as history.
+    approvedAt: ts("approved_at"),
+    approvedBy: text("approved_by"),
+  },
+  (t) => [
+    // The test builder's query: approved items of one level.
+    index("test_item_level_status_idx").on(t.level, t.status),
+    check("test_item_level_valid", oneOfRequired("level", TEST_LEVELS)),
+    check("test_item_status_valid", oneOfRequired("status", TEST_ITEM_STATUSES)),
+    check("test_item_source_valid", oneOfRequired("source", ["manual", "generated"])),
+    check("test_item_genre_valid", oneOfRequired("genre", TEST_ITEM_GENRES)),
+    // An approved item can always be played: the Test Bank refuses to approve
+    // one without audio, and this keeps a hand-run UPDATE from doing it either.
+    check(
+      "test_item_approved_has_audio",
+      sql`${t.status} <> 'approved' OR (${t.audioKey} IS NOT NULL AND ${t.durationSeconds} IS NOT NULL)`,
+    ),
+  ],
+);
+
+// ── test_attempt / test_item_seen ───────────────────────────────────────────
+//
+// One student's sitting of a listening test, and the record that makes the
+// tests never repeat (docs/testing-engine.md).
+//
+// `plan` is the test as built when it started: which items, which of their
+// tasks, in what order, with the options shuffled and each answer remapped to
+// the shuffled order. It is server-only: what the student sees is derived from
+// it with every answer, the script and the audio key taken out
+// (helpers/testAttempts.js). Rule 3: built whole, read whole.
+//
+// `plays` counts plays per clip ("s0", or "s0:<task key>" for a dictation
+// clip), incremented by one conditional UPDATE so two quick taps cannot both
+// get the last play. `answers` is keyed by task key and saved as the student
+// goes, so a closed tab loses nothing.
+//
+// At most one attempt per student is in progress (the partial unique index),
+// which is also what makes a double-tapped Start harmless.
+
+export type TestPlanTask =
+  | { key: string; kind: "quiz"; question: string; options: string[]; answer: number }
+  | { key: string; kind: "gapFill"; sentence: string; options: string[]; answer: number }
+  | { key: string; kind: "words"; phrase: string; options: string[]; answer: number }
+  | { key: string; kind: "dictation"; start: number; end: number; answer: string };
+
+export interface TestPlan {
+  sections: {
+    itemId: string;
+    audioKey: string;
+    durationSeconds: number;
+    title: string;
+    script: string;
+    tasks: TestPlanTask[];
+  }[];
+}
+
+export const testAttempt = pgTable(
+  "test_attempt",
+  {
+    id: id().primaryKey(),
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    level: text().notNull(),
+    status: text().notNull().default("in_progress"),
+    plan: jsonb().$type<TestPlan>().notNull(),
+    plays: jsonb().$type<Record<string, number>>().notNull().default({}),
+    answers: jsonb().$type<Record<string, number | string>>().notNull().default({}),
+    score: integer(),
+    maxScore: integer("max_score"),
+    passed: boolean(),
+    // Submitted by the clock rather than by the student.
+    timedOut: boolean("timed_out").notNull().default(false),
+    startedAt: ts("started_at").notNull().defaultNow(),
+    deadlineAt: ts("deadline_at").notNull(),
+    submittedAt: ts("submitted_at"),
+  },
+  (t) => [
+    uniqueIndex("test_attempt_one_open_key").on(t.userId).where(sql`status = 'in_progress'`),
+    index("test_attempt_user_level_idx").on(t.userId, t.level, t.submittedAt),
+    check("test_attempt_level_valid", oneOfRequired("level", TEST_LEVELS)),
+    check("test_attempt_status_valid", oneOfRequired("status", ["in_progress", "submitted"])),
+  ],
+);
+
+export const testItemSeen = pgTable(
+  "test_item_seen",
+  {
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    // RESTRICT: an item a student was given is never deleted (only retired);
+    // the Test Bank only deletes drafts that were never approved.
+    itemId: fk("item_id")
+      .notNull()
+      .references(() => testItem.id, { onDelete: "restrict" }),
+    attemptId: fk("attempt_id")
+      .notNull()
+      .references(() => testAttempt.id, { onDelete: "cascade" }),
+    seenAt: ts("seen_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
+);
+
+// ── certificate ─────────────────────────────────────────────────────────────
+//
+// Proof that a student passed the listening test at a level
+// (docs/testing-engine.md §7). One per student and level: a better pass
+// updates it in place, so its code (and any link already shared) stays the
+// same. Anyone with the code can check it at /certificate/:code, which shows
+// the name, level, score and date, and whether it was revoked.
+//
+// `holder_name` is the name the student wants printed, asked for on their
+// first certificate and offered again on later ones; null until given.
+
+export const certificate = pgTable(
+  "certificate",
+  {
+    id: id().primaryKey(),
+    // Short, unambiguous and unguessable: "MLK-7Q4K-2M9X" (helpers/certificates.js).
+    code: text().notNull(),
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    level: text().notNull(),
+    // The attempt the shown result comes from: the best pass.
+    attemptId: fk("attempt_id")
+      .notNull()
+      // NO ACTION, not RESTRICT: deleting an account cascades to both
+      // tables, and NO ACTION is checked only once the statement is done.
+      .references(() => testAttempt.id, { onDelete: "no action" }),
+    holderName: text("holder_name"),
+    score: integer().notNull(),
+    maxScore: integer("max_score").notNull(),
+    percent: integer().notNull(),
+    issuedAt: ts("issued_at").notNull().defaultNow(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    revokedAt: ts("revoked_at"),
+    revokedBy: text("revoked_by"),
+    revokedReason: text("revoked_reason"),
+  },
+  (t) => [
+    uniqueIndex("certificate_code_key").on(t.code),
+    uniqueIndex("certificate_user_level_key").on(t.userId, t.level),
+    check("certificate_level_valid", oneOfRequired("level", TEST_LEVELS)),
+  ],
+);
+
 // ── inferred row types ──────────────────────────────────────────────────────
 //
 // Exported so repos and their callers share one definition of a row. These are
@@ -1201,6 +1445,10 @@ export type NewPayment = typeof payment.$inferInsert;
 export type PaymentItem = typeof paymentItem.$inferSelect;
 export type AdminAuditLog = typeof adminAuditLog.$inferSelect;
 export type Feedback = typeof feedback.$inferSelect;
+export type UserActivityDay = typeof userActivityDay.$inferSelect;
 export type UserHouse = typeof userHouse.$inferSelect;
 export type UserPenguin = typeof userPenguin.$inferSelect;
 export type FakePayment = typeof fakePayment.$inferSelect;
+export type TestItem = typeof testItem.$inferSelect;
+export type TestAttempt = typeof testAttempt.$inferSelect;
+export type Certificate = typeof certificate.$inferSelect;

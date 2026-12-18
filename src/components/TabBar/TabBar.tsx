@@ -1,7 +1,7 @@
 // components/TabBar/TabBar.tsx
 //
 // The signed-in student's bottom bar on phones and tablets: Главная, Уровни,
-// Слова, Школа. From lg up the same four sit in the navbar instead (Navbar.tsx),
+// Слова, Тесты, Дом. From lg up the same five sit in the navbar instead (Navbar.tsx),
 // so this is lg:hidden.
 //
 // While it is on screen it puts `has-tabbar` on <html>. App.css turns that into
@@ -33,7 +33,7 @@ const TabBar = () => {
       className="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white border-t border-line"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-      <ul className="m-0 p-0 list-none grid grid-cols-4 h-14 max-w-xl mx-auto">
+      <ul className="m-0 p-0 list-none grid grid-cols-5 h-14 max-w-xl mx-auto">
         {HUB_TABS.map((tab) => {
           const active = tab.isActive(pathname);
           const Icon = tab.icon;

@@ -28,9 +28,48 @@ function rng(seed: number) {
   };
 }
 
-/** Mottled leather: a warm base with soft darker and lighter patches, as worn leather has. */
-function paintLeather(g: CanvasRenderingContext2D, w: number, h: number, seed: number) {
-  g.fillStyle = '#8c4a24';
+/** The leather's colours: cognac brown (the cabin) or bottle green (the ArchiCAD house). */
+export type ArmchairTone = 'cognac' | 'green';
+interface Palette {
+  base: string;
+  light: string;
+  dark: string;
+  grainDark: string;
+  grainLight: string;
+  puff: string;
+  crease: string;
+  /** r,g,b of the shadow round each button */
+  dimple: string;
+  button: string;
+}
+const PALETTES: Record<ArmchairTone, Palette> = {
+  cognac: {
+    base: '#8c4a24',
+    light: 'rgba(178,104,58,0.22)',
+    dark: 'rgba(70,30,12,0.2)',
+    grainDark: 'rgba(60,24,8,0.12)',
+    grainLight: 'rgba(190,120,70,0.1)',
+    puff: 'rgba(206,132,80,0.32)',
+    crease: 'rgba(45,18,6,0.55)',
+    dimple: '35,12,4',
+    button: '#4a200c',
+  },
+  green: {
+    base: '#1e4630',
+    light: 'rgba(72,128,92,0.22)',
+    dark: 'rgba(8,26,15,0.22)',
+    grainDark: 'rgba(6,22,12,0.12)',
+    grainLight: 'rgba(92,150,112,0.1)',
+    puff: 'rgba(98,158,120,0.28)',
+    crease: 'rgba(4,15,8,0.55)',
+    dimple: '4,15,8',
+    button: '#0d2818',
+  },
+};
+
+/** Mottled leather: a base with soft darker and lighter patches, as worn leather has. */
+function paintLeather(g: CanvasRenderingContext2D, w: number, h: number, seed: number, P: Palette) {
+  g.fillStyle = P.base;
   g.fillRect(0, 0, w, h);
   const r = rng(seed);
   for (let i = 0; i < 260; i++) {
@@ -39,14 +78,14 @@ function paintLeather(g: CanvasRenderingContext2D, w: number, h: number, seed: n
     const rad = 6 + r() * 28;
     const light = r() < 0.45;
     const grad = g.createRadialGradient(x, y, 0, x, y, rad);
-    grad.addColorStop(0, light ? 'rgba(178,104,58,0.22)' : 'rgba(70,30,12,0.2)');
+    grad.addColorStop(0, light ? P.light : P.dark);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad;
     g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
   // a fine grain
   for (let i = 0; i < 1800; i++) {
-    g.fillStyle = r() < 0.5 ? 'rgba(60,24,8,0.12)' : 'rgba(190,120,70,0.1)';
+    g.fillStyle = r() < 0.5 ? P.grainDark : P.grainLight;
     g.fillRect(r() * w, r() * h, 1.5, 1.5);
   }
 }
@@ -68,9 +107,11 @@ interface Textures {
   plaid: THREE.CanvasTexture;
 }
 
-let cached: Textures | null = null;
-function textures(): Textures {
-  if (cached) return cached;
+const cached = new Map<ArmchairTone, Textures>();
+function textures(tone: ArmchairTone): Textures {
+  const hit = cached.get(tone);
+  if (hit) return hit;
+  const P = PALETTES[tone];
   const make = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
     const c = document.createElement('canvas');
     c.width = w;
@@ -81,14 +122,14 @@ function textures(): Textures {
     t.anisotropy = 4;
     return t;
   };
-  const leather = make(256, 256, (g) => paintLeather(g, 256, 256, 3));
+  const leather = make(256, 256, (g) => paintLeather(g, 256, 256, 3, P));
 
   // the back's face: leather, pulled into diamonds by its buttons, plump between them
   const PX = 512 / BACK_W;
   const tufted = make(512, Math.round(BACK_H * PX), (g) => {
     const w = 512;
     const h = Math.round(BACK_H * PX);
-    paintLeather(g, w, h, 9);
+    paintLeather(g, w, h, 9, P);
     const at = ([x, y]: readonly [number, number]) => [(x + BACK_W / 2) * PX, h - y * PX] as const;
     // the puffs: a highlight in each diamond
     const puffs: [number, number][] = [];
@@ -96,13 +137,13 @@ function textures(): Textures {
     puffs.forEach((p) => {
       const [cx, cy] = at(p);
       const grad = g.createRadialGradient(cx, cy - 4, 0, cx, cy, 46);
-      grad.addColorStop(0, 'rgba(206,132,80,0.32)');
+      grad.addColorStop(0, P.puff);
       grad.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = grad;
       g.fillRect(cx - 46, cy - 46, 92, 92);
     });
     // the creases between neighbouring buttons
-    g.strokeStyle = 'rgba(45,18,6,0.55)';
+    g.strokeStyle = P.crease;
     g.lineWidth = 3;
     g.lineCap = 'round';
     BUTTONS.forEach((a) =>
@@ -122,8 +163,8 @@ function textures(): Textures {
     BUTTONS.forEach((b) => {
       const [cx, cy] = at(b);
       const grad = g.createRadialGradient(cx, cy, 0, cx, cy, 16);
-      grad.addColorStop(0, 'rgba(35,12,4,0.7)');
-      grad.addColorStop(1, 'rgba(35,12,4,0)');
+      grad.addColorStop(0, `rgba(${P.dimple},0.7)`);
+      grad.addColorStop(1, `rgba(${P.dimple},0)`);
       g.fillStyle = grad;
       g.fillRect(cx - 16, cy - 16, 32, 32);
     });
@@ -159,8 +200,9 @@ function textures(): Textures {
   });
   plaid.wrapS = plaid.wrapT = THREE.RepeatWrapping;
   plaid.repeat.set(1.5, 2.2);
-  cached = { leather, tufted, plaid };
-  return cached;
+  const made = { leather, tufted, plaid };
+  cached.set(tone, made);
+  return made;
 }
 
 /** The throw: a cloth draped over the right arm's roll and hanging down its outside, in soft folds. */
@@ -239,19 +281,20 @@ function Buttons({ material }: { material: THREE.Material }) {
   );
 }
 
-export default function Armchair() {
-  const T = textures();
+export default function Armchair({ tone = 'cognac' }: { tone?: ArmchairTone }) {
+  const T = textures(tone);
+  const P = PALETTES[tone];
   const M = useMemo(
     () => ({
       leather: new THREE.MeshStandardMaterial({ map: T.leather, roughness: 0.42 }),
       dark: new THREE.MeshStandardMaterial({ map: T.leather, color: '#8a6a5a', roughness: 0.48 }),
       tufted: new THREE.MeshStandardMaterial({ map: T.tufted, roughness: 0.42 }),
-      button: new THREE.MeshStandardMaterial({ color: '#4a200c', roughness: 0.35 }),
+      button: new THREE.MeshStandardMaterial({ color: P.button, roughness: 0.35 }),
       wood: new THREE.MeshStandardMaterial({ color: '#3a1f10', roughness: 0.4 }),
       brass: new THREE.MeshStandardMaterial({ color: '#c9a04a', roughness: 0.3, metalness: 0.85 }),
       plaid: new THREE.MeshStandardMaterial({ map: T.plaid, roughness: 0.95, side: THREE.DoubleSide }),
     }),
-    [T],
+    [T, P],
   );
 
   const geo = useMemo(() => {

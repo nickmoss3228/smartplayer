@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CEILING, DOOR, RIGHT_X } from './cabinLayout';
-import { cabinTextures, outsideTexture, tiled } from './cabinTextures';
+import { cabinTextures, outsideTexture } from './cabinTextures';
 import Fridge from './Fridge';
-import { matte } from './roomQuality';
+import { surfaceMaterial } from './surfaceMaterials';
 import type { DayTime } from './roomTime';
 
 /**
@@ -18,17 +18,16 @@ import type { DayTime } from './roomTime';
 /** How deep it goes past the wall, and how wide (along the wall). */
 const DEEP = 2.6;
 const WIDE = 3.0;
-const BOARD_TILE = 1.3;
 
 export default function KitchenGlimpse({ time, still, onTap }: { time: DayTime; still?: boolean; onTap: () => void }) {
   const T = cabinTextures();
   const mats = useMemo(() => {
     const m = {
-      floor: new THREE.MeshStandardMaterial({ map: tiled(T.floor, DEEP / 1.4, WIDE / 1.4), roughness: 0.6 }),
-      // the kitchen's walls are a touch lighter and warmer than the living room's
-      wall: matte(tiled(T.wall, WIDE / BOARD_TILE, CEILING / BOARD_TILE), 0.85),
-      side: matte(tiled(T.wall, DEEP / BOARD_TILE, CEILING / BOARD_TILE), 0.85),
-      ceiling: matte(tiled(T.ceiling, DEEP / BOARD_TILE, WIDE / BOARD_TILE), 0.9),
+      // the same surfaces as the kitchen itself (surfaces.config.ts)
+      floor: surfaceMaterial('kitchenFloor', [DEEP, WIDE], 'glimpse'),
+      wall: surfaceMaterial('kitchenWall', [WIDE, CEILING], 'glimpse'),
+      side: surfaceMaterial('kitchenWall', [DEEP, CEILING], 'glimpse'),
+      ceiling: surfaceMaterial('cabinWood', [DEEP, WIDE], 'glimpse'),
       counter: new THREE.MeshStandardMaterial({ color: '#7a4a26', roughness: 0.7 }),
       top: new THREE.MeshStandardMaterial({ color: '#d8c9ad', roughness: 0.5 }),
       frame: new THREE.MeshStandardMaterial({ color: '#4a2a14', roughness: 0.8 }),
@@ -36,7 +35,6 @@ export default function KitchenGlimpse({ time, still, onTap }: { time: DayTime; 
     };
     // lit by its own lamp: a warm glow in every surface, so the doorway reads as a lit room next door
     for (const w of [m.wall, m.side, m.floor, m.ceiling] as THREE.MeshStandardMaterial[]) {
-      if (w !== m.floor) w.color?.set('#e8c9a4');
       w.emissive?.set('#6a4222');
       w.emissiveIntensity = 0.55;
     }

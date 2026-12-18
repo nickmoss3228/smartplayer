@@ -1,27 +1,56 @@
 # malako (малако.рф)
 
 ## Goal
-An app that helps people study English - especially the Listening aspect. We let people train their listening skills. 
+An app that helps people study English, especially listening. Stories are narrated audio
+split into sentence-level parts: the learner replays any sentence, slows it down and has it
+repeat, then checks themselves with quizzes and vocabulary practice. Russian speakers are the
+audience, so the UI is Russian first, with English alongside.
+
+Around that core: accounts and progress, a penguin mascot with a room and a wardrobe, bought
+with three currencies (milk, cream, ice cream), and an admin panel whose Story Builder is the
+only way stories are added (they live in the database, not in the repo). Selling is switched
+off for now: `SHOP_ENABLED = false` in `src/config/features.ts`.
 
 ## Stack
-- Frontend: React, TypeScript, Tailwind, Redux Toolkit
-- Backend: Node.js, Express, PostgreSQL (Drizzle ORM, `backend/src/db/`)
+- Frontend: React 19, TypeScript, Vite, React Router, Tailwind 4, i18next (`src/locales/en`
+  and `src/locales/ru`), wavesurfer.js for the waveform, three.js via `@react-three/fiber`
+  for the 3D room.
+- State: Redux Toolkit holds only the player's playback state (`src/store/`). Everything else
+  (auth, wallet, progress, penguin, catalog, entitlements) is a React Context in `src/context/`.
+- Backend: Node.js, Express 4, PostgreSQL (Drizzle ORM, `backend/src/db/`).
 
 ## Conventions
-- Use functional components only
+- Use functional components only. The one exception is an error boundary, which React
+  only supports as a class (`SceneBoundary` in `src/components/Mascot/Mascot.tsx`).
 - Prefer async/await over .then chains
 - Frontend tests live next to the source as `*.test.ts(x)`; backend HTTP tests live in `backend/test/api/*.test.js`
+- Any new UI string goes into both `src/locales/en` and `src/locales/ru`.
 
 ## Commands
 - `npm run dev` — start dev server
 - `npm test` — frontend unit tests (Vitest)
 - `cd backend && npm run test:api` — backend HTTP tests against the local Postgres (database `smartplayer_test`)
+- `cd backend && npm run db:generate` / `db:migrate` — create / apply a Drizzle migration
 - `npm run lint` — lint code
-- `npm run build` — build code
+- `npm run build` — `tsc -b`, the Vite build, then the prerendered static pages
 
 ## Notes
 - Keep API responses in camelCase
-- Do not use the emojis - instead, where possible, use icons.
+- Do not use emojis; use icons instead (react-icons is installed).
+
+## Branches: what is where
+- `origin/master` is production. Since 2026-12-18 local `master` points at it again; the
+  checkout's uncommitted work sits on top of production's code. The subscriptions commit
+  (`f7b1590`, with pronunciation sets and the problem landing) is parked on the local
+  branch `parked/subscriptions`, and `snapshot/checkout-2026-12-18` keeps the checkout as
+  it was before. Never push either branch.
+- `origin/staging` has diverged from `origin/master` too (its own shop variants, an older
+  landing). Never push or merge master into it.
+- The main checkout nearly always holds the user's uncommitted work. To ship only Claude's
+  change: build the commit in a scratch worktree on `origin/master`, push that commit, then
+  cherry-pick it onto `origin/staging` in a second worktree and push that.
+- The staging site only answers with an unlock cookie (every path is a 404 without it), so
+  a curl 404 there proves nothing. Judge a staging deploy by its workflow run.
 
 ## Working with subagents: Opus oversees, Sonnet and Haiku do the work
 
@@ -98,8 +127,8 @@ pre-staged work, and a leftover server keeps port 3000 busy.
 
 ## Infrastructure you can reach from this machine
 
-All verified working on 2026-09-24. Check here before assuming something is out
-of reach — several of these look unavailable but are not.
+Verified on 2026-09-24; the VM part was rewritten after the 2026-10-25 server move. Check
+here before assuming something is out of reach — several of these look unavailable but are not.
 
 ### PostgreSQL — yes
 Production and staging share one `postgres:16` container on the VM
@@ -153,8 +182,9 @@ the address: `curl --resolve xn--80aa4acdq.xn--p1ai:443:95.163.228.35 https://xn
 Installed locally, where it runs the dev Postgres container above. On the VM the
 `deploy` user runs `docker` without sudo: `ssh smartplayer 'docker ps'`. Compose
 lives in `~/smartplayer` there and runs the app (`smartplayer-frontend`, `-backend`,
-their `-staging` twins, `smartplayer-caddy`), the shared `smartplayer-db`, and a
-monitoring stack (Grafana, Loki, Prometheus and their exporters).
+their `-staging` twins, `smartplayer-caddy`) and the shared `smartplayer-db`. Grafana, Loki,
+Prometheus and their exporters are the compose profile `monitoring`; they ran on the old VM,
+and whether they were started on the new server has not been checked.
 
 ### GitHub CLI — yes
 `gh` is on PATH, authenticated as `nickmoss3228`. Useful for watching deploys:
@@ -162,7 +192,9 @@ monitoring stack (Grafana, Loki, Prometheus and their exporters).
 
 ### yc CLI — yes, but not on PATH
 `~/yandex-cloud/bin/yc.exe` (v1.25.0), configured with the right cloud and
-folder; it works unattended. It is a standalone binary that can't self-update, so
+folder; it works unattended. The app no longer runs in Yandex Cloud, but the image
+registry (`cr.yandex`), both buckets and Postbox email still do, and `yc` is how to
+inspect them. It is a standalone binary that can't self-update, so
 newer command groups such as `postbox` are missing — call Postbox's SES-compatible
 API with the service account's static key instead.
 
@@ -170,6 +202,7 @@ API with the service account's static key instead.
 Pushing to `master` deploys production and pushing to `staging` deploys staging;
 there is no manual step — the push IS the deploy. The workflows are path-filtered:
 the backend one runs only when `backend/**` changes, and the frontend one skips
-pushes that touch only `backend/**`, `docs/**` or `README.md`. Neither runs tests
+pushes that touch only `backend/**`, `docs/**` or `README.md`. Any other file, CLAUDE.md
+included, triggers a full frontend rebuild and deploy of production. Neither runs tests
 or lint. The frontend's only gate is `tsc` (inside `npm run build`); the
 backend's is the Docker build, the migration step and the container healthcheck.

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { API_BASE as API_URL } from "../../services/apiClient";
+import axios from "axios";
+import { api } from "../../services/apiClient";
+import { reachGoal } from "../../lib/metrika";
 
 interface FeedbackModalProps {
   onClose: () => void;
@@ -21,21 +23,25 @@ const FeedbackModal = ({ onClose }: FeedbackModalProps) => {
 
     setStatus("sending");
     try {
-      const res = await fetch(`${API_URL}/api/feedback`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, message }),
+      // Through the shared client so a signed-in sender's token rides along:
+      // the server links the message to the account and to the page it was
+      // written on (pathname only), which is how pilot feedback gets read
+      // next to that person's usage. Guests still post anonymously.
+      await api.post("/api/feedback", {
+        name,
+        message,
+        page: window.location.pathname,
       });
-      // Submissions are capped at 5/hour per IP. Distinguish that from a real
-      // failure so the user doesn't keep retrying into the same wall.
-      if (res.status === 429) {
-        setStatus("ratelimited");
-        return;
-      }
-      if (!res.ok) throw new Error("Request failed");
+      reachGoal("feedback_sent", { page: window.location.pathname });
       setStatus("sent");
       setTimeout(onClose, 1200);
     } catch (err) {
+      // Submissions are capped at 5/hour per IP. Distinguish that from a real
+      // failure so the user doesn't keep retrying into the same wall.
+      if (axios.isAxiosError(err) && err.response?.status === 429) {
+        setStatus("ratelimited");
+        return;
+      }
       console.error(err);
       setStatus("error");
     }

@@ -100,9 +100,17 @@
       "evening": "Evening",
       "night": "Night",
       "next": "Next time of day"
+    },
+    "camera": {
+      "follow": "Game camera",
+      "free": "Free camera",
+      "toFree": "Let the camera go: drag to turn, scroll to zoom, right-drag to pan",
+      "toFollow": "Back to the game camera, following him"
     }
   },
   "feedback": {
+    "fromAccount": "Signed-in user",
+    "fromGuest": "Guest",
     "title": "Leave feedback",
     "name": "Name",
     "namePlaceholder": "Your name",
@@ -207,6 +215,8 @@
     "progress": "Progress",
     "storiesCount_one": "{{count}} story",
     "storiesCount_other": "{{count}} stories",
+    "setsCount_one": "{{count}} set",
+    "setsCount_other": "{{count}} sets",
     "difficultyTitle": {
       "easy": "Easy",
       "medium": "Medium",
@@ -2451,8 +2461,7 @@
       "outro": "<b>Learning words through their spelling is the most thankless path.</b> A Russian brain will always swap the letter “O” for a familiar Russian sound and build distorted neural connections.",
       "sounds_one": "{{count}} sound",
       "sounds_other": "{{count}} sounds",
-      "oneLetter": "One letter —",
-      "tap": "Tap a word to hear it"
+      "oneLetter": "One letter —"
     },
     "link": {
       "title": "Six words written, three heard",
@@ -2657,6 +2666,7 @@
     "home": "Home",
     "levels": "Levels",
     "words": "Words",
+    "testing": "Tests",
     "school": "School",
     "house": "House"
   },
@@ -2720,6 +2730,27 @@
       "inDays_one": "in {{count}} day",
       "inDays_other": "in {{count}} days",
       "failed": "That didn't work. Try again"
+    },
+    "actions": {
+      "label": "What should he do?",
+      "drink": "Drink milk",
+      "sit": "Sit in the armchair",
+      "sleep": "Take a nap",
+      "warm": "Warm up by the fire",
+      "window": "Look out of the window",
+      "dance": "Dance",
+      "music": "Listen to music",
+      "stretch": "Stretch",
+      "wave": "Wave",
+      "full": "He's full — no more milk for now",
+      "sound": {
+        "title": "Sound",
+        "music": "Music",
+        "ambience": "Fire and wind",
+        "penguin": "Penguin",
+        "mute": "Turn off: {{name}}",
+        "unmute": "Turn on: {{name}}"
+      }
     },
     "card": {
       "title": "Penguin's house",
@@ -2961,6 +2992,187 @@
       "rooms_one": "{{count}} room",
       "rooms_other": "{{count}} rooms",
       "enter": "Go to school"
+    }
+  },
+  "testing": {
+    "eyebrow": "Testing",
+    "title": "Test your listening and get a certificate",
+    "intro": "Take a test and get a certificate for your level, from A1 to C1. We lead you there step by step: listen to stories, do the tasks, and when you feel confident, try yourself in real test conditions.",
+    "points": {
+      "ears": {
+        "title": "Just your ears",
+        "body": "No slowing down, no replaying single sentences, no text. You can only play a recording again, and only a few times."
+      },
+      "fresh": {
+        "title": "Never repeated",
+        "body": "Recordings and tasks are made fresh for every attempt. However many tries you take, you never meet the same one twice."
+      },
+      "certificate": {
+        "title": "A level certificate",
+        "body": "Reach the pass mark and get a certificate that proves your level."
+      }
+    },
+    "pick": {
+      "title": "Choose a level",
+      "hint": "Tap a level to see the rules of its test.",
+      "later": "For now you choose the level yourself. Later, levels will open as your results on malako grow: we will tell you when you are ready."
+    },
+    "line": {
+      "open": "{{level}}, {{name}}: open the rules",
+      "meta_one": "Audio: {{audios}} · plays once",
+      "meta_other": "Audio: {{audios}} · up to {{count}} plays"
+    },
+    "levels": {
+      "A1": {
+        "name": "Beginner",
+        "about": "You understand slow, clear speech on the most familiar topics: names, family, shopping, time, numbers."
+      },
+      "A2": {
+        "name": "Elementary",
+        "about": "You understand short, simple conversations and announcements about everyday things: work, travel, plans, shops."
+      },
+      "B1": {
+        "name": "Intermediate",
+        "about": "You understand the main points of clear speech about familiar things: stories, plans, opinions, trips."
+      },
+      "B2": {
+        "name": "Upper intermediate",
+        "about": "You understand long speech and arguments at natural speed, as long as the topic is at least a little familiar."
+      },
+      "C1": {
+        "name": "Advanced",
+        "about": "You understand fast, natural speech, interviews and lectures, even when the meaning is not stated directly."
+      }
+    },
+    "tasks": {
+      "quiz": "questions on the recording",
+      "gapFill": "gaps in the text",
+      "dictation": "dictation",
+      "words": "words and phrases"
+    },
+    "rules": {
+      "eyebrow": "Test rules",
+      "title": "{{level}} · {{name}}",
+      "close": "Close",
+      "heading": "How the test works",
+      "facts": {
+        "audios": "Recordings",
+        "plays": "Plays",
+        "playsValue_one": "once",
+        "playsValue_other": "up to {{count}}",
+        "audioLength": "Recording length",
+        "minutes": "{{range}} min",
+        "total": "Whole test",
+        "about": "≈ {{count}} min",
+        "pass": "To pass"
+      },
+      "ears": {
+        "title": "Listening only",
+        "body": "No slowing down, no replaying single sentences and no text to read. Just like a real exam."
+      },
+      "plays": {
+        "title": "Plays",
+        "body_one": "Each recording plays only once. Listen carefully.",
+        "body_other": "Each recording can be played up to {{count}} times, whole and from the start."
+      },
+      "mixed": {
+        "title": "Mixed tasks",
+        "body": "The test mixes: {{tasks}}."
+      },
+      "fresh": {
+        "title": "Always a new test",
+        "body": "Every attempt brings new recordings and new tasks. You never get the same test twice, so you can try as often as you like."
+      },
+      "certificate": {
+        "title": "Certificate",
+        "body": "Score {{percent}}% and get a {{level}} certificate."
+      },
+      "start": "Start the test",
+      "soon": "Tests are coming soon: we are preparing their recordings.",
+      "practice": "Practise on stories at this level"
+    },
+    "start": {
+      "starting": "Starting…",
+      "error": "Could not start the test. Please try again.",
+      "inProgress": "You already have a test open.",
+      "continue": "Continue your test",
+      "cooldown": "You can take this level again on {{when}}.",
+      "notEnough": "New tests for this level are being prepared. Please come back a little later.",
+      "attempts_one": "{{count}} attempt",
+      "attempts_other": "{{count}} attempts",
+      "best": "best {{percent}}%",
+      "passed": "passed",
+      "banner": "You have a test open: {{level}}."
+    },
+    "attempt": {
+      "eyebrow": "Listening test",
+      "title": "Level {{level}}",
+      "timeLeft": "Time left",
+      "recording": "Recording {{n}} of {{total}}",
+      "play": "Play",
+      "playing": "Playing…",
+      "playsLeft_one": "{{count}} play left",
+      "playsLeft_other": "{{count}} plays left",
+      "noPlays": "No plays left",
+      "playError": "Could not play the recording. Please try again.",
+      "taskNumber": "Task {{n}}",
+      "wordsQuestion": "What does this mean?",
+      "gap": "gap",
+      "dictationTitle": "Dictation: listen and write down what you hear.",
+      "dictationPlaceholder": "Type what you hear",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "saveError": "Could not save. Check your connection.",
+      "submit": "Finish the test",
+      "submitting": "Checking…",
+      "confirm": "Finish the test and see your result? You cannot change answers afterwards.",
+      "confirmUnanswered_one": "You have {{count}} unanswered task. Finish the test anyway? You cannot change answers afterwards.",
+      "confirmUnanswered_other": "You have {{count}} unanswered tasks. Finish the test anyway? You cannot change answers afterwards.",
+      "closed": "Time is up: the test was closed.",
+      "loadError": "This test could not be opened.",
+      "back": "Back to testing",
+      "loading": "Loading…",
+      "result": {
+        "passed": "Passed",
+        "failed": "Not passed this time",
+        "score": "{{score}} of {{max}} points",
+        "percent": "{{percent}}% (pass mark {{pass}}%)",
+        "timedOut": "Time ran out, so the test was closed automatically.",
+        "review": "Review",
+        "script": "Script",
+        "yourAnswer": "Your answer",
+        "correctAnswer": "Correct answer",
+        "noAnswer": "No answer",
+        "points": "{{points}} / {{max}}",
+        "right": "Correct",
+        "wrong": "Incorrect"
+      }
+    },
+    "certificate": {
+      "title": "Certificate",
+      "checkTitle": "Check a certificate",
+      "codeLabel": "Certificate code",
+      "codeCheck": "Check",
+      "valid": "This certificate is genuine",
+      "revoked": "This certificate was withdrawn on {{date}}",
+      "notFound": "No certificate with this code",
+      "loadError": "Could not check the certificate. Please try again later.",
+      "print": "Print / Save as PDF",
+      "changeName": "Change name",
+      "nameLabel": "Name to print on your certificate",
+      "nameSave": "Save name",
+      "nameHint": "Use 1 to 80 characters, with at least one letter.",
+      "nameError": "Could not save the name. Please try again.",
+      "earned": "You earned the {{level}} certificate",
+      "bestShown": "Your certificate shows your best result: {{percent}}%",
+      "open": "Open the certificate",
+      "yours": "Your certificate · {{percent}}%"
+    },
+    "card": {
+      "eyebrow": "Testing",
+      "title": "Listening certificate",
+      "body": "From A1 to C1. Every attempt brings new recordings and tasks.",
+      "open": "Learn more"
     }
   }
 }

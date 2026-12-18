@@ -137,5 +137,5 @@ export function makePaths(walk: readonly Floor[], keep: readonly (readonly Floor
     return [...lead, ...path];
   };
 
-  return { free, settle, route };
+  return { free, settle, route, keep, walk };
 }

@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { LuMoon, LuSun, LuSunrise, LuSunset } from 'react-icons/lu';
+import { LuMoon, LuMove, LuOrbit, LuSun, LuSunrise, LuSunset, LuVideo } from 'react-icons/lu';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { PerformanceMonitor } from '@react-three/drei';
+import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import type { MascotAction, MascotExpression } from '../Mascot/mascotClips';
 import type { PenguinLook } from '../../config/wardrobeCatalog';
@@ -13,18 +13,18 @@ import { StatusToast, moodOf, type FireState, type NoteKind, type RoomNote, type
 import SurprisePresent from './SurprisePresent';
 import LogBasket from './LogBasket';
 import { DEFAULT_MIX, RoomSound, type Sfx, type SoundMix } from './roomSound';
-import Cabin from './Cabin';
 import Kitchen from './Kitchen';
-import RoomDoor from './RoomDoor';
-import KitchenGlimpse from './KitchenGlimpse';
-import { DAY_TIMES, nextTime, TIME_LIGHT, type DayTime } from './roomTime';
+import { clockText, getHour, lightAt, nextTime, PHASE_HOUR, phaseOf, setHour, type DayTime } from './roomTime';
 import RoomFurniture from './RoomFurniture';
-import Garlands from './Garlands';
-import { footprint, KITCHEN_PLACED, PLACED, seatOf, standSpotOf, type PlacedFurniture } from './furniture';
+import { PlacementFloor, PlacementPanel, placed, savePlacement, TopCamera, usePlacementKeys, type Placement } from './PlacementEditor';
+import { footprint, KITCHEN_PLACED, seatOf, standSpotOf, type PlacedFurniture } from './furniture';
 import { KEEP, makePaths } from './roomPaths';
-import { BACK_Z, CABIN_CAMERA as CAM, CAMERA_X, CAMERA_Z, DOOR, DOOR_ENTRY, DOOR_OPEN, RIGHT_X, FIRE_AT, FIREPLACE, HOME, onLeftWall, SPOTS, WALK, WINDOW } from './cabinLayout';
+import { CABIN_CAMERA as CAM, CAMERA_Z } from './cabinLayout';
+import { deriveLiving, partWay, type LivingCamera, type LivingSpec } from './livingLayout';
+import { CABIN_LIVING } from './cabinLiving';
 import { K_BACK_Z, K_CAMERA_X, K_ENTRY, K_ENTRY_FACING, K_WALK, K_WINDOW, K_WINDOW_SPOT } from './kitchenLayout';
-import { Q, SHOW_FPS } from './roomQuality';
+import { LOOK, Q, SHOW_FPS } from './roomQuality';
+import { InkPass, ToonMaterials } from './toonLook';
 import FpsMeter from './FpsMeter';
 
 /**
@@ -45,6 +45,9 @@ import FpsMeter from './FpsMeter';
  * then a new present turns up under the tree: he comes to look; tap it and he
  * unwraps it (confetti) and puts on what was inside, a hat or a scarf, for the
  * rest of the visit (a try-on: nothing is bought or saved).
+ *
+ * The living room is a layout (livingLayout.ts): the log cabin by default (cabinLiving.tsx), or
+ * the house drawn in ArchiCAD (archicadLiving.tsx); everything here works the same in either.
  *
  * Two rooms: this one and the kitchen next door (Kitchen.tsx), with the fridge
  * and the table. The room button (or a door) takes him through: a quick fade,
@@ -83,31 +86,47 @@ export interface RoomSceneProps {
   milk?: number;
   /** He took a glass out of the fridge: the page charges it. */
   onDrink?: () => void;
+  /** The living room (unset: the log cabin). */
+  living?: LivingSpec;
+  /** A button to switch the camera between following him (the game) and free (drag to turn, scroll to zoom): for developing. */
+  devCamera?: boolean;
 }
 
-const PATHS = makePaths(
-  WALK,
-  PLACED.map((p) => footprint(p, KEEP)),
-  PLACED.map((p) => footprint(p, KEEP + 0.04)),
-);
-const SEATS = PLACED.map(seatOf).filter((x): x is SeatSpot => x !== null);
 const K_PATHS = makePaths(
   K_WALK,
   KITCHEN_PLACED.map((p) => footprint(p, KEEP)),
   KITCHEN_PLACED.map((p) => footprint(p, KEEP + 0.04)),
 );
 const K_SEATS = KITCHEN_PLACED.map(seatOf).filter((x): x is SeatSpot => x !== null);
-const FRIDGE_PIECE = KITCHEN_PLACED.find((p) => p.kind === 'fridge');
-const FRIDGE: FridgeSpot | undefined = (FRIDGE_PIECE && standSpotOf(FRIDGE_PIECE)) || undefined;
+/** A room's fridge (the milk), if it has one: its piece's id and where he stands to open it. */
+function fridgeIn(pieces: readonly PlacedFurniture[]): { id: string; spot: FridgeSpot } | undefined {
+  const p = pieces.find((q) => q.kind === 'fridge' || q.kind === 'cornerFridge');
+  const spot = p && standSpotOf(p);
+  return p && spot ? { id: p.id, spot } : undefined;
+}
 
 type RoomId = 'living' | 'kitchen';
-/** Each room's floor, furniture and seats, the camera's slide, and where he comes in. */
-const ROOMS: Record<RoomId, { walk: readonly Floor[]; paths: typeof PATHS; pieces: readonly PlacedFurniture[]; seats: readonly SeatSpot[]; camera: readonly [number, number]; entry: Floor; facing: number }> = {
-  living: { walk: WALK, paths: PATHS, pieces: PLACED, seats: SEATS, camera: CAMERA_X, entry: PATHS.settle(DOOR_ENTRY), facing: -Math.PI / 2 },
-  kitchen: { walk: K_WALK, paths: K_PATHS, pieces: KITCHEN_PLACED, seats: K_SEATS, camera: K_CAMERA_X, entry: K_PATHS.settle(K_ENTRY), facing: K_ENTRY_FACING },
+/** A room's floor, furniture and seats, its camera, and where he comes in. */
+interface RoomPlace {
+  walk: readonly Floor[];
+  paths: typeof K_PATHS;
+  pieces: readonly PlacedFurniture[];
+  seats: readonly SeatSpot[];
+  camera: LivingCamera;
+  entry: Floor;
+  facing: number;
+  fridge?: { id: string; spot: FridgeSpot };
+}
+const KITCHEN: RoomPlace = {
+  walk: K_WALK,
+  paths: K_PATHS,
+  pieces: KITCHEN_PLACED,
+  seats: K_SEATS,
+  camera: { x: K_CAMERA_X, z: CAMERA_Z, eye: CAM.eye, vfov: CAM.vfov, pitch: pitchOf(CAM), yaw: 0 },
+  entry: K_PATHS.settle(K_ENTRY),
+  facing: K_ENTRY_FACING,
+  fridge: fridgeIn(KITCHEN_PLACED),
 };
-/** What each button needs a particular room for. */
-const NEEDS_ROOM: Partial<Record<RoomCommand, RoomId>> = { drink: 'kitchen', warm: 'living' };
 /**
  * How sharp the picture is (device pixels per CSS pixel), capped by the
  * quality (roomQuality.ts); if the frame rate sags it steps down to the
@@ -118,25 +137,11 @@ const dprCap = () => Math.min(window.devicePixelRatio || 1, Q.dprMax);
 /** The fade between rooms: out, swap, in (ms). */
 const FADE_OUT = 320;
 const DOOR_PAN = 0.3;
-/** Where the time of day is remembered. */
-const TIME_KEY = 'malako.room.time';
 
 const clamp = (x: number, [a, b]: readonly [number, number]) => Math.max(a, Math.min(b, x));
 
-const FIRE_SPOT = PATHS.settle(SPOTS.fire);
-// right of the armchair, which would hide him from us in front of the window
-const WINDOW_SPOT = PATHS.settle({ x: SPOTS.window.x + 0.5, z: SPOTS.window.z + 0.15 });
-/** Turned toward a point, but only part of the way from facing us, so we see his face (three-quarter view). */
-const partWay = (from: Floor, to: { x: number; z: number }, k: number) => {
-  const a = Math.atan2(to.x - from.x, to.z - from.z);
-  return Math.atan2(Math.sin(a), Math.cos(a)) * k;
-};
-/** What each button (and, the ones with a place, his own whims) has him do. */
-const DOINGS: Record<Exclude<RoomCommand, 'drink' | 'sit' | 'sleep'>, Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'>> = {
-  // hands out to the fire, rubbing them
-  warm: { kind: 'do', to: FIRE_SPOT, facing: partWay(FIRE_SPOT, FIRE_AT, 0.6), act: { action: 'warm', face: 'smiling', secs: 7 } },
-  // nose to the glass: snow outside
-  window: { kind: 'do', to: WINDOW_SPOT, facing: Math.atan2(WINDOW.x - WINDOW_SPOT.x, BACK_Z - WINDOW_SPOT.z), act: { action: 'curious', face: 'surprised', secs: 6 } },
+/** What the buttons with no place have him do (warming up and the window are the room's: livingLayout.ts). */
+const DOINGS: Record<Exclude<RoomCommand, 'drink' | 'sit' | 'sleep' | 'warm' | 'window'>, Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'>> = {
   dance: { kind: 'do', act: { action: 'dance', face: 'excited', secs: 6 } },
   music: { kind: 'do', act: { action: 'listen', face: 'smiling', secs: 9, wear: ['headphones'] } },
   stretch: { kind: 'do', act: { action: 'stretch', face: 'happy', secs: 2.2 } },
@@ -147,28 +152,6 @@ const SNOW_LASTS = 38;
 const SNOW_GAP: readonly [number, number] = [180, 420];
 const SNOW_FIRST: readonly [number, number] = [90, 240];
 const between = ([a, b]: readonly [number, number]) => a + Math.random() * (b - a);
-/** Up on the window seat, at its front edge, right of the armchair (which would hide him). */
-const WINDOW_SEAT_AT = new THREE.Vector3(WINDOW.x + 0.45, WINDOW.seat.h + 0.04, BACK_Z + WINDOW.seat.d - 0.06);
-const WINDOW_SEAT_FROM = PATHS.settle({ x: WINDOW_SEAT_AT.x, z: BACK_Z + WINDOW.seat.d + 0.38 });
-/** Snow! He runs over, hops up, bounces, watches it nose to the glass, bounces again. */
-const SNOW_WATCH: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
-  kind: 'do',
-  to: WINDOW_SEAT_FROM,
-  up: WINDOW_SEAT_AT,
-  hurry: true,
-  facing: partWay(WINDOW_SEAT_AT, { x: WINDOW.x + 0.2, z: BACK_Z - 1 }, 0.62),
-  act: {
-    action: 'happy',
-    face: 'excited',
-    secs: 1.6,
-    then: { action: 'curious', face: 'excited', secs: 14, then: { action: 'happy', face: 'happy', secs: 1.6 } },
-  },
-};
-
-/** The surprise present: under the tree, in front of the others (inside the tree's keep-out zone, so he walks round it). */
-const GIFT_AT: Floor = { x: -1.72, z: -2.62 };
-const GIFT_STAND = PATHS.settle({ x: -1.15, z: -2.35 });
-const GIFT_FACING = partWay(GIFT_STAND, GIFT_AT, 0.7);
 const GIFT_FIRST: readonly [number, number] = [60, 150];
 const GIFT_GAP: readonly [number, number] = [240, 480];
 /** What can be inside: something to try on. */
@@ -183,27 +166,6 @@ const GIFT_ITEMS: readonly { slot: 'hat' | 'outfit'; id: string }[] = [
   { slot: 'outfit', id: 'bowtie' },
   { slot: 'outfit', id: 'medal' },
 ];
-/** A new present! He comes over, looks, and bounces. */
-const GIFT_NOTICE: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
-  kind: 'do',
-  to: GIFT_STAND,
-  hurry: true,
-  facing: GIFT_FACING,
-  act: { action: 'curious', face: 'surprised', secs: 2.4, then: { action: 'happy', face: 'excited', secs: 1.6 } },
-};
-/** Tapped: he reaches for it, it bursts open as he cheers, and he wiggles in his new things. */
-const GIFT_UNWRAP: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
-  kind: 'do',
-  to: GIFT_STAND,
-  facing: GIFT_FACING,
-  act: {
-    action: 'reach',
-    face: 'excited',
-    secs: 1.1,
-    then: { action: 'cheer', face: 'happy', secs: 1.4, cue: 'open', then: { action: 'happy', face: 'happy', secs: 1.8 } },
-  },
-};
-
 /** The sound's switches and volumes, remembered on this device. */
 const MIX_KEY = 'malako.room.sound';
 const readMix = (): SoundMix => {
@@ -231,9 +193,6 @@ const saveMix = (mix: SoundMix) => {
 const FRIDGE_PAN = 0.5;
 const GIFT_PAN = -0.6;
 
-const PASTIMES: RoomGoal[] = [DOINGS.warm, DOINGS.window, DOINGS.stretch, DOINGS.music].map((d) => ({ ...d, n: 0 }));
-// nobody warms up at a dead fire
-const COLD_PASTIMES = PASTIMES.filter((g) => g.kind !== 'do' || g.act.action !== 'warm');
 
 /** The kitchen: at the sink looking out of the window (and, when it snows, watching it delighted). */
 const K_WINDOW_AT = K_PATHS.settle(K_WINDOW_SPOT);
@@ -270,40 +229,15 @@ const EMBERS = 0.08;
 const FIRE_WAIT = 14;
 /** Gone this long without a log reaching the fire (called away): the log goes back. */
 const FETCH_TIMEOUT = 30;
-/** The basket: in the corner between the hearth and the window, against the back wall (where the tree stood). */
-const BASKET_AT: Floor = { x: 0.0, z: -4.16 };
-const BASKET_FACING = 0;
-const BASKET_STAND = PATHS.settle({ x: 0.2, z: -3.6 });
 const BASKET_PAN = -0.25;
 /** Shivering where he is, flippers rubbing, looking glum. */
 const CHILLY: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
   kind: 'do',
   act: { action: 'warm', face: 'sad', secs: 4, then: { action: 'sad', face: 'sad', secs: 3 } },
 };
-/** Over to the basket; bend for a log ('takeLog' as he has it). */
-const FETCH_LOG: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
-  kind: 'do',
-  to: BASKET_STAND,
-  facing: partWay(BASKET_STAND, BASKET_AT, 0.5),
-  act: { action: 'reach', face: 'neutral', secs: 1.1, then: { action: 'idle', face: 'happy', secs: 0.3, cue: 'takeLog' } },
-};
-/** He throws the log on from the tree side of the hearth, so he doesn't hide the fire from us. */
-const STOKE_SPOT = PATHS.settle(onLeftWall(FIREPLACE.s - 0.5, FIREPLACE.hearth.d + 0.42));
-/** Log in flippers, to the fire: on it goes ('stoke'), a cheer, then a good warm. */
-const STOKE: Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'> = {
-  kind: 'do',
-  to: STOKE_SPOT,
-  facing: partWay(STOKE_SPOT, FIRE_AT, 0.7),
-  act: {
-    action: 'reach',
-    face: 'happy',
-    secs: 1.0,
-    then: { action: 'cheer', face: 'excited', secs: 1.6, cue: 'stoke', then: { action: 'warm', face: 'smiling', secs: 6 } },
-  },
-};
 const FIRE_PAN = -0.45;
 
-/** The 2D room's camera, sliding sideways to keep him in view. */
+
 /**
  * By day nothing in the room shines: every polished surface (the floor, the walls, the leather
  * chair, the brass) goes matte, or in the bright daylight they all glare. At night they keep
@@ -339,61 +273,215 @@ function DaylightMatte({ day }: { day: boolean }) {
   return null;
 }
 
-function CameraRig({ track, range, start }: { track: { current: PenguinTrack }; range: readonly [number, number]; start: Floor }) {
+/**
+ * The camera works in zones: its sliding range is split into ZONES fixed views (left, middle,
+ * right), and it glides to the view of the area he is in. Walking somewhere, it goes by where he
+ * is going, so it turns to show that area as soon as the walk starts. It leaves a view only to
+ * keep him on screen, and then keeps him toward the side he is leaving (KEEP of the half-width
+ * from the middle), with the room he is heading into ahead of him. A band of HYSTERESIS around
+ * each zone's edge stops it flicking between two views while he stands near the line.
+ */
+const ZONES = 3;
+const ZONE_KEEP = 0.6;
+const HYSTERESIS = 0.3;
+/** The furthest he may be from the middle of the picture, as a share of the half-width. */
+const EDGE = 0.6;
+/** Past this the camera is pulled straight to him, whatever its spring is doing (a safety net). */
+const EDGE_HARD = 0.85;
+/** The camera's spring: how stiff (1/s²); it is critically damped, so it never overshoots or wobbles. */
+const SPRING = 7;
+/**
+ * At the fridge, and on his way there, he is kept this far right of the middle (a share of the
+ * half-width): the fridge stands in the right-hand corner, and the room he came from is on the left.
+ */
+const FRIDGE_KEEP = 0.35;
+/**
+ * The close-up while he drinks a glass (PenguinTrack.closeUp): the camera leaves its slide and
+ * comes down to him, a little round to his left so the glass in his right flipper shows against his belly, and
+ * looks at his chest; then goes back. Units are his heights.
+ */
+const CLOSE = {
+  /** How much of him the picture is tall (his heights): all of him, with room above for the hearts. */
+  frame: 1.55,
+  /** Where the camera is, and what it looks at, up him (his heights). */
+  height: 0.75,
+  lookAt: 0.6,
+  /** How far round to his left (radians): the glass, in his right flipper, shows in front of his white belly and face (from his right, the flipper hides it). */
+  round: -0.3,
+  /**
+   * While he chugs he leans right back, and from chest height his round belly hides his head and
+   * the glass: the camera rises a little to look down onto his upturned face (his heights).
+   */
+  chugHeight: 1.0,
+  /** and round to his right: the glass is in his right flipper, behind his head from his left. */
+  chugRound: 0.4,
+  chugLookAt: 0.7,
+  rate: 2.4,
+};
+const baseQ = new THREE.Quaternion();
+const closeQ = new THREE.Quaternion();
+const closeAt = new THREE.Vector3();
+const closeFrom = new THREE.Vector3();
+const lookM = new THREE.Matrix4();
+const UP = new THREE.Vector3(0, 1, 0);
+function CameraRig({ track, cam, start, fireX }: { track: { current: PenguinTrack }; cam: LivingCamera; start: Floor; fireX?: number }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const range = cam.x;
   const x = useRef(clamp(start.x, range));
+  const vel = useRef(0);
+  const scn = useThree((s) => s.scene); // TEMP-DEBUG
+  if (import.meta.env.DEV) (window as unknown as { __scene: unknown; __THREE: unknown }).__scene = scn; // TEMP-DEBUG
+  if (import.meta.env.DEV) (window as unknown as { __THREE: unknown }).__THREE = THREE; // TEMP-DEBUG
+  const last = useRef({ x: start.x, dir: 0 });
+  // the views (camera x) and the lines between their areas
+  const zones = useMemo(() => {
+    const [a, b] = range;
+    const views = Array.from({ length: ZONES }, (_, i) => a + ((b - a) * i) / Math.max(1, ZONES - 1));
+    const lines = views.slice(1).map((v, i) => (v + views[i]) / 2);
+    return { views, lines };
+  }, [range]);
+  const zone = useRef(-1);
+  const close = useRef({ w: 0, facing: 0, height: 1, chug: 0 });
   useMemo(() => {
-    camera.position.set(x.current, CAM.eye, CAMERA_Z);
-    camera.rotation.set(-pitchOf(CAM), 0, 0, 'YXZ');
-    camera.fov = CAM.vfov;
+    camera.position.set(x.current, cam.eye, cam.z);
+    camera.rotation.set(-cam.pitch, cam.yaw, 0, 'YXZ');
+    camera.fov = cam.vfov;
     camera.near = 0.05;
     camera.far = 40;
     camera.updateProjectionMatrix();
-  }, [camera]);
-  useFrame((_, dt) => {
+  }, [camera, cam]);
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
     const t = track.current;
-    const want = clamp(t.x, range);
-    const off = want - x.current;
-    // walking: catch up when he nears the edge of the view; resting: settle him in the middle
-    const half = Math.tan(((CAM.vfov / 2) * Math.PI) / 180) * camera.aspect * (CAMERA_Z - t.z) * 0.45;
-    if (!t.moving || Math.abs(off) > half) x.current += off * Math.min(1, Math.min(dt, 0.05) * (t.moving ? 2.5 : 1.5));
+    const vx = dt > 0 ? (t.x - last.current.x) / dt : 0;
+    last.current.x = t.x;
+    last.current.dir += (Math.max(-1, Math.min(1, vx / 0.4)) - last.current.dir) * Math.min(1, dt * 4);
+    // the area that matters: where he is going, or (no end in sight) a little ahead of him
+    const focus = t.moving && t.to ? t.to.x : t.moving ? t.x + last.current.dir * 0.6 : t.x;
+    // lazing in the armchair: him and the fire he is looking at, together (no zones)
+    const lounging = t.seat === 'armchair' && fireX !== undefined;
+    const { views, lines } = zones;
+    const plain = lines.filter((l) => focus > l).length;
+    if (zone.current < 0) zone.current = plain;
+    else if (plain !== zone.current) {
+      // change view only once clearly past the line
+      const line = plain > zone.current ? lines[zone.current] : lines[zone.current - 1];
+      if (Math.abs(focus - line) > HYSTERESIS) zone.current = plain;
+    }
+    // half the view's width where he stands; never let him out of it
+    const half = Math.tan(((cam.vfov / 2) * Math.PI) / 180) * camera.aspect * Math.max(0.5, cam.z - t.z);
+    // where his walk ends counts for the fridge framing, so the camera settles once, not twice
+    const endX = t.moving && t.to ? t.to.x : t.x;
+    let want = lounging ? (t.x + fireX!) / 2 : t.fridgeBound ? endX - FRIDGE_KEEP * half : views[zone.current];
+    want = Math.max(t.x - ZONE_KEEP * half, Math.min(t.x + ZONE_KEEP * half, want));
+    want = clamp(want, range);
+    // and he is always in the picture, well clear of its edges: this comes after the slide range,
+    // so it wins over it (he is the point of the app)
+    want = Math.max(t.x - EDGE * half, Math.min(t.x + EDGE * half, want));
+    // a critically damped spring to it: no snapping to his steps, no overshoot
+    vel.current += ((want - x.current) * SPRING - 2 * Math.sqrt(SPRING) * vel.current) * dt;
+    x.current += vel.current * dt;
+    const lo = t.x - EDGE_HARD * half;
+    const hi = t.x + EDGE_HARD * half;
+    if (x.current < lo || x.current > hi) {
+      x.current = Math.max(lo, Math.min(hi, x.current));
+      vel.current = 0;
+    }
     camera.position.x = x.current;
+
+    // the close-up, blended in and out over the slide
+    const c = close.current;
+    if (t.closeUp) c.facing = t.closeUp.facing;
+    c.w += ((t.closeUp ? 1 : 0) - c.w) * (1 - Math.exp(-dt * CLOSE.rate));
+    if (c.w < 1e-3) {
+      c.w = 0;
+      camera.rotation.set(-cam.pitch, cam.yaw, 0, 'YXZ');
+      camera.position.y = cam.eye;
+      camera.position.z = cam.z;
+      return;
+    }
+    const k = c.w * c.w * (3 - 2 * c.w);
+    c.chug += ((t.closeUp?.profile ? 1 : 0) - c.chug) * (1 - Math.exp(-dt * 3.5));
+    const ch = c.chug * c.chug * (3 - 2 * c.chug);
+    const a = c.facing - (CLOSE.round + (CLOSE.chugRound - CLOSE.round) * ch);
+    const h = t.closeUp?.height ?? c.height;
+    c.height = h;
+    const dist = (CLOSE.frame * h) / 2 / Math.tan(((camera.fov / 2) * Math.PI) / 180);
+    closeFrom.set(t.x + Math.sin(a) * dist, (CLOSE.height + (CLOSE.chugHeight - CLOSE.height) * ch) * h, t.z + Math.cos(a) * dist);
+    closeAt.set(t.x, (CLOSE.lookAt + (CLOSE.chugLookAt - CLOSE.lookAt) * ch) * h, t.z);
+    lookM.lookAt(closeFrom, closeAt, UP);
+    closeQ.setFromRotationMatrix(lookM);
+    baseQ.setFromEuler(new THREE.Euler(-cam.pitch, cam.yaw, 0, 'YXZ'));
+    camera.position.set(x.current, cam.eye, cam.z).lerp(closeFrom, k);
+    camera.quaternion.copy(baseQ).slerp(closeQ, k);
   });
   return null;
 }
 
-export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady, controls = false, controlsClassName = 'bottom-3', snowAfter, giftAfter, fireAfter, hungry = false, daysOfMilk, milk, onDrink }: RoomSceneProps) {
+/** The game clock, "13:05", kept ticking on its own. */
+function ClockText() {
+  const [text, setText] = useState(() => clockText(getHour()));
+  useEffect(() => {
+    const id = window.setInterval(() => setText(clockText(getHour())), 2000);
+    return () => window.clearInterval(id);
+  }, []);
+  return <span className="tabular-nums opacity-70">{text}</span>;
+}
+
+export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady, controls = false, controlsClassName = 'bottom-3', snowAfter, giftAfter, fireAfter, hungry = false, daysOfMilk, milk, onDrink, living = CABIN_LIVING, devCamera = false }: RoomSceneProps) {
+  // the living room worked out (once per layout): its paths, seats and the goals with a place
+  const L = deriveLiving(living);
+  const rooms = useMemo<Record<RoomId, RoomPlace>>(
+    () => ({
+      living: { walk: L.spec.walk, paths: L.paths, pieces: L.spec.pieces, seats: L.seats, camera: L.spec.camera, entry: L.entry, facing: L.spec.entryFacing, fridge: fridgeIn(L.spec.pieces) },
+      kitchen: KITCHEN,
+    }),
+    [L],
+  );
+  const hasKitchen = L.spec.kitchen !== false;
+  const pastimes = useMemo(() => {
+    const all: RoomGoal[] = [L.warm, L.window, DOINGS.stretch, DOINGS.music].map((d) => ({ ...d, n: 0 }));
+    // nobody warms up at a dead fire
+    return { all, cold: all.filter((g) => g.kind !== 'do' || g.act.action !== 'warm') };
+  }, [L]);
+  // developing: the camera let go of him, to drag round the room
+  const [freeCam, setFreeCam] = useState(false);
+  // developing: the furniture placement tool (PlacementEditor.tsx)
+  const [placing, setPlacing] = useState(false);
+  const [edits, setEdits] = useState<Placement>({});
+  const [picked, setPicked] = useState<string | null>(null);
+  const [topView, setTopView] = useState(false);
+  const placingRef = useRef(false);
+  placingRef.current = placing;
   const [goal, setGoal] = useState<RoomGoal | null>(null);
-  const track = useRef<PenguinTrack>({ x: HOME.x, z: HOME.z, moving: false });
+  const track = useRef<PenguinTrack>({ x: L.spec.home.x, z: L.spec.home.z, moving: false });
+  // TEMP-DEBUG collisions and camera
+  if (import.meta.env.DEV) (window as unknown as { __dbg: unknown }).__dbg = { track: track.current, L };
   const still = useMemo(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false, []);
   const [fridgeOpen, setFridgeOpen] = useState(false);
   const [full, setFull] = useState(false);
   // which room he is in, and where he stands as he comes into it (he is made afresh in each room)
   const { t } = useTranslation();
   const [room, setRoom] = useState<RoomId>('living');
-  // the time of day (for now a test button steps through them; remembered on this device)
-  const [time, setTime] = useState<DayTime>(() => {
-    try {
-      const t = localStorage.getItem(TIME_KEY) as DayTime | null;
-      return t && DAY_TIMES.includes(t) ? t : 'night';
-    } catch {
-      return 'night';
-    }
-  });
-  const stepTime = useCallback(() => {
-    setTime((t) => {
-      const n = nextTime(t);
-      try {
-        localStorage.setItem(TIME_KEY, n);
-      } catch {
-        // private mode: just not remembered
-      }
-      return n;
-    });
+  // the time of day runs by itself (roomTime.ts); `time` is only the nearest phase, for the parts that
+  // need a plain "day or night" (the glimpse of the kitchen, the matte rule). The lights and the
+  // view read the clock every frame.
+  const [time, setTime] = useState<DayTime>(() => phaseOf(getHour()));
+  const vignette = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const tick = () => {
+      const h = getHour();
+      setTime(phaseOf(h));
+      if (vignette.current) vignette.current.style.background = `radial-gradient(ellipse 80% 75% at 50% 55%, rgba(0,0,0,0) 58%, rgba(10,5,18,${lightAt(h).vignette.toFixed(3)}) 100%)`;
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
   }, []);
+  const stepTime = useCallback(() => setHour(PHASE_HOUR[nextTime(phaseOf(getHour()))]), []);
   const roomRef = useRef(room);
   roomRef.current = room;
-  const [start, setStart] = useState<{ at: Floor; facing?: number }>({ at: HOME });
+  const [start, setStart] = useState<{ at: Floor; facing?: number }>({ at: L.spec.home });
   const [fading, setFading] = useState(false);
   const [dpr, setDpr] = useState(dprCap);
   const memory = useRef({ glasses: 0 });
@@ -407,7 +495,10 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     let timer = 0;
     const start = () => {
       setSnowing(true);
-      if (wanderRef.current) setGoal((g) => ({ ...(roomRef.current === 'living' ? SNOW_WATCH : K_SNOW_WATCH), n: (g?.n ?? 0) + 1 }));
+      // he runs to see, unless he is busy with a glass of milk or a log for the fire (it would
+      // snatch the glass from his beak, or send the log back to the basket)
+      const busy = track.current.atFridge || fireRef.current === 'fetching' || fireRef.current === 'carrying';
+      if (wanderRef.current && !busy) setGoal((g) => ({ ...(roomRef.current === 'living' ? L.snowWatch : K_SNOW_WATCH), n: (g?.n ?? 0) + 1 }));
       timer = window.setTimeout(stop, SNOW_LASTS * 1000);
     };
     const stop = () => {
@@ -416,7 +507,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     };
     timer = window.setTimeout(start, (snowAfter ?? between(SNOW_FIRST)) * 1000);
     return () => window.clearTimeout(timer);
-  }, [snowAfter, still]);
+  }, [snowAfter, still, L]);
 
   // the fire: burning; dying down; out (he is cold); a log being fetched, then carried over
   const [fireState, setFireState] = useState<FireState>('burning');
@@ -448,10 +539,10 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     setGoal((g) => {
       const n = (g?.n ?? 0) + 1;
       fireGoal.current = n;
-      return { ...FETCH_LOG, n };
+      return { ...L.fetchLog, n };
     });
     return true;
-  }, []);
+  }, [L]);
   // cold and left alone: he goes for a log himself; sent off but never got there: the log goes back
   useEffect(() => {
     if (fireState === 'cold') {
@@ -472,13 +563,19 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   const onFireCue = useCallback(
     (cue: string) => {
       if (cue === 'takeLog' && fireRef.current === 'fetching') {
+        // the log is in his flippers as he grabs it; off to the fire once he has heaved it up
         setFireState('carrying');
         sound.current?.play('logIn', BASKET_PAN);
-        setGoal((g) => {
-          const n = (g?.n ?? 0) + 1;
-          fireGoal.current = n;
-          return { ...STOKE, n };
-        });
+        const n = (fireGoal.current ?? 0) + 1000;
+        fireGoal.current = n;
+        window.setTimeout(() => {
+          if (fireRef.current !== 'carrying' || fireGoal.current !== n) return;
+          setGoal((g) => {
+            const m = (g?.n ?? 0) + 1;
+            fireGoal.current = m;
+            return { ...L.stoke, n: m };
+          });
+        }, 900);
       } else if (cue === 'stoke' && fireRef.current === 'carrying') {
         setFireState('burning');
         setFlare(true);
@@ -488,7 +585,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
         dieDown(between(FIRE_GAP));
       }
     },
-    [dieDown],
+    [dieDown, L],
   );
   const fireLevel = fireState === 'burning' ? (flare ? 1.4 : 1) : EMBERS;
   const cold = room === 'living' && (fireState === 'cold' || fireState === 'fetching' || fireState === 'carrying');
@@ -502,9 +599,9 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     giftTimer.current = window.setTimeout(() => {
       setGift((g) => ({ state: 'waiting', n: g.n + 1 }));
       sound.current?.play('twinkle', GIFT_PAN);
-      if (wanderRef.current && roomRef.current === 'living') setGoal((g) => ({ ...GIFT_NOTICE, n: (g?.n ?? 0) + 1 }));
+      if (wanderRef.current && roomRef.current === 'living') setGoal((g) => ({ ...L.giftNotice, n: (g?.n ?? 0) + 1 }));
     }, secs * 1000);
-  }, []);
+  }, [L]);
   useEffect(() => {
     nextGift(giftAfter ?? between(GIFT_FIRST));
     return () => window.clearTimeout(giftTimer.current);
@@ -512,11 +609,11 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   const fetchTimer = useRef(0);
   const onGiftTap = useCallback(() => {
     setGift((g) => (g.state === 'waiting' ? { ...g, state: 'fetching' } : g));
-    setGoal((g) => ({ ...GIFT_UNWRAP, n: (g?.n ?? 0) + 1 }));
+    setGoal((g) => ({ ...L.giftUnwrap, n: (g?.n ?? 0) + 1 }));
     // called away before he got to open it: it waits again
     window.clearTimeout(fetchTimer.current);
     fetchTimer.current = window.setTimeout(() => setGift((g) => (g.state === 'fetching' ? { ...g, state: 'waiting' } : g)), 15000);
-  }, []);
+  }, [L]);
   useEffect(() => () => window.clearTimeout(fetchTimer.current), []);
   const onCue = useCallback((cue: string) => {
     if (cue !== 'open') return onFireCue(cue);
@@ -674,7 +771,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       // a log on its way to the fire goes back in the basket
       if (fireRef.current === 'fetching' || fireRef.current === 'carrying') setFireState('cold');
       window.setTimeout(() => {
-        const r = ROOMS[to];
+        const r = rooms[to];
         setGoal(null);
         setFridgeOpen(false);
         setStart({ at: r.entry, facing: r.facing });
@@ -689,10 +786,12 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
         }, 90);
       }, FADE_OUT);
     },
-    [],
+    [rooms],
   );
   const otherRoom: RoomId = room === 'living' ? 'kitchen' : 'living';
-  const onRoomButton = useCallback(() => goRoom(roomRef.current === 'living' ? 'kitchen' : 'living'), [goRoom]);
+  const onRoomButton = useCallback(() => {
+    if (hasKitchen) goRoom(roomRef.current === 'living' ? 'kitchen' : 'living');
+  }, [goRoom, hasKitchen]);
 
   /** A button, here and now (in the room it is meant for). */
   const act = useCallback(
@@ -700,65 +799,106 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       const here = roomRef.current;
       // the Fire button at a dead fire: fetch a log first
       if (c === 'warm' && fetchLog()) return;
-      const seat = ROOMS[here].seats[0];
+      const seat = rooms[here].seats[0];
       setGoal((g) => {
         const n = (g?.n ?? 0) + 1;
-        if (c === 'drink') return FRIDGE ? { kind: 'fridge', fridge: FRIDGE, n } : g;
+        const fridge = rooms[here].fridge;
+        if (c === 'drink') return fridge ? { kind: 'fridge', fridge: fridge.spot, n } : g;
         if (c === 'sit' || c === 'sleep') return seat ? { kind: 'seat', seat, n, nap: c === 'sleep' } : g;
-        if (c === 'window' && here === 'kitchen') return { ...K_LOOK_OUT, n };
+        if (c === 'window') return here === 'kitchen' ? { ...K_LOOK_OUT, n } : { ...L.window, n };
+        if (c === 'warm') return { ...L.warm, n };
         return { ...DOINGS[c], n };
       });
     },
-    [fetchLog],
+    [fetchLog, rooms, L],
   );
-  // milk is in the kitchen, the fire in the living room: off he goes there first
+  // milk is in the room with the fridge (the kitchen, or the ArchiCAD living room), the fire in
+  // the living room: off he goes there first
   const onCommand = useCallback(
     (c: RoomCommand) => {
       // no milk, no glass: he stays put, and the note says why
       if (c === 'drink' && fridgeEmpty()) return note('fridgeEmpty');
-      const need = NEEDS_ROOM[c];
+      const need: RoomId | undefined = c === 'warm' ? 'living' : c === 'drink' ? (rooms[roomRef.current].fridge ? roomRef.current : rooms.living.fridge ? 'living' : 'kitchen') : undefined;
       if (need && need !== roomRef.current) goRoom(need, () => act(c));
       else act(c);
     },
-    [goRoom, act, fridgeEmpty, note],
+    [goRoom, act, fridgeEmpty, note, rooms],
   );
 
-  const walkTo = useCallback((to: Floor) => {
-    setGoal((g) => ({ kind: 'floor', to: ROOMS[roomRef.current].paths.settle(to), n: (g?.n ?? 0) + 1 }));
-  }, []);
+  const walkTo = useCallback(
+    (to: Floor) => {
+      setGoal((g) => ({ kind: 'floor', to: rooms[roomRef.current].paths.settle(to), n: (g?.n ?? 0) + 1 }));
+    },
+    [rooms],
+  );
   // a tap on a piece: sit on it, open the fridge, or come and look at it
   const onPiece = useCallback(
     (id: string) => {
-      const r = ROOMS[roomRef.current];
+      if (placingRef.current) return setPicked(id);
+      const r = rooms[roomRef.current];
+      // some pieces stand for a button
+      const command = roomRef.current === 'living' ? L.spec.pieceCommands?.[id] : undefined;
+      if (command) return onCommand(command);
       const seat = r.seats.find((s) => s.id === id);
       if (seat) return setGoal((g) => ({ kind: 'seat', seat, n: (g?.n ?? 0) + 1 }));
-      if (id === FRIDGE_PIECE?.id && FRIDGE) {
+      const fridge = r.fridge;
+      if (fridge && id === fridge.id) {
         if (fridgeEmpty()) return note('fridgeEmpty');
-        return setGoal((g) => ({ kind: 'fridge', fridge: FRIDGE, n: (g?.n ?? 0) + 1 }));
+        return setGoal((g) => ({ kind: 'fridge', fridge: fridge.spot, n: (g?.n ?? 0) + 1 }));
       }
       const p = r.pieces.find((q) => q.id === id);
       if (p) walkTo({ x: p.x + 0.2, z: p.z + 0.9 });
     },
-    [walkTo, fridgeEmpty, note],
+    [walkTo, fridgeEmpty, note, rooms, L, onCommand],
   );
   const onFloor = useCallback((p: THREE.Vector3) => walkTo({ x: p.x, z: p.z }), [walkTo]);
+  // no kitchen behind the door: a tap on it just brings him over to it
+  const onDoorNowhere = useCallback(() => walkTo(L.spec.entry), [walkTo, L]);
   const onSpot = useCallback(
     (id: 'fire' | 'window') => {
       if (id === 'fire' && fetchLog()) return;
-      walkTo(SPOTS[id]);
+      walkTo(id === 'fire' ? L.spec.fire.spot : L.spec.window.spot);
     },
-    [walkTo, fetchLog],
+    [walkTo, fetchLog, L],
   );
   const onKitchenWindow = useCallback(() => setGoal((g) => ({ ...K_LOOK_OUT, n: (g?.n ?? 0) + 1 })), []);
   const onBasket = useCallback(() => {
-    if (!fetchLog()) walkTo(BASKET_STAND);
-  }, [fetchLog, walkTo]);
-  const here = ROOMS[room];
+    if (!fetchLog()) walkTo(L.basketStand);
+  }, [fetchLog, walkTo, L]);
+  const here = rooms[room];
+  // the living room's furniture with the placement tool's edits laid over it
+  const shownPieces = useMemo(() => (room === 'living' && placing ? placed(here.pieces, edits) : here.pieces), [room, placing, here.pieces, edits]);
+  const movePicked = useCallback(
+    (v: { x?: number; z?: number; rot?: number }, rel = false) => {
+      if (!picked) return;
+      setEdits((e) => {
+        const base = placed(here.pieces, e).find((p) => p.id === picked);
+        if (!base) return e;
+        const now = { x: base.x, z: base.z, rot: base.rot };
+        const next = rel ? { x: now.x + (v.x ?? 0), z: now.z + (v.z ?? 0), rot: now.rot + (v.rot ?? 0) } : { ...now, ...v };
+        return { ...e, [picked]: next };
+      });
+    },
+    [picked, here.pieces],
+  );
+  usePlacementKeys(placing, picked, (dx, dz, dr) => movePicked({ x: dx, z: dz, rot: dr }, true), () => setPicked(null));
+  const walkMid = useMemo(() => {
+    const w = here.walk;
+    return { x: w.reduce((a, p) => a + p.x, 0) / w.length, z: w.reduce((a, p) => a + p.z, 0) / w.length };
+  }, [here.walk]);
+  const Shell = L.spec.Shell;
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#140c08]" onPointerDownCapture={startSound}>
-      <Canvas shadows dpr={dpr} gl={{ antialias: true }} camera={{ fov: CAM.vfov, position: [HOME.x, CAM.eye, CAMERA_Z] }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+      <Canvas shadows dpr={dpr} gl={{ antialias: true }} camera={{ fov: L.spec.camera.vfov, position: [L.spec.home.x, L.spec.camera.eye, L.spec.camera.z] }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
         <color attach="background" args={['#140c08']} />
+        {/* the cartoon look: cel materials and ink lines, as the penguin is drawn (toonLook.tsx) */}
+        {LOOK === 'toon' && (
+          <>
+            <ToonMaterials />
+            <InkPass />
+          </>
+        )}
         {/* judged over ~5 s, and only below 45 fps: a room change's one-off hitch (new materials) doesn't count */}
         <PerformanceMonitor
           ms={250}
@@ -770,27 +910,29 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
           onIncline={() => setDpr((d) => Math.min(dprCap(), Math.round((d + 0.1) * 100) / 100))}
           onFallback={() => setDpr(Q.dprMin)}
         />
-        <CameraRig key={room} track={track} range={here.camera} start={start.at} />
+        {placing && topView ? (
+          <TopCamera x={walkMid.x} z={walkMid.z} />
+        ) : freeCam ? (
+          // round him; never under the floor, and not so far off that the room is lost
+          <OrbitControls makeDefault target={[track.current.x, 0.6, track.current.z]} minDistance={0.4} maxDistance={8} maxPolarAngle={Math.PI / 2 - 0.04} />
+        ) : (
+          <CameraRig key={`${room}-${topView}-${placing}`} track={track} cam={here.camera} start={start.at} fireX={room === 'living' ? L.spec.fire.at.x : undefined} />
+        )}
         <DaylightMatte day={time !== 'night'} />
         <Suspense fallback={null}>
           {room === 'living' ? (
             <>
-              <Cabin onFloor={onFloor} onSpot={onSpot} still={still} snowing={snowing} fire={fireLevel} time={time} />
-              {/* the kitchen door in the right wall, standing open onto a glimpse of the kitchen */}
-              <group position={[RIGHT_X, 0, DOOR.z]} rotation-y={-Math.PI / 2}>
-                <RoomDoor w={DOOR.w} h={DOOR.h} wreath open={DOOR_OPEN} onTap={onRoomButton} />
-              </group>
-              <KitchenGlimpse time={time} still={still} onTap={onRoomButton} />
-              <LogBasket at={BASKET_AT} facing={BASKET_FACING} logs={fireState === 'carrying' ? 2 : 3} onTap={onBasket} />
-              <Garlands still={still} />
+              <Shell onFloor={onFloor} onSpot={onSpot} onPiece={onPiece} onDoor={hasKitchen ? onRoomButton : onDoorNowhere} still={still} snowing={snowing} fire={fireLevel} time={time} />
+              <LogBasket at={L.spec.basket.at} facing={L.spec.basket.facing} logs={fireState === 'carrying' ? 2 : 3} onTap={onBasket} />
               {gift.state !== 'none' && (
-                <SurprisePresent key={gift.n} at={GIFT_AT} state={gift.state === 'open' ? 'open' : 'waiting'} onTap={onGiftTap} onDone={onGiftDone} still={still} />
+                <SurprisePresent key={gift.n} at={L.spec.gift.at} state={gift.state === 'open' ? 'open' : 'waiting'} onTap={onGiftTap} onDone={onGiftDone} still={still} />
               )}
             </>
           ) : (
-            <Kitchen onFloor={onFloor} onSpot={onKitchenWindow} onDoor={onRoomButton} still={still} snowing={snowing} time={time} />
+            <Kitchen onFloor={onFloor} onSpot={onKitchenWindow} onDoor={onRoomButton} still={still} snowing={snowing} />
           )}
-          <RoomFurniture key={`f-${room}`} pieces={here.pieces} onPiece={onPiece} fridgeOpen={fridgeOpen} still={still} />
+          <RoomFurniture key={`f-${room}`} pieces={shownPieces} onPiece={onPiece} fridgeOpen={fridgeOpen} still={still} />
+          {placing && room === 'living' && <PlacementFloor pieces={shownPieces} selected={picked} onMove={(x, z) => movePicked({ x, z })} />}
           <RoomPenguin
             key={room}
             home={start.at}
@@ -801,15 +943,16 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
             goal={goal}
             penguin={penguin}
             look={worn}
-            wander={wander}
+            wander={wander && !placing}
             onTap={onTapPenguin}
             onReady={onReady ?? (() => {})}
             track={track}
             route={here.paths.route}
             free={here.paths.free}
             onFridge={onFridge}
-            pastimes={room === 'kitchen' ? K_PASTIMES : cold || fireState === 'dying' ? COLD_PASTIMES : PASTIMES}
+            pastimes={room === 'kitchen' ? K_PASTIMES : cold || fireState === 'dying' ? pastimes.cold : pastimes.all}
             carrying={room === 'living' && fireState === 'carrying'}
+            fireAt={room === 'living' ? L.spec.fire.at : undefined}
             cold={cold}
             onFull={setFull}
             onGlasses={onGlasses}
@@ -822,11 +965,8 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       {SHOW_FPS && <FpsMeter dpr={dpr} />}
       <StatusToast note={notes[0] ?? null} className="top-16" />
       {/* the room's dark corners */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{ background: `radial-gradient(ellipse 80% 75% at 50% 55%, rgba(0,0,0,0) 58%, rgba(10,5,18,${TIME_LIGHT[time].vignette}) 100%)` }}
-      />
-      {/* for testing: step through the times of day */}
+      <div ref={vignette} className="pointer-events-none absolute inset-0" />
+      {/* the clock (the time of day runs by itself); a tap jumps to the next part of the day, for testing */}
       {controls && (
         <button
           type="button"
@@ -835,14 +975,66 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
           className="absolute right-3 top-28 z-10 flex items-center gap-2 rounded-full bg-black/45 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md transition hover:bg-black/60"
         >
           {time === 'morning' ? <LuSunrise className="h-4 w-4" /> : time === 'afternoon' ? <LuSun className="h-4 w-4" /> : time === 'evening' ? <LuSunset className="h-4 w-4" /> : <LuMoon className="h-4 w-4" />}
-          {t(`room.dayTime.${time}`)}
+          {t(`room.dayTime.${time}`)} <ClockText />
         </button>
+      )}
+      {/* developing: let the camera go to drag round the room, or back to following him */}
+      {devCamera && (
+        <button
+          type="button"
+          onClick={() => setFreeCam((f) => !f)}
+          title={t(freeCam ? 'room.camera.toFollow' : 'room.camera.toFree')}
+          className="absolute right-3 top-40 z-10 flex items-center gap-2 rounded-full bg-black/45 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md transition hover:bg-black/60"
+        >
+          {freeCam ? <LuOrbit className="h-4 w-4" /> : <LuVideo className="h-4 w-4" />}
+          {t(freeCam ? 'room.camera.free' : 'room.camera.follow')}
+        </button>
+      )}
+      {/* developing: place the furniture (never for learners) */}
+      {devCamera && room === 'living' && !placing && (
+        <button
+          type="button"
+          onClick={() => setPlacing(true)}
+          className="absolute right-3 top-52 z-10 flex items-center gap-2 rounded-full bg-black/45 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md transition hover:bg-black/60"
+        >
+          <LuMove className="h-4 w-4" />
+          Расстановка
+        </button>
+      )}
+      {devCamera && placing && (
+        <PlacementPanel
+          pieces={shownPieces}
+          selected={picked}
+          dirty={Object.keys(edits).length > 0}
+          topView={topView}
+          onSelect={setPicked}
+          onSet={(id, v) => {
+            setPicked(id);
+            setEdits((e) => {
+              const base = placed(here.pieces, e).find((p) => p.id === id);
+              return base ? { ...e, [id]: { x: base.x, z: base.z, rot: base.rot, ...v } } : e;
+            });
+          }}
+          onSave={async () => {
+            await savePlacement(shownPieces);
+            // the room's layout is read once, when the page loads: reload to stand on the new one
+            // (and to work out his paths round the furniture where it now is)
+            window.setTimeout(() => window.location.reload(), 300);
+          }}
+          onDiscard={() => setEdits({})}
+          onTopView={() => setTopView((v) => !v)}
+          onClose={() => {
+            setPlacing(false);
+            setPicked(null);
+            setTopView(false);
+          }}
+        />
       )}
       {/* through the door: a quick fade to the dark and back */}
       <div className={`pointer-events-none absolute inset-0 bg-[#140c08] transition-opacity duration-300 ${fading ? 'opacity-100' : 'opacity-0'}`} />
       {controls && (
         <div className={`pointer-events-none absolute inset-x-3 z-10 flex justify-center ${controlsClassName}`}>
-          <RoomActions onCommand={onCommand} full={full} sound={soundPanel} status={status} room={{ to: otherRoom, onGo: onRoomButton }} className="pointer-events-auto" />
+          <RoomActions onCommand={onCommand} full={full} sound={soundPanel} status={status} room={hasKitchen ? { to: otherRoom, onGo: onRoomButton } : undefined} className="pointer-events-auto" />
         </div>
       )}
     </div>

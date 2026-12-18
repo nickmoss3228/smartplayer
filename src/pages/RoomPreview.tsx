@@ -27,7 +27,7 @@ export default function RoomPreview() {
   }, []);
   return (
     <div className="fixed inset-x-0 top-13 bottom-(--tabbar-h) overflow-hidden">
-      <RoomScene penguin={penguin} wander={!hungry} hungry={hungry} onPenguinTap={onTap} controls snowAfter={snowAfter} giftAfter={giftAfter} fireAfter={fireAfter} />
+      <RoomScene penguin={penguin} wander={!hungry} hungry={hungry} onPenguinTap={onTap} controls devCamera snowAfter={snowAfter} giftAfter={giftAfter} fireAfter={fireAfter} />
     </div>
   );
 }

@@ -15,13 +15,13 @@ import { SPEED_SEQUENCES } from '../Player/hooks/constants';
  */
 type MilkStep = 'turn' | 'drink' | 'say' | 'rest';
 /** How long each step after the pour lasts, ms ('turn' ends when the glass is full). */
-const MILK_MS: Record<Exclude<MilkStep, 'turn'>, number> = { drink: 3000, say: 2600, rest: 900 };
+const MILK_MS: Record<Exclude<MilkStep, 'turn'>, number> = { drink: 3400, say: 2600, rest: 900 };
 /**
- * Inside the "drink" clip (90 frames, 3 s; penguin_rig.py): he has the glass by about
- * frame 24, and gulps at frames 47, 59 and 71. [ms into the clip, milk left after it].
+ * Inside the "drink" clip (v2, 132 frames, 4.4 s; penguin_rig.py): he has the glass by about
+ * frame 28, and gulps at frames 62, 74 and 86. [ms into the clip, milk left after it].
  */
-const TAKE_MS = 800;
-const GULPS: [number, number][] = [[1650, 0.68], [2050, 0.36], [2450, 0.04]];
+const TAKE_MS = 930;
+const GULPS: [number, number][] = [[2070, 0.68], [2470, 0.36], [2870, 0.04]];
 const GLASS = ['glass'] as const;
 
 export function MilkIntro() {

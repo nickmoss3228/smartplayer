@@ -39,7 +39,7 @@ export default function Garlands({ still }: { still?: boolean }) {
     const arcN = Math.round((Math.PI * R) / sideStep);
     for (let k = 0; k <= arcN; k++) {
       const a = Math.PI - (k / arcN) * Math.PI;
-      ring.push(new THREE.Vector3(WINDOW.x + Math.cos(a) * R, WINDOW.spring + Math.sin(a) * R, wz));
+      ring.push(new THREE.Vector3(WINDOW.x + Math.cos(a) * R, WINDOW.spring + Math.sin(a) * (WINDOW.rise + WINDOW.frame + 0.035), wz));
     }
     for (let yy = WINDOW.spring - sideStep; yy > WINDOW.sill + 0.04; yy -= sideStep) ring.push(new THREE.Vector3(WINDOW.x + R, yy, wz));
 
