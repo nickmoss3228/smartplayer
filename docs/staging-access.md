@@ -16,6 +16,9 @@ repo, which is public**. It lives on the VM:
 ssh smartplayer 'grep STAGING_GATE_SECRET ~/smartplayer/.env'
 ```
 
+On the maintainer's computer it is also written down in
+`docs/staging-password.md`, a local file that `.gitignore` keeps out of git.
+
 Use only letters, digits and hyphens in it. The page URL-encodes what is typed
 before putting it in the cookie, so any other character never matches.
 
