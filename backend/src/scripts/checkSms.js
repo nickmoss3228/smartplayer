@@ -18,8 +18,8 @@
 // you explicitly pass --send.
 //
 // Usage:
-//   node src/scripts/checkSms.js                  # read-only diagnosis
-//   node src/scripts/checkSms.js --send +79991234567   # sends ONE real SMS
+//   node --import tsx src/scripts/checkSms.js                  # read-only diagnosis
+//   node --import tsx src/scripts/checkSms.js --send +79991234567   # sends ONE real SMS
 
 import https from "node:https";
 import { config } from "../config/env.js";
