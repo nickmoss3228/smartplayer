@@ -1,4 +1,6 @@
-// Centralize dotenv and export needed env values.
+// Centralize dotenv and export needed env values. Typed: every other file reads
+// its configuration from `config` below, so this is where a missing or
+// misspelled setting shows up first.
 import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -61,8 +63,8 @@ if (missingYandex.length) {
 // one real operator, the right move is a `role` field on the existing User
 // model with bcrypt'd credentials; that's deliberately deferred as
 // disproportionate for a single-operator tool.
-function parseAdminCodes(raw, legacyCode) {
-    const map = new Map(); // code word -> display name
+function parseAdminCodes(raw: string | undefined, legacyCode: string | undefined): Map<string, string> {
+    const map = new Map<string, string>(); // code word -> display name
     (raw ?? '')
         .split(',')
         .map((pair) => pair.trim())
@@ -210,7 +212,7 @@ export const config = {
 // assertPaymentsSafeForEnvironment() at boot instead, which is the same check
 // with the dependency pointing the right way.
 if (config.payments.enabled) {
-    const missingPayments = [];
+    const missingPayments: string[] = [];
     if (!config.payments.callbackSecret) missingPayments.push('PAYMENTS_CALLBACK_SECRET');
     if (!config.payments.publicApiBase) missingPayments.push('PUBLIC_API_BASE');
 

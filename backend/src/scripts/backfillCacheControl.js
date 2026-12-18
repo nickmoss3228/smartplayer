@@ -21,9 +21,9 @@
 // uploadBuffer(), which versions the URL and can safely use `immutable`.
 //
 // Usage — always in this order:
-//   node src/scripts/backfillCacheControl.js --dry-run
-//   node src/scripts/backfillCacheControl.js --prefix leo/     # a real slice first
-//   node src/scripts/backfillCacheControl.js
+//   node --import tsx src/scripts/backfillCacheControl.js --dry-run
+//   node --import tsx src/scripts/backfillCacheControl.js --prefix leo/     # a real slice first
+//   node --import tsx src/scripts/backfillCacheControl.js
 //
 // Then verify BOTH the header and that the file is still public:
 //   curl -sI "https://storage.yandexcloud.net/audioplayer-data/leo/1.%20Meet%20Leo.mp3"
