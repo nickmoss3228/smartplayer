@@ -1,16 +1,14 @@
 {
-  // Backend TypeScript. Scoped DELIBERATELY NARROW for now.
+  // Backend TypeScript, mid-migration (docs/backend-typescript-migration.md).
   //
-  // `include` covers only src/**/*.ts, which today means the new Postgres data
-  // layer and nothing else. The rest of the backend is still plain .js and is
-  // neither compiled nor type-checked here — that is the point: this build can
-  // go green and stay green while the running app is untouched.
+  // `include` covers src/**/*.ts AND src/**/*.js. The .js files are read
+  // (allowJs) so a .ts file that imports one gets its real types instead of
+  // `any`, but they are NOT type-checked themselves (checkJs off): each file
+  // is checked once it is renamed to .ts. The Dockerfile runs `tsc --noEmit`
+  // with this config, so a type error in any .ts file stops a deploy.
   //
-  // PHASE 3 of the migration widens this: add "allowJs": true and let tsc copy
-  // the .js tree through to dist/ alongside the compiled .ts, then switch the
-  // Dockerfile CMD to dist/server.js. Do NOT do that until the data layer is
-  // finished — a half-migrated tree that only builds through tsc is a much
-  // worse place to debug from than this one.
+  // There is still no build step: production runs the sources through tsx
+  // (see the Dockerfile CMD), so nothing here is emitted for production.
   //
   // Pinned to the frontend's TypeScript (~5.7) on purpose. Two major TS
   // versions in one repo produces failures that look like code bugs.
@@ -32,9 +30,8 @@
     "noImplicitOverride": true,
     "verbatimModuleSyntax": true,
 
-    // The .js half of the backend is not compiled yet (see above), so anything
-    // importing it would resolve to `any`. Left off so that stays visible.
-    "allowJs": false,
+    // Read the .js half for its types, without checking it (see the top).
+    "allowJs": true,
     "checkJs": false,
 
     "esModuleInterop": true,
@@ -44,6 +41,6 @@
     "sourceMap": true,
     "noEmitOnError": true
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.js"],
   "exclude": ["node_modules", "dist", "drizzle.config.ts"]
 }
