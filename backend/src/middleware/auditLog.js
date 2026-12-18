@@ -90,6 +90,12 @@ const ROUTES = [
   // Lives under /api/feedback, not /api/admin — the one admin action outside
   // the admin surface. Mounting this middleware globally at /api is what makes
   // covering it free.
+  { m: "POST",   re: /^\/api\/admin\/test-items$/,                                 action: "testItem.create" },
+  { m: "PATCH",  re: /^\/api\/admin\/test-items\/([^/]+)$/,                         action: "testItem.update",        target: (m) => ({ type: "TestItem", id: m[1] }) },
+  { m: "POST",   re: /^\/api\/admin\/test-items\/([^/]+)\/audio$/,                   action: "testItem.uploadAudio",   target: (m) => ({ type: "TestItem", id: m[1] }) },
+  { m: "POST",   re: /^\/api\/admin\/test-items\/([^/]+)\/status$/,                  action: "testItem.setStatus",     target: (m) => ({ type: "TestItem", id: m[1] }) },
+  { m: "DELETE", re: /^\/api\/admin\/test-items\/([^/]+)$/,                         action: "testItem.delete",        target: (m) => ({ type: "TestItem", id: m[1] }) },
+  { m: "POST",   re: /^\/api\/admin\/certificates\/([^/]+)\/revoke$/,             action: "certificate.revoke",     target: (m) => ({ type: "Certificate", id: m[1] }) },
   { m: "DELETE", re: /^\/api\/feedback\/([^/]+)$/,                                   action: "feedback.delete",        target: (m) => ({ type: "Feedback", id: m[1] }) },
 ];
 

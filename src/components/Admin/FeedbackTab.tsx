@@ -76,6 +76,10 @@ const FeedbackTab = ({ token }: { token: string }) => {
                 </button>
               </div>
             </div>
+            <p className="text-xs text-gray-400 mb-1">
+              {item.userId ? t("feedback.fromAccount") : t("feedback.fromGuest")}
+              {item.page ? <span className="font-mono"> · {item.page}</span> : null}
+            </p>
             <p className="text-gray-700 whitespace-pre-wrap">{item.message}</p>
           </div>
         ))}

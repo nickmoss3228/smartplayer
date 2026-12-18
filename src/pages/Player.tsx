@@ -67,6 +67,7 @@ import { formatPartList, skippedParts } from "../modules/hub/remainingParts";
 const getListenedKey = (difficulty: string, storySlug: string, level: number) =>
   `listenedFully_${difficulty}_${storySlug}_${level}`;
 import { api } from "../services/apiClient";
+import { reachGoal } from "../lib/metrika";
 
 const hasListenedFullyStored = (difficulty: string, storySlug: string, level: number): boolean =>
   localStorage.getItem(getListenedKey(difficulty, storySlug, level)) === "true";
@@ -485,6 +486,16 @@ const Player = React.memo(() => {
           partNumber: level,
           answers: results.answers,
         });
+
+        const goalParams = {
+          difficulty,
+          storyId: String(resolvedStorySlug),
+          part: Number(level),
+          correct: results.correctAnswers,
+          total: results.totalQuestions,
+        };
+        reachGoal("quiz_submitted", goalParams);
+        if (response.data.completed) reachGoal("part_completed", goalParams);
 
         // The endpoint only awards BitAward (and returns a wallet) on an
         // actual pass — push it straight into the shared cache so the navbar

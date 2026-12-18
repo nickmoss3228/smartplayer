@@ -42,6 +42,7 @@ import type { PracticeKind } from "./Practice/PracticeModal";
 import { submitPhraseRepeat } from "../../services/walletServices";
 import { useWallet } from "../../context/WalletContext";
 import { usePlayerPreview } from "../../context/PlayerPreviewContext";
+import { reachGoalOnce } from "../../lib/metrika";
 
 const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
   ({
@@ -107,8 +108,14 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       if (repeatGate && !isEnhancedMode) handleToggleEnhancedMode();
     }, [repeatGate, isEnhancedMode, handleToggleEnhancedMode]);
 
+    // Metrika: one key per part, so repeated toggling counts once a session.
+    const goalKey = `${difficulty}/${storyId ?? storySlug}/${level}`;
+    const goalParams = { difficulty, storyId: String(storyId ?? storySlug), part: Number(level) };
+
     const toggleMode = () => {
       if (isEnhancedMode && repeatGate) onRepeatModeExit?.();
+      // isEnhancedMode is the state before this toggle: false means it is being switched on.
+      if (!isEnhancedMode && !isPreview) reachGoalOnce("enhanced_mode_on", goalKey, { ...goalParams, repeatCount });
       handleToggleEnhancedMode();
     };
 
@@ -212,6 +219,22 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       userPlaybackRateRef,
       onEnhancedSessionChange: setIsEnhancedSessionActive,
     });
+
+    // Slow audio is any speed below 1x (the PSOLA copies play at 0.65x / 0.8x).
+    const handleSpeedChange = useCallback(
+      (rate: number) => {
+        if (rate < 1 && !isPreview) reachGoalOnce("slow_audio_on", goalKey, { ...goalParams, rate });
+        changePlaybackRate(rate);
+      },
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [changePlaybackRate, isPreview, goalKey],
+    );
+
+    // Playback actually started (the audio element reported "play").
+    useEffect(() => {
+      if (isPlaying && !isPreview) reachGoalOnce("part_started", goalKey, goalParams);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isPlaying, isPreview, goalKey]);
 
     const { startTimer, stopTimer } = useListeningTimer();
     useEffect(() => {
@@ -413,7 +436,10 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
             <div className="shrink-0 flex flex-col gap-2">
               {windowWords.length > 0 && (
                 <div className="shrink-0" data-tour="tour-vocabulary">
-                  <WordsButton total={windowWords.length} learned={learnedInPart} onOpen={() => setWordsOpen(true)} />
+                  <WordsButton total={windowWords.length} learned={learnedInPart} onOpen={() => {
+                    if (!isPreview) reachGoalOnce("vocab_opened", goalKey, goalParams);
+                    setWordsOpen(true);
+                  }} />
                 </div>
               )}
 
@@ -455,7 +481,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
               repeatCount={repeatCount}
               onRepeatCountChange={handleSetRepeatCount}
               playbackRate={playbackRate}
-              onSpeedChange={changePlaybackRate}
+              onSpeedChange={handleSpeedChange}
               isEnhancedMode={isEnhancedMode}
               onToggleEnhancedMode={toggleMode}
               isEnhancedSessionActive={isEnhancedSessionActive}
@@ -528,7 +554,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                   repeatCount={repeatCount}
                   onRepeatCountChange={handleSetRepeatCount}
                   playbackRate={playbackRate}
-                  onSpeedChange={changePlaybackRate}
+                  onSpeedChange={handleSpeedChange}
                   isEnhancedMode={isEnhancedMode}
                   onToggleEnhancedMode={toggleMode}
                   isEnhancedSessionActive={isEnhancedSessionActive}

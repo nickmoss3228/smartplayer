@@ -192,7 +192,7 @@ export function makePenguinMaterials(): Record<string, THREE.Material> {
   };
 }
 
-// ── The cartoon look: the 2D penguin (Room2D/PenguinPuppet) in 3D ──────────────
+// ── The cartoon look: the 2D penguin (Mascot2D/PenguinPuppet) in 3D ──────────────
 //
 // Flat cel shading in three tones (a shadow, a mid, a light: the puppet's sh / base
 // / hi), the puppet's palette, and a near-black outline round each part (an

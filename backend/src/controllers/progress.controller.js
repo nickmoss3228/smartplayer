@@ -38,6 +38,7 @@ import {
   startOfMoscowDay,
 } from "../helpers/surpriseRewards.js";
 import { grantPhraseRepeat } from "../helpers/phraseRepeatCap.js";
+import { recordActivity } from "../helpers/activityDay.js";
 import { getShopItem } from "../config/shopCatalog.js";
 import { getCharacterItem } from "../config/characterCatalog.js";
 import { sanitizeLook } from "../config/characterLook.js";
@@ -353,6 +354,10 @@ export async function completeLevel(req, res) {
       },
     });
 
+    // Pilot measurement (user_activity_day). Every graded submission counts,
+    // and every pass, first or repeat: replaying a part is still practice.
+    await recordActivity(userId, { quizSubmissions: 1, partsPassed: isCompleted ? 1 : 0 });
+
     let wallet = null;
     let bonus = null;
     let cream = null;
@@ -544,6 +549,12 @@ export async function syncListeningTime(req, res) {
 
     // Only ever increases — enforced inside the UPDATE, not by the check above.
     const stored = await usersRepo.raiseListeningSeconds(userId, claimed);
+
+    // Credit today with what this sync added. Read-then-write, so two syncs
+    // racing from two tabs can over-count a little; the per-day figure is a
+    // pilot measure, and the lifetime total above stays exact.
+    const added = (stored ?? 0) - (before.totalListeningSeconds ?? 0);
+    if (added > 0) await recordActivity(userId, { listeningSeconds: added });
 
     // Check listening achievement with updated value
     const [questionsAnswered, uniqueStoriesCount] = await Promise.all([

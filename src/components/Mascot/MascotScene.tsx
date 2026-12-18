@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import penguinUrl from './penguin.glb?url';
 import { OUTLINED, PENGUIN_COLORS, PENGUIN_TOON_COLORS, makeClay, makeOutlineMaterial, makePenguinMaterials, makeToon, makeToonPenguinMaterials } from './clayMaterials';
+import { logoMOnBody, LOGO_M_COLOR } from './logoM';
 import { getWardrobeItem, type PenguinLook } from '../../config/wardrobeCatalog';
 import {
   BLINKS,
@@ -94,6 +95,13 @@ export interface PenguinProps extends Omit<MascotSceneProps, 'active' | 'speed'>
   toon?: boolean;
 }
 
+/** The ears are smaller than the model's: its size divided by this. */
+const EAR_SHRINK = 1.5;
+/** The malako «м» printed on his chest (chest bone's frame): width, how far it stands out of the body, and where (z is only where the projection starts from). */
+const LOGO_M = { width: 0.26, relief: 0.008, at: [0, 0.32, 0.64] as const };
+/** The «м» on his chest: off for now (true brings it back). */
+const SHOW_LOGO_M = false;
+
 /** Outline thickness, in the model's units (he is 2.3 tall). */
 const OUTLINE = 0.022;
 
@@ -153,6 +161,28 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
         mesh.add(line);
       }
     }
+    // smaller ears: each shrunk about its own middle, so it stays where it is on his head
+    for (const name of ['Ear_L', 'Ear_R']) {
+      const ear = copy.getObjectByName(name) as THREE.Mesh | undefined;
+      if (!ear?.isMesh) continue;
+      ear.geometry.computeBoundingBox();
+      const c = ear.geometry.boundingBox!.getCenter(new THREE.Vector3());
+      const k = 1 / EAR_SHRINK;
+      ear.position.add(c.multiply(ear.scale).applyQuaternion(ear.quaternion).multiplyScalar(1 - k));
+      ear.scale.multiplyScalar(k);
+    }
+    // the logo's «м» on his chest: shaped onto the belly as he stands at rest, then riding the chest bone
+    const chestBone = copy.getObjectByName('chest');
+    const bodyMesh = copy.getObjectByName('Body') as THREE.Mesh | undefined;
+    if (SHOW_LOGO_M && chestBone && bodyMesh?.isMesh) {
+      copy.updateMatrixWorld(true);
+      const at = new THREE.Vector3(...LOGO_M.at);
+      const letter = new THREE.Mesh(logoMOnBody(LOGO_M.width, LOGO_M.relief, bodyMesh, chestBone, at), toon ? makeToon(LOGO_M_COLOR) : makeClay(LOGO_M_COLOR, 0.6));
+      letter.name = 'logo_m';
+      letter.position.set(...LOGO_M.at);
+      letter.frustumCulled = false;
+      chestBone.add(letter);
+    }
     // the milk moustache: white milk across the top of the upper beak near its root, and a drip
     // at each corner. Placed off the beak's own shape at rest, riding the "nose" bone.
     const noseBone = copy.getObjectByName('nose');
@@ -211,8 +241,21 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
     scene.traverse((o) => {
       if (/^prop_glass/.test(o.name)) parts.push({ o, s: o.scale.clone() });
     });
+    // cartoon: the milk reads as milk in any light (lit only from behind by the fire, the
+    // physical white went coffee-brown): flat white that lights itself, a pale see-through
+    // glass and an ink-blue rim. Their own materials: the shared toon shader would tint them blue.
+    if (toon) {
+      for (const { o } of parts) {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) continue;
+        if (o.name === 'prop_glass_milk') mesh.material = new THREE.MeshLambertMaterial({ color: '#fffdf6', emissive: '#f4f1ea', emissiveIntensity: 0.75 });
+        else if (o.name === 'prop_glass_body')
+          mesh.material = new THREE.MeshLambertMaterial({ color: '#e6f6ff', emissive: '#bfe3ff', emissiveIntensity: 0.55, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide });
+        else if (o.name === 'prop_glass_rim') mesh.material = new THREE.MeshBasicMaterial({ color: '#2b5d8c' });
+      }
+    }
     return { parts, pop: 0, on: false, t: 0 };
-  }, [scene]);
+  }, [scene, toon]);
   useEffect(() => {
     const on = new Set(wearKey ? wearKey.split(',') : []);
     scene.traverse((o) => {
@@ -238,6 +281,7 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
     scene.traverse((o) => {
       const m = /^wear_([a-z]+)_/.exec(o.name);
       if (m) o.visible = on.has(m[1]);
+      else if (o.name === 'logo_m') o.visible = !(on.has('sweater') || on.has('medal'));
       else if (/^Hair_/.test(o.name)) o.visible = !hat || hat === 'null';
       else if (/^Foot_[LR]$/.test(o.name)) o.visible = !shod;
     });

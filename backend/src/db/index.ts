@@ -37,7 +37,11 @@ export type {
   Story,
   StoryPart,
   StoryProgress,
+  Certificate,
+  TestAttempt,
+  TestItem,
   User,
+  UserActivityDay,
   UserHouse,
   HouseEntry,
   UserEntitlement,
@@ -50,15 +54,19 @@ export type {
 export * as userDocs from "./userDoc.js";
 export type { UserDoc } from "./userDoc.js";
 
+export * as activity from "./repos/activity.repo.js";
 export * as audit from "./repos/audit.repo.js";
 export * as fakePayments from "./repos/fakePayments.repo.js";
 export * as house from "./repos/house.repo.js";
 export * as penguin from "./repos/penguin.repo.js";
+export * as certificates from "./repos/certificates.repo.js";
 export * as entitlements from "./repos/entitlements.repo.js";
 export * as payments from "./repos/payments.repo.js";
 export * as progress from "./repos/progress.repo.js";
 export * as sessions from "./repos/sessions.repo.js";
 export * as stats from "./repos/stats.repo.js";
 export * as stories from "./repos/stories.repo.js";
+export * as testAttempts from "./repos/testAttempts.repo.js";
+export * as testItems from "./repos/testItems.repo.js";
 export * as users from "./repos/users.repo.js";
 export * as wallet from "./repos/wallet.repo.js";

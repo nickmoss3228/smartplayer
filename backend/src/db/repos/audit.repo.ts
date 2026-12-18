@@ -107,9 +107,19 @@ export async function distinctActions(tx: Tx = db()): Promise<string[]> {
 export async function createFeedback(
   name: string,
   message: string,
+  context: { userId?: string | null; page?: string | null } = {},
   tx: Tx = db(),
 ): Promise<Feedback> {
-  const [row] = await tx.insert(feedback).values({ id: newId(), name, message }).returning();
+  const [row] = await tx
+    .insert(feedback)
+    .values({
+      id: newId(),
+      name,
+      message,
+      userId: context.userId ?? null,
+      page: context.page ?? null,
+    })
+    .returning();
   if (!row) throw new Error("[feedback] insert wrote no row");
   return row;
 }

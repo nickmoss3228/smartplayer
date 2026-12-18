@@ -4,6 +4,7 @@ import { useTranslation, Trans } from 'react-i18next'
 import { useAuth } from '../../context/AuthContext'
 import { formatPhoneInput, isValidPhoneNumber } from '../../utils/phone'
 import { legalPdfPath } from '../../config/legal'
+import { reachGoal } from '../../lib/metrika'
 import { forwardedState, returnPathFrom } from '../returnTo'
 import {
   AuthShell,
@@ -137,6 +138,7 @@ const SignUp = () => {
     setIsLoading(true)
     const result = await verifyPhone(verificationTicket, verificationCode)
     if (result.error) setError(result.error.message)
+    else reachGoal('signup_done') // the account only exists once the phone is verified
     // No navigate() on success: verifyPhone sets the user in AuthContext, and
     // the <Navigate to={from}> guard at the top of this component takes it from
     // there on the very next render.

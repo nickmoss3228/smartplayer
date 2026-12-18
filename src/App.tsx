@@ -49,6 +49,9 @@ const Players = lazy(() => import("./pages/Players"));
 const PenguinHouse = lazy(() => import("./pages/PenguinHouse"));
 const Kopilka = lazy(() => import("./pages/Kopilka"));
 const Review = lazy(() => import("./pages/Review"));
+const Testing = lazy(() => import("./pages/Testing"));
+const TestAttempt = lazy(() => import("./pages/TestAttempt"));
+const CertificatePage = lazy(() => import("./pages/Certificate"));
 const Onboarding = lazy(() => import("./modules/onboarding/OnboardingPage"));
 // The signed-in hub, behind HUB_ENABLED (config/features.ts).
 const Home = lazy(() => import("./pages/Home"));
@@ -59,6 +62,7 @@ const Stories = lazy(() => import("./pages/Stories"));
 const MascotPreview = import.meta.env.DEV ? lazy(() => import("./pages/MascotPreview")) : null;
 const RoomPreview = import.meta.env.DEV ? lazy(() => import("./pages/RoomPreview")) : null;
 const Room2DPreview = import.meta.env.DEV ? lazy(() => import("./pages/Room2DPreview")) : null;
+const HousePreview = import.meta.env.DEV ? lazy(() => import("./pages/HousePreview")) : null;
 // Public and unauthenticated on purpose — see the note in Legal.tsx.
 const Legal = lazy(() => import("./pages/Legal"));
 // A student's shared «Послушай себя» recording; opened by people without an account.
@@ -131,10 +135,14 @@ function App() {
                 {import.meta.env.DEV && MascotPreview && <Route path="/mascot-preview" element={<MascotPreview />} />}
                 {import.meta.env.DEV && RoomPreview && <Route path="/room-preview" element={<RoomPreview />} />}
                 {import.meta.env.DEV && Room2DPreview && <Route path="/room2d-preview" element={<Room2DPreview />} />}
+                {import.meta.env.DEV && HousePreview && <Route path="/house-archicad" element={<HousePreview />} />}
                 {/* A reordered landing to compare: hidden, not linked, noindex (see the component) */}
                 <Route path="/landing-demo" element={<LandingDemo />} />
                 <Route path="/legal/:docId" element={<Legal />} />
                 <Route path="/listen/:shareId" element={<ListenShared />} />
+                {/* A certificate is checked by its code, by anyone: public on purpose. */}
+                <Route path="/certificate" element={<CertificatePage />} />
+                <Route path="/certificate/:code" element={<CertificatePage />} />
                 {/* The storefront, switched off while the idea is being tested
                     (config/features.ts). The pages are untouched and still work;
                     they are simply unreachable, and every old link now lands on
@@ -209,6 +217,14 @@ function App() {
                 <Route
                   path="/review"
                   element={<ProtectedRoute><Review /></ProtectedRoute>}
+                />
+                <Route
+                  path="/testing"
+                  element={<ProtectedRoute><Testing /></ProtectedRoute>}
+                />
+                <Route
+                  path="/testing/:attemptId"
+                  element={<ProtectedRoute><TestAttempt /></ProtectedRoute>}
                 />
 
 

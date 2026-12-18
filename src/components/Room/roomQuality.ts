@@ -35,6 +35,14 @@ function remembered(name: string, key: string): string | null {
 export const QUALITY: RoomQuality = remembered('quality', QUALITY_KEY) === 'light' ? 'light' : 'high';
 const HQ = QUALITY === 'high';
 
+/**
+ * The room's look. "toon" (the default since Dec 18, 2026): cel shading and ink outlines, so the
+ * room is drawn the way the cartoon penguin is (toonLook.tsx). "real": the physically based look
+ * from before. `?look=real` / `?look=toon`, remembered like the quality.
+ */
+export type RoomLook = 'toon' | 'real';
+export const LOOK: RoomLook = remembered('look', 'malako.room.look') === 'real' ? 'real' : 'toon';
+
 export const SHOW_FPS = (() => {
   const v = remembered('fps', FPS_KEY);
   return v !== null && v !== '0' && v !== 'off';
@@ -45,7 +53,7 @@ export const Q = {
   dprMax: HQ ? 1.5 : 1.25,
   dprMin: HQ ? 1 : 0.85,
   /** Real lights the tree's string throws on the room (0: the bulbs glow, but light nothing). */
-  treeLights: HQ ? 1 : 0,
+  treeLights: 0, // was 1 in high: a real light costs every lit pixel, and the bulbs glow anyway
   /** Sphere detail: a fairy-light bulb, a bauble. */
   bulbSegments: (HQ ? [10, 8] : [6, 4]) as [number, number],
   baubleSegments: (HQ ? [20, 16] : [12, 9]) as [number, number],

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { surfaceMaterial } from './surfaceMaterials';
 import { Q } from './roomQuality';
 
 /**
@@ -37,13 +38,12 @@ function make() {
   const skirt = cloth.clone();
   skirt.repeat.set(6, 0.5);
   skirt.needsUpdate = true;
-  const cushion = gingham('#2f6f9f', 6);
   return {
-    wood: new THREE.MeshStandardMaterial({ color: '#7a4a26', roughness: 0.7 }),
+    wood: surfaceMaterial('kitchenWood', [0.9, 0.9]),
     woodDark: new THREE.MeshStandardMaterial({ color: '#4a2a14', roughness: 0.8 }),
     cloth: new THREE.MeshStandardMaterial({ map: cloth, roughness: 0.95 }),
     skirt: new THREE.MeshStandardMaterial({ map: skirt, roughness: 0.95, side: THREE.DoubleSide }),
-    cushion: new THREE.MeshStandardMaterial({ map: cushion, roughness: 0.95 }),
+    cushion: surfaceMaterial('upholstery', [0.4, 0.4]),
     china: new THREE.MeshStandardMaterial({ color: '#f4efe6', roughness: 0.35 }),
     milk: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#f4f1ea', emissiveIntensity: 0.25, roughness: 0.5 }),
     red: new THREE.MeshStandardMaterial({ color: '#b8322a', roughness: 0.4 }),

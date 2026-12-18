@@ -21,6 +21,7 @@ import enStudio_admin from './locales/en/studio/admin.json';
 import enStudio_players from './locales/en/studio/players.json';
 import enStudio_feedback from './locales/en/studio/feedback.json';
 import enStudio_audit from './locales/en/studio/audit.json';
+import enStudio_testBank from './locales/en/studio/testBank.json';
 import ruStudio_common from './locales/ru/studio/common.json';
 import ruStudio_shell from './locales/ru/studio/shell.json';
 import ruStudio_newSet from './locales/ru/studio/newSet.json';
@@ -32,10 +33,11 @@ import ruStudio_admin from './locales/ru/studio/admin.json';
 import ruStudio_players from './locales/ru/studio/players.json';
 import ruStudio_feedback from './locales/ru/studio/feedback.json';
 import ruStudio_audit from './locales/ru/studio/audit.json';
+import ruStudio_testBank from './locales/ru/studio/testBank.json';
 
 const STUDIO_AREAS = {
-  en: { common: enStudio_common, shell: enStudio_shell, newSet: enStudio_newSet, settings: enStudio_settings, audio: enStudio_audio, content: enStudio_content, practice: enStudio_practice, admin: enStudio_admin, players: enStudio_players, feedback: enStudio_feedback, audit: enStudio_audit },
-  ru: { common: ruStudio_common, shell: ruStudio_shell, newSet: ruStudio_newSet, settings: ruStudio_settings, audio: ruStudio_audio, content: ruStudio_content, practice: ruStudio_practice, admin: ruStudio_admin, players: ruStudio_players, feedback: ruStudio_feedback, audit: ruStudio_audit },
+  en: { common: enStudio_common, shell: enStudio_shell, newSet: enStudio_newSet, settings: enStudio_settings, audio: enStudio_audio, content: enStudio_content, practice: enStudio_practice, admin: enStudio_admin, players: enStudio_players, feedback: enStudio_feedback, audit: enStudio_audit, testBank: enStudio_testBank },
+  ru: { common: ruStudio_common, shell: ruStudio_shell, newSet: ruStudio_newSet, settings: ruStudio_settings, audio: ruStudio_audio, content: ruStudio_content, practice: ruStudio_practice, admin: ruStudio_admin, players: ruStudio_players, feedback: ruStudio_feedback, audit: ruStudio_audit, testBank: ruStudio_testBank },
 };
 
 for (const [lng, areas] of Object.entries(STUDIO_AREAS)) {

@@ -4,6 +4,51 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import fs from "node:fs";
+import path from "node:path";
+import type { Plugin } from "vite";
+
+/**
+ * Dev only: the furniture placement tool on /house-archicad (Room/PlacementEditor.tsx) saves the
+ * developer's placements here. It accepts a POST of { pieces: { id: { x, z, rot } } } and writes it
+ * to the one file it may write, src/components/Room/placement.archicad.json, which the room reads.
+ * Not part of a build (apply: "serve").
+ */
+function devPlacement(): Plugin {
+  const file = path.resolve(process.cwd(), "src/components/Room/placement.archicad.json");
+  return {
+    name: "dev-placement",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/__dev/placement", (req, res) => {
+        if (req.method !== "POST") {
+          res.statusCode = 405;
+          res.end("POST only");
+          return;
+        }
+        let body = "";
+        req.on("data", (c) => (body += c));
+        req.on("end", () => {
+          try {
+            const data = JSON.parse(body) as { pieces?: Record<string, { x: number; z: number; rot: number }> };
+            const pieces = data.pieces ?? {};
+            for (const [id, v] of Object.entries(pieces)) {
+              if (!/^[A-Za-z0-9_-]+$/.test(id) || ![v.x, v.z, v.rot].every((n) => typeof n === "number" && Number.isFinite(n))) {
+                throw new Error(`bad entry: ${id}`);
+              }
+            }
+            fs.writeFileSync(file, JSON.stringify({ pieces }, null, 2) + "\n");
+            res.setHeader("Content-Type", "application/json");
+            res.end('{"ok":true}');
+          } catch (err) {
+            res.statusCode = 400;
+            res.end(String(err));
+          }
+        });
+      });
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -11,7 +56,7 @@ export default defineConfig({
   // the module as browser code and injects an import of its /@react-refresh
   // dev-server runtime, which does not exist outside `vite dev`, so the suite
   // fails to load. Node-environment tests are unaffected either way (SSR).
-  plugins: [react({ fastRefresh: !process.env.VITEST }), tailwindcss()],
+  plugins: [react({ fastRefresh: !process.env.VITEST }), tailwindcss(), devPlacement()],
   test: {
     // backend/ is a separate package with its own runner: its tests are
     // written against node:test and run via `npm test` in backend/. Vitest

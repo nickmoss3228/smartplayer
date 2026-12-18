@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -17,10 +17,11 @@ import {
   RUG,
   WINDOW,
 } from './cabinLayout';
-import { cabinTextures, outsideTexture, tiled } from './cabinTextures';
-import { TIME_LIGHT, type DayTime } from './roomTime';
+import { cabinTextures } from './cabinTextures';
+import { lightNow, useDayLight } from './useDayLight';
+import Outside from './Outside';
 import Snow from './Snow';
-import { matte } from './roomQuality';
+import { surfaceMaterial } from './surfaceMaterials';
 
 /**
  * The cabin room in 3D (see cabinLayout.ts for its measurements): plank walls, a
@@ -45,14 +46,9 @@ export interface CabinProps {
    * down to embers) and leaping up fast with a shower of sparks (a log thrown on).
    */
   fire?: number;
-  /** The time of day: the light in the room, the view out of the window, the lamps. */
-  time?: DayTime;
 }
 
 const WOOD_DARK = '#3a2213';
-const WOOD = '#5c3519';
-const STONE_TILE = 0.9;
-const BOARD_TILE = 1.3;
 
 /** The window's arch (the glass, or grown by `grow` for the frame and the hole in the wall). */
 function archShape(grow: number) {
@@ -61,25 +57,23 @@ function archShape(grow: number) {
   s.moveTo(WINDOW.x - r, WINDOW.sill - grow);
   s.lineTo(WINDOW.x + r, WINDOW.sill - grow);
   s.lineTo(WINDOW.x + r, WINDOW.spring);
-  s.absarc(WINDOW.x, WINDOW.spring, r, 0, Math.PI, false);
+  s.absellipse(WINDOW.x, WINDOW.spring, r, WINDOW.rise + grow, 0, Math.PI, false, 0);
   s.lineTo(WINDOW.x - r, WINDOW.sill - grow);
   return s;
 }
 
-/** The big matte surfaces (planks, stone, ceiling) go through matte(): roomQuality.ts picks the shading. */
-function stoneMat(rx: number, ry: number) {
-  return matte(tiled(cabinTextures().stone, rx, ry), 0.95);
+/** Stone for a face `w` x `h` room units (its UVs run 0-1 across it). */
+function stoneMat(w: number, h: number) {
+  return surfaceMaterial('fireplaceStone', [w, h]);
 }
 
 function useMaterials() {
   return useMemo(() => {
-    const T = cabinTextures();
-    const stoneWorld = tiled(T.stone, 1 / STONE_TILE, 1 / STONE_TILE); // for shapes, whose UVs are in room units
-    const wallWorld = tiled(T.wall, 1 / BOARD_TILE, 1 / BOARD_TILE);
     return {
-      backWall: matte(wallWorld, 0.85),
-      stoneWorld: matte(stoneWorld, 0.95),
-      wood: new THREE.MeshStandardMaterial({ color: WOOD, map: tiled(T.ceiling, 0.4, 2), roughness: 0.75 }),
+      // shapes built from room coordinates: their UVs are in room units
+      backWall: surfaceMaterial('cabinWall'),
+      stoneWorld: surfaceMaterial('fireplaceStone'),
+      wood: surfaceMaterial('cabinWood', [0.4, 2]),
       woodDark: new THREE.MeshStandardMaterial({ color: WOOD_DARK, roughness: 0.8 }),
       log: new THREE.MeshStandardMaterial({ color: '#24140a', emissive: '#ff4a10', emissiveIntensity: 0.04, roughness: 1 }),
       iron: new THREE.MeshStandardMaterial({ color: '#1b1512', roughness: 0.6, metalness: 0.5 }),
@@ -92,7 +86,6 @@ function useMaterials() {
 
 function Walls({ onFloor }: Pick<CabinProps, 'onFloor'>) {
   const M = useMaterials();
-  const T = cabinTextures();
   const tap = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     onFloor(e.point);
@@ -112,9 +105,9 @@ function Walls({ onFloor }: Pick<CabinProps, 'onFloor'>) {
   const leftLen = 12;
   const leftMid = { x: CORNER.x + (LEFT_DIR.x * leftLen) / 2, z: CORNER.z + (LEFT_DIR.z * leftLen) / 2 };
   const rightLen = 6;
-  const floorMat = useMemo(() => new THREE.MeshStandardMaterial({ map: tiled(T.floor, 16 / 1.4, 12 / 1.4), roughness: 0.55 }), [T]);
-  const leftMat = useMemo(() => matte(tiled(T.wall, leftLen / BOARD_TILE, CEILING / BOARD_TILE), 0.85), [T]);
-  const rightMat = useMemo(() => matte(tiled(T.wall, rightLen / BOARD_TILE, CEILING / BOARD_TILE), 0.85), [T]);
+  const floorMat = useMemo(() => surfaceMaterial('cabinFloor', [16, 12]), []);
+  const leftMat = useMemo(() => surfaceMaterial('cabinWall', [leftLen, CEILING]), []);
+  const rightMat = useMemo(() => surfaceMaterial('cabinWall', [rightLen, CEILING]), []);
   // the right wall, with the doorway to the kitchen cut out of it (its own x runs along the wall,
   // toward us; UVs as a plain plane's, so the planks tile as before)
   const rightGeo = useMemo(() => {
@@ -140,7 +133,7 @@ function Walls({ onFloor }: Pick<CabinProps, 'onFloor'>) {
     uv.needsUpdate = true;
     return g;
   }, []);
-  const ceilMat = useMemo(() => matte(tiled(T.ceiling, 14 / BOARD_TILE, 10 / BOARD_TILE), 0.9), [T]);
+  const ceilMat = useMemo(() => surfaceMaterial('cabinWood', [14, 10]), []);
 
   // a beam's back end: the back wall, or the angled left wall where it is nearer
   const beamStart = (x: number) => (x >= CORNER.x ? BACK_Z : CORNER.z + ((CORNER.x - x) / -LEFT_DIR.x) * LEFT_DIR.z);
@@ -210,7 +203,7 @@ function Flame({ x, z, h, w, seed, still, heat }: { x: number; z: number; h: num
     s.visible = f > 0.02;
     s.scale.set(w * (1 - 0.08 * Math.sin(t * 11.1)) * (0.5 + 0.5 * Math.min(f, 1.2)), h * k, 1);
     s.position.set(x + 0.015 * Math.sin(t * 6.3), (h * k) / 2, z);
-    mat.opacity = (0.75 + 0.2 * Math.sin(t * 13.7)) * Math.min(1, 0.3 + f);
+    mat.opacity = Math.min(1, (0.92 + 0.08 * Math.sin(t * 13.7)) * Math.min(1, 0.3 + f));
   });
   return <sprite ref={ref} material={mat} position={[x, h / 2, z]} scale={[w, h, 1]} />;
 }
@@ -221,12 +214,13 @@ function Flame({ x, z, h, w, seed, still, heat }: { x: number; z: number; h: num
  * wide spot aimed out and down into the room that casts his shadow away from
  * the fire. A spot's shadow takes one pass a frame, where a point light's takes six.
  */
-function FireLight({ still, heat }: { still?: boolean; heat: Heat }) {
+function FireLight({ still, heat, at, aim }: { still?: boolean; heat: Heat; at: [number, number, number]; aim: [number, number, number] }) {
   const glow = useRef<THREE.PointLight>(null);
   const spot = useRef<THREE.SpotLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
-  const GLOW = 4.2;
-  const SPOT = 3.6;
+  // Dec 18: brighter (were 4.2 and 3.6)
+  const GLOW = 6.0;
+  const SPOT = 5.2;
   useFrame(({ clock }) => {
     // the embers still glow a little when the flames are gone
     const h = 0.18 + 0.82 * heat.current;
@@ -240,12 +234,10 @@ function FireLight({ still, heat }: { still?: boolean; heat: Heat }) {
     if (glow.current) glow.current.intensity = GLOW * k;
     if (spot.current) spot.current.intensity = SPOT * k;
   });
-  const { hearth, body } = FIREPLACE;
-  const at: [number, number, number] = [0, hearth.h + 0.32, body.d + 0.12];
   return (
     <>
       <pointLight ref={glow} position={at} color="#ff8f3d" intensity={GLOW} distance={0} decay={1.6} />
-      <primitive object={target} position={[0, -0.4, 2]} />
+      <primitive object={target} position={aim} />
       <spotLight
         ref={spot}
         target={target}
@@ -332,12 +324,28 @@ function Sparks({ heat, still }: { heat: Heat; still?: boolean }) {
 /** The fire's soft halo, dimming with it. */
 function GlowSprite({ material, heat }: { material: THREE.SpriteMaterial; heat: Heat }) {
   useFrame(() => {
-    material.opacity = 0.55 * (0.2 + 0.8 * Math.min(1.3, heat.current));
+    material.opacity = Math.min(1, 0.85 * (0.2 + 0.8 * Math.min(1.3, heat.current)));
   });
-  return <sprite material={material} position={[0, 0.2, 0.1]} scale={[1.1, 0.9, 1]} />;
+  return <sprite material={material} position={[0, 0.22, 0.1]} scale={[1.35, 1.1, 1]} />;
 }
 
-function Fireplace({ onSpot, still, fire = 1 }: Pick<CabinProps, 'onSpot' | 'still' | 'fire'>) {
+export interface FireProps {
+  still?: boolean;
+  /** How well it burns, 0..1.5 (see CabinProps.fire). */
+  fire?: number;
+  /** Where its light hangs and where the shadow-casting spot aims, in the fire's own frame. */
+  lightAt: [number, number, number];
+  aimAt: [number, number, number];
+  /** How deep the grate and logs are, as a share of the cabin's (a shallow firebox squeezes them). */
+  depth?: number;
+}
+
+/**
+ * The fire on its own: logs on an iron grate, flames, embers, sparks, the glow and its light.
+ * Its origin is the hearth floor under the grate's middle, +z out of the firebox into the room,
+ * in penguin heights. The cabin's fireplace and the ArchiCAD house's both use it.
+ */
+export function Fire({ still, fire = 1, lightAt, aimAt, depth = 1 }: FireProps) {
   const M = useMaterials();
   const T = cabinTextures();
   // the fire's strength eases to `fire`: down slowly (it dies over half a minute), up in a whoosh
@@ -347,6 +355,44 @@ function Fireplace({ onSpot, still, fire = 1 }: Pick<CabinProps, 'onSpot' | 'sti
     const d = fire - heat.current;
     heat.current += d * (1 - Math.exp(-step / (d > 0 ? 0.35 : 7)));
   });
+  const glow = useMemo(
+    () => new THREE.SpriteMaterial({ map: T.glow, color: '#ff8a3a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, toneMapped: false }),
+    [T],
+  );
+  return (
+    <>
+      <group scale={[1, 1, depth]}>
+        <mesh position={[0, 0.02, 0]} material={M.iron}>
+          <boxGeometry args={[0.56, 0.025, 0.22]} />
+        </mesh>
+        <mesh position={[-0.06, 0.07, 0.03]} rotation={[0, 0.25, Math.PI / 2]} material={M.log}>
+          <cylinderGeometry args={[0.045, 0.05, 0.5, 10]} />
+        </mesh>
+        <mesh position={[0.08, 0.07, -0.04]} rotation={[0, -0.35, Math.PI / 2]} material={M.log}>
+          <cylinderGeometry args={[0.04, 0.045, 0.46, 10]} />
+        </mesh>
+        <mesh position={[0.02, 0.13, 0]} rotation={[0, 0.9, Math.PI / 2 - 0.25]} material={M.log}>
+          <cylinderGeometry args={[0.035, 0.04, 0.4, 10]} />
+        </mesh>
+      </group>
+      <group scale={[1, 1, depth]}>
+        <Embers heat={heat} still={still} />
+        <Flame x={0.02} z={0} h={0.5} w={0.21} seed={0} still={still} heat={heat} />
+        <Flame x={-0.1} z={0.02} h={0.36} w={0.16} seed={1} still={still} heat={heat} />
+        <Flame x={0.13} z={0.03} h={0.34} w={0.15} seed={2} still={still} heat={heat} />
+        <Flame x={0.06} z={0.05} h={0.27} w={0.14} seed={3} still={still} heat={heat} />
+        <Flame x={-0.04} z={0.06} h={0.24} w={0.13} seed={4} still={still} heat={heat} />
+        <GlowSprite material={glow} heat={heat} />
+        <Sparks heat={heat} still={still} />
+      </group>
+      <FireLight still={still} heat={heat} at={lightAt} aim={aimAt} />
+    </>
+  );
+}
+
+function Fireplace({ onSpot, still, fire = 1 }: Pick<CabinProps, 'onSpot' | 'still' | 'fire'>) {
+  const M = useMaterials();
+  const T = cabinTextures();
   const { s, hearth, body, opening, mantel, chimney } = FIREPLACE;
   const at = onLeftWall(s, 0);
   const r = opening.w / 2;
@@ -387,10 +433,6 @@ function Fireplace({ onSpot, still, fire = 1 }: Pick<CabinProps, 'onSpot' | 'sti
   }, [opening, r]);
 
   const chimneyH = CEILING - (mantel.y + mantel.h / 2);
-  const glow = useMemo(
-    () => new THREE.SpriteMaterial({ map: T.glow, color: '#ff8a3a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.55, toneMapped: false }),
-    [T],
-  );
   const fireZ = body.d * 0.5;
   const fireY = hearth.h;
 
@@ -403,39 +445,20 @@ function Fireplace({ onSpot, still, fire = 1 }: Pick<CabinProps, 'onSpot' | 'sti
         onSpot('fire');
       }}
     >
-      <mesh position={[0, hearth.h / 2, hearth.d / 2]} material={stoneMat(hearth.w / STONE_TILE, 0.4)} receiveShadow>
+      <mesh position={[0, hearth.h / 2, hearth.d / 2]} material={stoneMat(hearth.w, 0.4)} receiveShadow>
         <boxGeometry args={[hearth.w, hearth.h, hearth.d]} />
       </mesh>
       <mesh position={[0, hearth.h, 0]} geometry={bodyGeo} material={M.stoneWorld} receiveShadow />
-      <mesh position={[0, hearth.h, body.d]} geometry={archGeo} material={stoneMat(1.2, 1.2)} />
+      <mesh position={[0, hearth.h, body.d]} geometry={archGeo} material={stoneMat(1.1, 1.1)} />
       {/* the sooty back of the firebox, glowing low down */}
       <mesh position={[0, hearth.h + openH / 2, 0.02]}>
         <planeGeometry args={[opening.w, openH]} />
         <meshBasicMaterial map={T.firebox} toneMapped={false} />
       </mesh>
-      {/* logs on an iron grate */}
+      {/* logs on an iron grate, burning; its light hangs just out of the opening and aims into the room */}
       <group position={[0, fireY, fireZ]}>
-        <mesh position={[0, 0.02, 0]} material={M.iron}>
-          <boxGeometry args={[0.56, 0.025, 0.22]} />
-        </mesh>
-        <mesh position={[-0.06, 0.07, 0.03]} rotation={[0, 0.25, Math.PI / 2]} material={M.log}>
-          <cylinderGeometry args={[0.045, 0.05, 0.5, 10]} />
-        </mesh>
-        <mesh position={[0.08, 0.07, -0.04]} rotation={[0, -0.35, Math.PI / 2]} material={M.log}>
-          <cylinderGeometry args={[0.04, 0.045, 0.46, 10]} />
-        </mesh>
-        <mesh position={[0.02, 0.13, 0]} rotation={[0, 0.9, Math.PI / 2 - 0.25]} material={M.log}>
-          <cylinderGeometry args={[0.035, 0.04, 0.4, 10]} />
-        </mesh>
-        <Embers heat={heat} still={still} />
-        <Flame x={0.02} z={0} h={0.42} w={0.18} seed={0} still={still} heat={heat} />
-        <Flame x={-0.1} z={0.02} h={0.3} w={0.14} seed={1} still={still} heat={heat} />
-        <Flame x={0.13} z={0.03} h={0.28} w={0.13} seed={2} still={still} heat={heat} />
-        <Flame x={0.06} z={0.05} h={0.22} w={0.12} seed={3} still={still} heat={heat} />
-        <GlowSprite material={glow} heat={heat} />
-        <Sparks heat={heat} still={still} />
+        <Fire still={still} fire={fire} lightAt={[0, 0.32, body.d - fireZ + 0.12]} aimAt={[0, -0.4 - fireY, 2 - fireZ]} />
       </group>
-      <FireLight still={still} heat={heat} />
       {/* the mantel shelf on its corbels */}
       <mesh position={[0, mantel.y, mantel.d / 2]} material={M.wood} receiveShadow>
         <boxGeometry args={[mantel.w, mantel.h, mantel.d]} />
@@ -446,14 +469,14 @@ function Fireplace({ onSpot, still, fire = 1 }: Pick<CabinProps, 'onSpot' | 'sti
         </mesh>
       ))}
       {/* the chimney breast, up to the ceiling */}
-      <mesh position={[0, mantel.y + mantel.h / 2 + chimneyH / 2, chimney.d / 2]} material={stoneMat(chimney.w / STONE_TILE, chimneyH / STONE_TILE)} receiveShadow>
+      <mesh position={[0, mantel.y + mantel.h / 2 + chimneyH / 2, chimney.d / 2]} material={stoneMat(chimney.w, chimneyH)} receiveShadow>
         <boxGeometry args={[chimney.w, chimneyH, chimney.d]} />
       </mesh>
     </group>
   );
 }
 
-function Window({ onSpot, still, snowing = false, time = 'night' }: Pick<CabinProps, 'onSpot' | 'still' | 'snowing' | 'time'>) {
+function Window({ onSpot, still, snowing = false }: Pick<CabinProps, 'onSpot' | 'still' | 'snowing'>) {
   const M = useMaterials();
   const T = cabinTextures();
   const { x, w, sill, spring, frame, seat } = WINDOW;
@@ -465,24 +488,24 @@ function Window({ onSpot, still, snowing = false, time = 'night' }: Pick<CabinPr
   }, [frame]);
   const glassGeo = useMemo(() => new THREE.ShapeGeometry(archShape(0), 28), []);
   // the glazing bars: two uprights (up into the arch) and a bar across where the arch starts
-  const bars = [-r / 3, r / 3].map((dx) => ({ dx, top: spring + Math.sqrt(r * r - dx * dx) }));
+  const bars = [-r * 0.66, 0, r * 0.66].map((dx) => ({ dx, top: spring + WINDOW.rise * Math.sqrt(1 - (dx / r) ** 2) }));
   const tap = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     onSpot('window');
   };
-  const L = TIME_LIGHT[time];
   const moonGlow = useMemo(
-    () => new THREE.MeshBasicMaterial({ map: T.glow, color: L.pool, blending: THREE.AdditiveBlending, transparent: true, opacity: L.poolI, depthWrite: false, toneMapped: false }),
-    [T, L],
+    () => new THREE.MeshBasicMaterial({ map: T.glow, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }),
+    [T],
   );
+  useDayLight((L) => {
+    moonGlow.color.copy(L.pool);
+    moonGlow.opacity = L.poolI;
+  });
   const glassZ = BACK_Z - 0.12;
   return (
     <group onClick={tap}>
       {/* the outside at this time of day, far enough back to shift as the camera moves */}
-      <mesh position={[1.8, 2.64, -9]}>
-        <planeGeometry args={[12, 6]} />
-        <meshBasicMaterial map={outsideTexture(time)} toneMapped={false} />
-      </mesh>
+      <Outside still={still} />
       <Snow still={still} heavy={snowing} win={{ x: WINDOW.x, w: WINDOW.w, sill: WINDOW.sill, wallZ: BACK_Z }} />
       <mesh position={[0, 0, BACK_Z - 0.22]} geometry={frameGeo} material={M.wood} />
       {bars.map((b) => (
@@ -505,22 +528,30 @@ function Window({ onSpot, still, snowing = false, time = 'night' }: Pick<CabinPr
         <boxGeometry args={[seat.w + 0.06, 0.04, seat.d + 0.05]} />
       </mesh>
       {/* the moon's (or the sun's) light falling in on the floor */}
-      <mesh rotation-x={-Math.PI / 2} position={[x, 0.004, BACK_Z + 1.0]} scale={[2.2, 1.6, 1]} material={moonGlow}>
+      <mesh rotation-x={-Math.PI / 2} position={[x, 0.004, BACK_Z + 1.0]} scale={[3.4, 1.8, 1]} material={moonGlow}>
         <planeGeometry args={[1, 1]} />
       </mesh>
     </group>
   );
 }
 
-/** A wall lamp: a brass arm, a glowing shade, its warm light and halo. */
-function Lamp({ x, y, on = 1 }: { x: number; y: number; on?: number }) {
+/** A wall lamp: a brass arm, a glowing shade, its warm light and halo. It stands off the wall toward +z (`z`: the wall's face). */
+export function Lamp({ x, y, z = BACK_Z, light: hasLight = true }: { x: number; y: number; z?: number; light?: boolean }) {
   const M = useMaterials();
   const T = cabinTextures();
+  const light = useRef<THREE.PointLight>(null);
   const halo = useMemo(
-    () => new THREE.SpriteMaterial({ map: T.glow, color: '#ffc27a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.45 * on, toneMapped: false }),
-    [T, on],
+    () => new THREE.SpriteMaterial({ map: T.glow, color: '#ffc27a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, toneMapped: false }),
+    [T],
   );
-  const z = BACK_Z;
+  // the lamp warms up as the day darkens; its light exists only while it burns (a light that is
+  // always there costs every lit pixel, and adding one rebuilds the shaders: so only at dusk and dawn)
+  const [lit, setLit] = useState(() => lightNow().lamps > 0.01);
+  useDayLight((L) => {
+    halo.opacity = 0.45 * L.lamps;
+    if (light.current) light.current.intensity = 1.5 * L.lamps;
+    if (L.lamps > 0.01 !== lit) setLit(!lit);
+  });
   return (
     <group position={[x, y, z]}>
       <mesh position={[0, -0.04, 0.015]} material={M.brass}>
@@ -533,7 +564,7 @@ function Lamp({ x, y, on = 1 }: { x: number; y: number; on?: number }) {
         <cylinderGeometry args={[0.04, 0.065, 0.1, 16, 1, true]} />
       </mesh>
       <sprite material={halo} position={[0, 0.03, 0.14]} scale={[0.7, 0.7, 1]} />
-      {on > 0 && <pointLight position={[0, 0.0, 0.25]} color="#ffbe73" intensity={1.5 * on} distance={5} decay={2} />}
+      {lit && hasLight && <pointLight ref={light} position={[0, 0.0, 0.25]} color="#ffbe73" intensity={0} distance={5} decay={2} />}
     </group>
   );
 }
@@ -550,30 +581,56 @@ function Picture() {
 }
 
 function Rug() {
-  const T = cabinTextures();
+  const mat = useMemo(() => {
+    const m = surfaceMaterial('rug', [RUG.r * 2, RUG.r * 2], 'glow') as THREE.MeshStandardMaterial;
+    // a touch of its own colour, so the fire's orange and the moon's violet don't grey it
+    if (m.emissive) {
+      m.emissive.copy(m.color).multiplyScalar(0.55);
+      m.emissiveIntensity = 0.5;
+    }
+    return m;
+  }, []);
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[RUG.x, 0.006, RUG.z]} receiveShadow>
+    <mesh rotation-x={-Math.PI / 2} position={[RUG.x, 0.006, RUG.z]} receiveShadow material={mat}>
       <circleGeometry args={[RUG.r, 64]} />
-      {/* a touch of its own colour, so the fire's orange and the moon's violet don't grey it */}
-      <meshStandardMaterial map={T.rug} emissiveMap={T.rug} emissive="#ffffff" emissiveIntensity={0.28} roughness={1} />
     </mesh>
   );
 }
 
-export default function Cabin({ onFloor, onSpot, still, snowing, fire, time = 'night' }: CabinProps) {
-  const L = TIME_LIGHT[time];
+export default function Cabin({ onFloor, onSpot, still, snowing, fire }: CabinProps) {
+  const L = useMemo(lightNow, []);
+  const hemi = useRef<THREE.HemisphereLight>(null);
+  const fill = useRef<THREE.DirectionalLight>(null);
+  const sun = useRef<THREE.DirectionalLight>(null);
+  // the light follows the day clock, smoothly, every frame
+  useDayLight((l) => {
+    if (hemi.current) {
+      hemi.current.color.copy(l.sky);
+      hemi.current.groundColor.copy(l.ground);
+      hemi.current.intensity = l.ambient;
+    }
+    if (fill.current) {
+      fill.current.color.copy(l.fill);
+      fill.current.intensity = l.fillI;
+    }
+    if (sun.current) {
+      sun.current.color.copy(l.sun);
+      sun.current.intensity = l.sunI;
+      sun.current.position.copy(l.sunAt);
+    }
+  });
   return (
     <group>
       {/* the light of this time of day all round, and a faint warm fill from our side so his face reads */}
-      <hemisphereLight args={[L.sky, L.ground, L.ambient]} />
-      <directionalLight position={[0.5, 2.5, 3]} color={L.fill} intensity={L.fillI} />
+      <hemisphereLight ref={hemi} args={[L.sky, L.ground, L.ambient]} />
+      <directionalLight ref={fill} position={[0.5, 2.5, 3]} color={L.fill} intensity={L.fillI} />
       {/* the moon or the sun, through the window */}
-      <directionalLight position={L.sunAt as [number, number, number]} color={L.sun} intensity={L.sunI} />
+      <directionalLight ref={sun} position={L.sunAt} color={L.sun} intensity={L.sunI} />
       <Walls onFloor={onFloor} />
       <Fireplace onSpot={onSpot} still={still} fire={fire} />
-      <Window onSpot={onSpot} still={still} snowing={snowing} time={time} />
+      <Window onSpot={onSpot} still={still} snowing={snowing} />
       {LAMPS.map((l) => (
-        <Lamp key={l.x} x={l.x} y={l.y} on={L.lamps} />
+        <Lamp key={l.x} x={l.x} y={l.y} />
       ))}
       <Picture />
       <Rug />

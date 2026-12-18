@@ -332,7 +332,7 @@ def body_point(d):
 
 
 # The belly is painted on the body, not a separate piece. As on the 2D puppet
-# (Room2D/PenguinPuppet.tsx BELLY): a narrow white strip starts right under the
+# (Mascot2D/PenguinPuppet.tsx BELLY): a narrow white strip starts right under the
 # beak (its tip hides behind it), widens down the chest into a big belly that
 # covers most of his front low down, and carries on under the body there, so its
 # lower end is never seen. BELLY_PROFILE: the half angle it covers around the

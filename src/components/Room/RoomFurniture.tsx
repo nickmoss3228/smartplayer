@@ -7,6 +7,11 @@ import { Chair, KitchenTable } from './KitchenTable';
 import Armchair from './Armchair';
 import ChristmasTree from './ChristmasTree';
 import Fridge from './Fridge';
+import CoffeeTable from './CoffeeTable';
+import WindowSeat from './WindowSeat';
+
+/** How big the small tree is next to the cabin's (furniture.ts smallTree). */
+const SMALL_TREE = 0.68;
 
 /**
  * The room's furniture (furniture.ts says what and where). For now each kind is
@@ -21,10 +26,20 @@ export interface FurnitureState {
   still?: boolean;
 }
 
-const SHAPES: Record<FurnitureKind, (props: FurnitureState) => React.JSX.Element> = {
-  armchair: Armchair,
+/** The simple shapes of each kind (the ones the room draws itself have none). */
+const SHAPES: Partial<Record<FurnitureKind, (props: FurnitureState) => React.JSX.Element>> = {
+  armchair: () => <Armchair />,
+  greenArmchair: () => <Armchair tone="green" />,
   tree: ({ still }) => <ChristmasTree still={still} />,
+  smallTree: ({ still }) => (
+    <group scale={SMALL_TREE}>
+      <ChristmasTree still={still} />
+    </group>
+  ),
+  coffeeTable: () => <CoffeeTable />,
+  windowSeat: () => <WindowSeat />,
   fridge: ({ fridgeOpen, still }) => <Fridge open={fridgeOpen} still={still} />,
+  cornerFridge: ({ fridgeOpen, still }) => <Fridge open={fridgeOpen} still={still} />,
   table: () => <KitchenTable />,
   chair: () => <Chair />,
 };
@@ -55,6 +70,7 @@ function Model({ url, spec }: { url: string; spec: FurnitureSpec }) {
 function Piece({ p, onPiece, state }: { p: PlacedFurniture; onPiece: (id: string) => void; state: FurnitureState }) {
   const spec = FURNITURE[p.kind];
   const Shape = SHAPES[p.kind];
+  if (spec.inShell || (!Shape && !spec.model)) return null;
   return (
     <group
       position={[p.x, 0, p.z]}
@@ -64,7 +80,7 @@ function Piece({ p, onPiece, state }: { p: PlacedFurniture; onPiece: (id: string
         onPiece(p.id);
       }}
     >
-      {spec.model ? <Model url={spec.model} spec={spec} /> : <Shape {...state} />}
+      {spec.model ? <Model url={spec.model} spec={spec} /> : Shape && <Shape {...state} />}
     </group>
   );
 }

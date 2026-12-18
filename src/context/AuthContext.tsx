@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AxiosError } from 'axios';
+import { reachGoal } from '../lib/metrika';
 import {
   api,
   AUTH_UNAUTHORIZED_EVENT,
@@ -367,6 +368,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       migrateGuestProgressIfAny(token);
 
+      reachGoal('signup_done');
       return { user, error: null };
     } catch (error) {
       return { user: null, error: toAuthError(error, 'Registration failed') };

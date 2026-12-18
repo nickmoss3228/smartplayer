@@ -12,6 +12,7 @@ import { motionEnter } from '../../components/ui/motion';
 import { GREEN, guideCta } from '../../components/Guide/guideKit';
 import { readLastLevel, saveLastLevel } from '../../services/lastLevel';
 import { getGuestStoryProgress } from '../../services/guestProgress';
+import { reachGoal } from '../../lib/metrika';
 import {
   completeOnboarding,
   fetchStoryCompletion,
@@ -200,7 +201,11 @@ const OnboardingPage: React.FC = () => {
     if (!level || !listening) return;
     const suggested = onboardingDestination(location.state, difficultyForLevel(level));
     void leave(
-      () => completeOnboarding({ englishLevel: level, listeningExperience: listening }),
+      async () => {
+        const state = await completeOnboarding({ englishLevel: level, listeningExperience: listening });
+        reachGoal("onboarding_done", { englishLevel: level, listeningExperience: listening });
+        return state;
+      },
       to ? { to, state: undefined } : settle(suggested),
     );
   };

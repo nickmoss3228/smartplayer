@@ -86,3 +86,28 @@ export async function uploadBuffer(key, buffer, contentType, options = {}) {
   const version = crypto.createHash("sha256").update(buffer).digest("hex").slice(0, 8);
   return `${baseUrl}/${key}?v=${version}`;
 }
+
+/**
+ * Uploads a PRIVATE object: no public-read ACL, so it can only be fetched
+ * through a signed URL (signPrivateKey in helpers/signedAudio.js). Used for the
+ * listening tests' audio, which must not be playable from a copied link.
+ * Returns the key, not a URL: a private object has no URL worth storing.
+ *
+ * Callers put a content hash in the key, so a replaced file gets a new key and
+ * a long cache is still correct; `private` keeps shared caches from holding it.
+ */
+export async function uploadPrivateBuffer(key, buffer, contentType) {
+  const { bucket } = config.yandex;
+  if (!bucket) throw new Error("Yandex Object Storage is not configured — set YANDEX_BUCKET.");
+
+  await getClient().send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: buffer,
+      ContentType: contentType,
+      CacheControl: "private, max-age=86400",
+    })
+  );
+  return key;
+}
