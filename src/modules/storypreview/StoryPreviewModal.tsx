@@ -5,7 +5,7 @@ import { HandoutLockedError } from "../handout/handoutApi";
 import { Theme } from "../../types/LevelProgress.ts";
 import type { StoryPreview } from "./partPreview";
 import { useTranslation } from "react-i18next";
-import { CURRENCIES, QUIZ_PASS_BITAWARD } from "../../config/currencies";
+import { CREAM_REWARDS, CURRENCIES, QUIZ_PASS_BITAWARD } from "../../config/currencies";
 
 interface StoryPreviewModalProps {
   isOpen: boolean;
@@ -132,9 +132,9 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
               </p>
               <div className="flex items-center gap-3 shrink-0">
                 {[
+                  // milk for each part's quiz, cream for finishing the whole story
                   { meta: CURRENCIES[0], amount: `+${QUIZ_PASS_BITAWARD}` },
-                  { meta: CURRENCIES[1], amount: "+1" },
-                  { meta: CURRENCIES[2], amount: "+1–2" },
+                  { meta: CURRENCIES[1], amount: `+${CREAM_REWARDS.storyFinished}` },
                 ].map(({ meta, amount }) => (
                   <div key={meta.key} className="flex items-center gap-1 text-xs">
                     <meta.icon size={14} className={meta.textClasses} />

@@ -18,10 +18,8 @@ import { saveLastLevel, type LevelId } from '../../services/lastLevel';
 import { saveShelfBack } from '../../services/shelfBack';
 import type { ContinueTarget, StartedStory } from '../../modules/hub/hubData';
 import type { OverviewData } from '../../types/Dashboard';
-import type { SchoolState } from '../../services/schoolServices';
 import { formatPartList } from '../../modules/hub/remainingParts';
 import { useContinueComic, usePartTitles } from './useHubData';
-import stockSchool from '../../assets/landing/f-school.webp';
 
 const card = 'bg-white rounded-card border border-line';
 const eyebrow = 'm-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim';
@@ -413,48 +411,5 @@ export const StartedCard = ({ stories }: { stories: StartedStory[] }) => {
         })}
       </ul>
     </div>
-  );
-};
-
-// ── School ───────────────────────────────────────────────────────────────────
-
-/**
- * The student's own school, as a picture filling the card, with its name on
- * it. The picture is the snapshot the school page took last time it was open
- * on this device (services/schoolShot.ts); before that, the landing's school.
- */
-export const SchoolCard = ({ school, shot }: { school?: SchoolState; shot?: string | null }) => {
-  const { t } = useTranslation();
-  const name = school?.name?.trim() || t('hub.school.unnamed');
-
-  return (
-    <Link
-      to="/room"
-      aria-label={`${t('hub.school.enter')}: ${name}`}
-      className="group relative flex h-full min-h-[220px] flex-col justify-end overflow-hidden rounded-card border border-line bg-[#d8ebf6] text-white no-underline
-        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
-    >
-      <img
-        src={shot || stockSchool}
-        alt=""
-        className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-        // The school is pixel art; keep it crisp when the card scales it up.
-        style={shot ? { imageRendering: 'pixelated' } : undefined}
-      />
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0)_45%,rgba(0,0,0,0.72)_100%)]"
-      />
-      <span className="relative flex items-end justify-between gap-3 p-4">
-        <span className="min-w-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-white/80">{t('hub.school.title')}</span>
-          <span className="mt-0.5 block truncate text-lg font-extrabold leading-tight">{name}</span>
-          {school && (
-            <span className="block text-[13px] text-white/80">{t('hub.school.rooms', { count: school.ownedRoomIds.length })}</span>
-          )}
-        </span>
-        <IoChevronForward size={20} aria-hidden="true" className="flex-none transition-transform group-hover:translate-x-0.5" />
-      </span>
-    </Link>
   );
 };

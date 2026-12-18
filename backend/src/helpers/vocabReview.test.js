@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { iceCreamsForMastered, reviewOutcome } from "./vocabReview.js";
+import { creamForMastered, reviewOutcome } from "./vocabReview.js";
 import { VOCAB_REVIEW_MILK } from "../config/currency.js";
 
 const now = new Date("2026-12-16T10:00:00Z");
@@ -31,9 +31,9 @@ test("a miss sends the word back to the start, due tomorrow, and pays nothing", 
   assert.equal(r.mastered, false);
 });
 
-test("an ice-cream for every 10 mastered words", () => {
-  assert.equal(iceCreamsForMastered(0, 9), 0);
-  assert.equal(iceCreamsForMastered(9, 10), 1);
-  assert.equal(iceCreamsForMastered(8, 21), 2);
-  assert.equal(iceCreamsForMastered(10, 10), 0);
+test("3 cream for every 10 mastered words", () => {
+  assert.equal(creamForMastered(0, 9), 0);
+  assert.equal(creamForMastered(9, 10), 3);
+  assert.equal(creamForMastered(8, 21), 6);
+  assert.equal(creamForMastered(10, 10), 0);
 });

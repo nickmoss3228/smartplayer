@@ -1,10 +1,17 @@
-// The wallet is a ladder: milk, cream, ice-cream. `bitAward` is still the key
-// for MILK (kept for history); cream and ice-cream come only from churning milk
-// in the penguin's house.
+// The wallet: milk and cream, both of which go stale (milk after 7 days, cream
+// after 30). `bitAward` is still the key for MILK (kept for history). Cream is
+// churned from milk and paid for a few bigger achievements. Ice cream is not
+// kept: it is made from cream and eaten at once in the house.
 export interface Wallet {
   bitAward: number;
   cream: number;
-  iceCream: number;
+}
+
+/** The next batch of a currency to go stale. */
+export interface StaleSoon {
+  amount: number;
+  /** ISO time it goes stale. */
+  expiresAt: string;
 }
 
 /** A surprise reward the server rolled on top of a normal payout. */

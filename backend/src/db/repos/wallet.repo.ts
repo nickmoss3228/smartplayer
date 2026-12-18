@@ -1,203 +1,299 @@
 // db/repos/wallet.repo.ts
 //
-// In-app currency: a ladder of three. bitAward is MILK (the historical name of
-// its column), earned for everything; cream and iceCream are made by churning
-// milk (and cream) up — exchange() below. See config/currency.js.
+// In-app currency: milk (bitAward, the historical name of its column) and
+// cream. Both go stale (config/currency.js SHELF_LIFE_DAYS), so every credit is
+// a dated batch in wallet_lot, and the balance columns on users are the sum of
+// a learner's batches. Ice cream is not kept at all: it is bought with cream
+// and eaten at once (controllers/house.controller.js).
 //
-// ── The one idiom that must survive the migration ──────────────────────────
+// ── The one idiom that must survive ────────────────────────────────────────
 //
-// helpers/spendCurrency.js is, by the improvement backlog's own assessment,
-// the best code in the backend: the balance check and the decrement are a
-// SINGLE conditional write, so two rapid purchases cannot both read a stale
-// balance and both succeed. A read-then-write check would allow exactly that.
-//
-//   findOneAndUpdate({ _id, "wallet.bitAward": { $gte: n } }, { $inc: -n })
-//
-// translates one-to-one, and if anything more clearly:
+// The balance check and the decrement are a SINGLE conditional write, so two
+// rapid purchases cannot both read a stale balance and both succeed:
 //
 //   UPDATE users SET bit_award = bit_award - n
 //    WHERE id = $1 AND bit_award >= n
 //    RETURNING ...
 //
-// Zero rows back means insufficient funds, exactly as `null` did. The guard is
-// part of the write, not a step before it — do not "simplify" this into a
-// SELECT followed by an UPDATE.
+// Zero rows back means insufficient funds. The guard is part of the write, not
+// a step before it — do not "simplify" this into a SELECT then an UPDATE. The
+// CHECK (bit_award >= 0) in the schema backs it up.
 //
-// What is NEW is the CHECK (bit_award >= 0) in the schema. The Mongo version's
-// correctness rested entirely on every caller going through this function; now
-// the database refuses an overdraft even if someone writes a direct UPDATE.
+// ── Batches ────────────────────────────────────────────────────────────────
+//
+// Every write here runs in one transaction (the caller's, or one of its own)
+// and touches the users row BEFORE wallet_lot, always in that order, so two
+// writers wait on the users row lock instead of deadlocking on each other:
+//   - a credit adds to the column and inserts a batch that goes stale after
+//     the currency's shelf life;
+//   - a debit is the guarded UPDATE above, then eats the batches that go stale
+//     soonest first (consumeOldest);
+//   - sweep() drops the stale batches and takes them off the column. Every
+//     read and every debit sweeps first, so a balance shown or spent never
+//     includes stale milk. Nothing runs on a timer.
 
 import { and, eq, gte, sql, type SQL } from "drizzle-orm";
 
+import { SHELF_LIFE_DAYS } from "../../config/currency.js";
 import { db } from "../client.js";
-import { users } from "../schema.js";
+import { newId } from "../ids.js";
+import { users, walletLot } from "../schema.js";
 import type { Tx } from "../client.js";
 
-/** The three balances, as every caller expects to receive them. */
+/** The balances, as every caller expects to receive them. */
 export interface Wallet {
   /** Milk. */
   bitAward: number;
   cream: number;
-  iceCream: number;
 }
 
 export type Currency = keyof Wallet;
 
 /**
- * Which column each currency lives in.
- *
- * This map is the replacement for Mongo's computed dotted path
- * (`` `wallet.${currency}` `` in spendCurrency.js). The important property is
- * that it is a LOOKUP, not string interpolation: an unknown currency name
- * finds nothing and the caller is refused, whereas building a column name from
- * user input would be a SQL injection waiting for a careless caller.
+ * Which column each currency lives in. A LOOKUP, not string interpolation: an
+ * unknown currency name finds nothing and the caller is refused.
  */
 const COLUMN = {
   bitAward: users.bitAward,
   cream: users.cream,
-  iceCream: users.iceCream,
 } as const;
 
 const RETURNING = {
   bitAward: users.bitAward,
   cream: users.cream,
-  iceCream: users.iceCream,
 } as const;
 
 function isCurrency(value: unknown): value is Currency {
   return typeof value === "string" && Object.hasOwn(COLUMN, value);
 }
 
-/** Current balances, or null if the user is gone. */
-export async function get(userId: string, tx: Tx = db()): Promise<Wallet | null> {
-  const [row] = await tx.select(RETURNING).from(users).where(eq(users.id, userId));
-  return row ?? null;
+const isAmount = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0;
+
+/** Run `fn` in the caller's transaction, or in a new one. */
+function withTx<T>(tx: Tx | undefined, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return tx ? fn(tx) : db().transaction(fn);
+}
+
+/** Lock the learner's users row for the rest of the transaction. */
+async function lockUser(userId: string, tx: Tx): Promise<boolean> {
+  const rows = (await tx.execute(sql`select id from users where id = ${userId} for update`)).rows;
+  return rows.length > 0;
+}
+
+/** Insert a batch of `amount` that goes stale after the currency's shelf life. */
+async function addLot(userId: string, currency: Currency, amount: number, tx: Tx): Promise<void> {
+  const days = SHELF_LIFE_DAYS[currency];
+  await tx.insert(walletLot).values({
+    id: newId(),
+    userId,
+    currency,
+    amount,
+    expiresAt: sql`now() + make_interval(days => ${days}::int)`,
+  });
 }
 
 /**
- * Atomically debit one balance, refusing if there is not enough.
+ * Take `amount` out of the batches that go stale soonest. Called right after a
+ * guarded debit of the column, inside the same transaction, so the users row is
+ * already locked and no other writer is between the two.
+ */
+async function consumeOldest(userId: string, currency: Currency, amount: number, tx: Tx): Promise<void> {
+  await tx.execute(sql`
+    with ordered as (
+      select id, amount, sum(amount) over (order by expires_at, id) as run
+        from wallet_lot
+       where user_id = ${userId} and currency = ${currency}
+    ), take as (
+      select id, amount, least(amount, ${amount}::int - (run - amount))::int as t
+        from ordered
+       where run - amount < ${amount}::int
+    ), gone as (
+      delete from wallet_lot w using take
+       where w.id = take.id and take.t >= take.amount
+    )
+    update wallet_lot w set amount = w.amount - take.t
+      from take
+     where w.id = take.id and take.t < take.amount`);
+}
+
+/**
+ * Drop the batches that have gone stale and take them off the balances.
+ * Returns how much of each went stale now (zeros when nothing did).
+ */
+export async function sweep(userId: string, tx?: Tx): Promise<Wallet> {
+  const none = { bitAward: 0, cream: 0 };
+  const conn = tx ?? db();
+  // the common case, nothing stale, costs one indexed read and takes no lock
+  const due = (
+    await conn.execute(sql`select 1 from wallet_lot where user_id = ${userId} and expires_at <= now() limit 1`)
+  ).rows;
+  if (due.length === 0) return none;
+
+  return withTx(tx, async (t) => {
+    if (!(await lockUser(userId, t))) return none;
+    const gone = (
+      await t.execute(sql`
+        delete from wallet_lot where user_id = ${userId} and expires_at <= now()
+        returning currency, amount`)
+    ).rows as { currency: string; amount: number }[];
+    const stale = { ...none };
+    for (const r of gone) if (isCurrency(r.currency)) stale[r.currency] += Number(r.amount);
+    if (stale.bitAward || stale.cream) {
+      await t
+        .update(users)
+        .set({
+          bitAward: sql`greatest(${users.bitAward} - ${stale.bitAward}::int, 0)`,
+          cream: sql`greatest(${users.cream} - ${stale.cream}::int, 0)`,
+        })
+        .where(eq(users.id, userId));
+    }
+    return stale;
+  });
+}
+
+/** Current balances (stale batches swept first), or null if the user is gone. */
+export async function get(userId: string, tx?: Tx): Promise<Wallet | null> {
+  await sweep(userId, tx);
+  const [row] = await (tx ?? db()).select(RETURNING).from(users).where(eq(users.id, userId));
+  return row ?? null;
+}
+
+/** When the next milk and the next cream go stale: the soonest Moscow day, and how much goes then. */
+export interface StaleSoon {
+  amount: number;
+  /** The first moment of that batch's staleness, ISO. */
+  expiresAt: string;
+}
+
+export async function nextStale(
+  userId: string,
+  tx?: Tx,
+): Promise<Record<Currency, StaleSoon | null>> {
+  const rows = (
+    await (tx ?? db()).execute(sql`
+      select distinct on (currency) currency, day, total, first_at from (
+        select currency,
+               (expires_at at time zone 'Europe/Moscow')::date as day,
+               sum(amount)::int as total,
+               min(expires_at) as first_at
+          from wallet_lot
+         where user_id = ${userId} and expires_at > now()
+         group by currency, day
+      ) d
+      order by currency, day`)
+  ).rows as { currency: string; total: number; first_at: string | Date }[];
+  const out: Record<Currency, StaleSoon | null> = { bitAward: null, cream: null };
+  for (const r of rows) {
+    if (!isCurrency(r.currency)) continue;
+    out[r.currency] = { amount: Number(r.total), expiresAt: new Date(r.first_at).toISOString() };
+  }
+  return out;
+}
+
+/**
+ * Atomically debit one balance, oldest batches first, refusing if there is
+ * not enough.
  *
  * @returns the updated wallet, or `null` when the balance was too low — which
- *   callers must treat as "declined", not "error". Same contract as the
- *   Mongoose version so call sites need no rethinking.
+ *   callers must treat as "declined", not "error".
  */
 export async function spendFrom(
   userId: string,
   currency: Currency,
   amount: number,
-  tx: Tx = db(),
+  tx?: Tx,
 ): Promise<Wallet | null> {
-  if (!isCurrency(currency)) return null;
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-
-  const column = COLUMN[currency];
-
-  const [row] = await tx
-    .update(users)
-    .set({ [currency]: sql`${column} - ${amount}` })
-    // THE GUARD, and it is part of the write. Of two concurrent debits of a
-    // balance that only covers one, exactly one UPDATE matches a row.
-    .where(and(eq(users.id, userId), gte(column, amount)))
-    .returning(RETURNING);
-
-  return row ?? null;
+  if (!isCurrency(currency) || !isAmount(amount)) return null;
+  return withTx(tx, async (t) => {
+    await sweep(userId, t);
+    const column = COLUMN[currency];
+    const [row] = await t
+      .update(users)
+      .set({ [currency]: sql`${column} - ${amount}` })
+      // THE GUARD, and it is part of the write.
+      .where(and(eq(users.id, userId), gte(column, amount)))
+      .returning(RETURNING);
+    if (!row) return null;
+    await consumeOldest(userId, currency, amount, t);
+    return row;
+  });
 }
 
-/** The bitAward-only shorthand its existing callers expect. */
-export async function spend(userId: string, amount: number, tx: Tx = db()): Promise<Wallet | null> {
+/** The milk-only shorthand its existing callers expect. */
+export async function spend(userId: string, amount: number, tx?: Tx): Promise<Wallet | null> {
   return spendFrom(userId, "bitAward", amount, tx);
 }
 
-/**
- * Put an amount back.
- *
- * Deliberately not symmetric with spendFrom in its failure handling: there is
- * no balance to check, so the only way this returns null is a user that no
- * longer exists, and a caller reaching this point has already taken the money.
- *
- * NOTE: with real transactions this function's main historical caller —
- * school.controller.js's manual refund after losing a purchase race — should
- * disappear. Wrap the charge and the record in one transaction instead and let
- * ROLLBACK do it. Keep the function; it is still right for a genuine credit.
- */
+/** Put an amount back, as a fresh batch. */
 export async function grantFrom(
   userId: string,
   currency: Currency,
   amount: number,
-  tx: Tx = db(),
+  tx?: Tx,
 ): Promise<Wallet | null> {
-  if (!isCurrency(currency)) return null;
-  if (!Number.isFinite(amount) || amount <= 0) return null;
-
-  const column = COLUMN[currency];
-
-  const [row] = await tx
-    .update(users)
-    .set({ [currency]: sql`${column} + ${amount}` })
-    .where(eq(users.id, userId))
-    .returning(RETURNING);
-
-  return row ?? null;
+  if (!isCurrency(currency) || !isAmount(amount)) return null;
+  return award(userId, { [currency]: amount }, tx);
 }
 
 /**
- * Credit several balances at once — the awardCurrency() path.
- *
- * One statement rather than one per currency, so a payout touching two
- * balances cannot half-pay if the process dies mid-way.
+ * Credit several balances at once — the awardCurrency() path. Each credit is a
+ * fresh batch with its currency's full shelf life.
  */
-export async function award(
-  userId: string,
-  amounts: Partial<Wallet>,
-  tx: Tx = db(),
-): Promise<Wallet | null> {
-  const set: Record<string, unknown> = {};
-
-  for (const [currency, amount] of Object.entries(amounts)) {
-    if (!isCurrency(currency)) continue;
-    if (!Number.isFinite(amount) || (amount as number) <= 0) continue;
-    set[currency] = sql`${COLUMN[currency]} + ${amount}`;
-  }
-
+export async function award(userId: string, amounts: Partial<Wallet>, tx?: Tx): Promise<Wallet | null> {
+  const credits = Object.entries(amounts).filter(
+    (e): e is [Currency, number] => isCurrency(e[0]) && isAmount(e[1]),
+  );
   // Nothing to add is not an error — recordPhraseRepeat calls this with 0 for
   // a 1x repeat — so return the current state rather than a misleading null.
-  if (Object.keys(set).length === 0) return get(userId, tx);
+  if (credits.length === 0) return get(userId, tx);
 
-  const [row] = await tx.update(users).set(set).where(eq(users.id, userId)).returning(RETURNING);
-  return row ?? null;
+  return withTx(tx, async (t) => {
+    await sweep(userId, t); // so the balance handed back never counts stale milk
+    const set: Record<string, SQL> = {};
+    for (const [currency, amount] of credits) set[currency] = sql`${COLUMN[currency]} + ${amount}`;
+    const [row] = await t.update(users).set(set).where(eq(users.id, userId)).returning(RETURNING);
+    if (!row) return null;
+    for (const [currency, amount] of credits) await addLot(userId, currency, amount, t);
+    return row;
+  });
 }
 
 /**
- * Trade balances in ONE conditional UPDATE: take `cost`, add `gain`, refusing
- * unless every balance in `cost` covers its part. Churning milk into cream is
- * this. Same contract as spendFrom: null means declined (too little, or the
- * user is gone), and the guard is part of the write.
+ * Trade balances: take `cost` (oldest batches first), add `gain` as fresh
+ * batches, refusing unless every balance in `cost` covers its part. Churning
+ * milk into cream is this. Same contract as spendFrom: null means declined.
  */
 export async function exchange(
   userId: string,
   cost: Partial<Wallet>,
   gain: Partial<Wallet>,
-  tx: Tx = db(),
+  tx?: Tx,
 ): Promise<Wallet | null> {
-  const set: Record<string, SQL> = {};
-  const guards: SQL[] = [];
-  const delta = new Map<Currency, number>();
-  for (const [currency, amount] of Object.entries(cost)) {
-    if (!isCurrency(currency) || !Number.isFinite(amount) || (amount as number) <= 0) return null;
-    delta.set(currency, (delta.get(currency) ?? 0) - (amount as number));
-    guards.push(gte(COLUMN[currency], amount as number) as SQL);
-  }
-  for (const [currency, amount] of Object.entries(gain)) {
-    if (!isCurrency(currency) || !Number.isFinite(amount) || (amount as number) <= 0) return null;
-    delta.set(currency, (delta.get(currency) ?? 0) + (amount as number));
-  }
-  if (guards.length === 0 || delta.size === 0) return null;
-  for (const [currency, d] of delta) set[currency] = sql`${COLUMN[currency]} + ${d}`;
+  const costs = Object.entries(cost);
+  const gains = Object.entries(gain);
+  if (costs.length === 0) return null;
+  for (const [c, n] of [...costs, ...gains]) if (!isCurrency(c) || !isAmount(n)) return null;
 
-  const [row] = await tx
-    .update(users)
-    .set(set)
-    .where(and(eq(users.id, userId), ...guards))
-    .returning(RETURNING);
-  return row ?? null;
+  return withTx(tx, async (t) => {
+    await sweep(userId, t);
+    const delta = new Map<Currency, number>();
+    const guards: SQL[] = [];
+    for (const [c, n] of costs as [Currency, number][]) {
+      delta.set(c, (delta.get(c) ?? 0) - n);
+      guards.push(gte(COLUMN[c], n) as SQL);
+    }
+    for (const [c, n] of gains as [Currency, number][]) delta.set(c, (delta.get(c) ?? 0) + n);
+    const set: Record<string, SQL> = {};
+    for (const [c, d] of delta) set[c] = sql`${COLUMN[c]} + ${d}`;
+
+    const [row] = await t
+      .update(users)
+      .set(set)
+      .where(and(eq(users.id, userId), ...guards))
+      .returning(RETURNING);
+    if (!row) return null;
+    for (const [c, n] of costs as [Currency, number][]) await consumeOldest(userId, c, n, t);
+    for (const [c, n] of gains as [Currency, number][]) await addLot(userId, c, n, t);
+    return row;
+  });
 }

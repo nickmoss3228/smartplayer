@@ -46,7 +46,6 @@ const List = lazy(() => import('./pages/List'));
 const DifficultyDetail = lazy(() => import('./modules/levelprogress/DifficultyDetail'));
 const AdminPanel = lazy(() => import("./components/Admin/AdminPanel"));
 const Players = lazy(() => import("./pages/Players"));
-const PlayerRoom = lazy(() => import("./pages/PlayerRoom"));
 const PenguinHouse = lazy(() => import("./pages/PenguinHouse"));
 const Kopilka = lazy(() => import("./pages/Kopilka"));
 const Review = lazy(() => import("./pages/Review"));
@@ -205,7 +204,7 @@ function App() {
                 />
                 <Route
                   path="/players/:userId"
-                  element={<ProtectedRoute><PlayerRoom /></ProtectedRoute>}
+                  element={<Navigate to="/players" replace />}
                 />
                 <Route
                   path="/review"

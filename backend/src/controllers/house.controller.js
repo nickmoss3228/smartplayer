@@ -15,10 +15,10 @@ import { db, house, wallet as walletRepo } from "../db/index.js";
 import { FIRE, getHouseItem, layoutProblem, starterLayout } from "../config/houseCatalog.js";
 import { addDays, daysBetween, daysOfMilk, drinkPlan, fedAfterFeeding } from "../helpers/penguinDrink.js";
 import { moscowDay } from "../helpers/moscowDay.js";
-import { CHURN_COST, FEED_DAYS } from "../config/currency.js";
+import { CHURN_COST, FEED_DAYS, ICE_CREAM } from "../config/currency.js";
 
-function serializeHouse(row, wallet, hungry) {
-  // days already paid for ahead (cream and ice-cream feed him days in advance),
+function serializeHouse(row, wallet, hungry, stale) {
+  // days already paid for ahead (cream and ice cream feed him days in advance),
   // then the days the milk in the fridge covers
   const ahead = Math.max(0, daysBetween(moscowDay(), row.fedThrough));
   return {
@@ -27,8 +27,11 @@ function serializeHouse(row, wallet, hungry) {
     hungry,
     milk: wallet.bitAward,
     cream: wallet.cream,
-    iceCream: wallet.iceCream,
     daysOfMilk: ahead + daysOfMilk(wallet.bitAward),
+    // the next milk and cream to go stale: { amount, expiresAt } or null each
+    staleSoon: { milk: stale?.bitAward ?? null, cream: stale?.cream ?? null },
+    // he ate an ice cream today, and is happy for it
+    treat: row.treatDay === moscowDay(),
     // the fireplace: warm while it has milk to burn, through warmThrough
     warm: Boolean(row.warmThrough) && row.warmThrough >= moscowDay(),
     warmThrough: row.warmThrough ?? null,
@@ -52,6 +55,12 @@ async function openHouse(userId, tx) {
   return { row, wallet, hungry: plan.hungry };
 }
 
+/** The house as the client gets it, with what goes stale next read inside the same transaction. */
+async function houseBody(userId, row, wallet, hungry, tx) {
+  const stale = await walletRepo.nextStale(userId, tx);
+  return { house: serializeHouse(row, wallet, hungry, stale), wallet };
+}
+
 const newUid = () => randomBytes(6).toString("hex");
 
 export async function getHouse(req, res) {
@@ -60,7 +69,7 @@ export async function getHouse(req, res) {
     const out = await db().transaction(async (tx) => {
       const open = await openHouse(userId, tx);
       if (!open) return { status: 404, body: { message: "User not found" } };
-      return { status: 200, body: { house: serializeHouse(open.row, open.wallet, open.hungry), wallet: open.wallet } };
+      return { status: 200, body: await houseBody(userId, open.row, open.wallet, open.hungry, tx) };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -93,7 +102,7 @@ export async function buyHouseItem(req, res) {
       if (!wallet) return { status: 400, body: { message: "Not enough yet", currency: item.currency } };
       await house.save(userId, { layout }, tx);
       open.row.layout = layout;
-      return { status: 200, body: { house: serializeHouse(open.row, wallet, open.hungry), wallet } };
+      return { status: 200, body: await houseBody(userId, open.row, wallet, open.hungry, tx) };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -122,7 +131,7 @@ export async function saveHouseLayout(req, res) {
       if (layoutProblem(layout)) return { status: 400, body: { message: "That layout does not fit" } };
       await house.save(userId, { layout }, tx);
       open.row.layout = layout;
-      return { status: 200, body: { house: serializeHouse(open.row, open.wallet, open.hungry), wallet: open.wallet } };
+      return { status: 200, body: await houseBody(userId, open.row, open.wallet, open.hungry, tx) };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -131,21 +140,22 @@ export async function saveHouseLayout(req, res) {
   }
 }
 
-// POST /progress/house/churn  { to: "cream" | "iceCream" }
-// Churns one unit up the ladder: the cost (config/currency.js CHURN_COST) and
-// the gain are one conditional UPDATE, so a short balance declines cleanly.
+// POST /progress/house/churn  { to: "cream" }
+// Churns one cream out of milk (config/currency.js CHURN_COST), oldest milk
+// first, as one guarded write, so a short balance declines cleanly. The cream
+// is a fresh bottle with its own 30 days.
 export async function churn(req, res) {
   try {
     const userId = req.user._id;
     const { to } = req.body ?? {};
     const cost = typeof to === "string" && Object.hasOwn(CHURN_COST, to) ? CHURN_COST[to] : null;
-    if (!cost) return res.status(400).json({ message: "to must be cream or iceCream" });
+    if (!cost) return res.status(400).json({ message: "to must be cream" });
     const out = await db().transaction(async (tx) => {
       const open = await openHouse(userId, tx);
       if (!open) return { status: 404, body: { message: "User not found" } };
       const wallet = await walletRepo.exchange(userId, cost, { [to]: 1 }, tx);
       if (!wallet) return { status: 402, body: { message: "Not enough to churn", wallet: open.wallet } };
-      return { status: 200, body: { house: serializeHouse(open.row, wallet, open.hungry), wallet } };
+      return { status: 200, body: await houseBody(userId, open.row, wallet, open.hungry, tx) };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -154,17 +164,15 @@ export async function churn(req, res) {
   }
 }
 
-// POST /progress/house/feed  { currency: "cream" | "iceCream" }
-// Feeds him one unit: cream keeps him fed 3 more days, ice-cream 7 (FEED_DAYS),
-// counted on from the last day he is fed through. Milk is not fed by hand: he
-// drinks it from the fridge every day on his own.
+// POST /progress/house/feed  { currency: "cream" }
+// Feeds him a bottle of cream: 3 more days fed (FEED_DAYS), counted on from
+// the last day he is fed through. Milk is not fed by hand: he drinks it from
+// the fridge every day on his own. Ice cream has its own action below.
 export async function feed(req, res) {
   try {
     const userId = req.user._id;
     const { currency } = req.body ?? {};
-    if (currency !== "cream" && currency !== "iceCream") {
-      return res.status(400).json({ message: "currency must be cream or iceCream" });
-    }
+    if (currency !== "cream") return res.status(400).json({ message: "currency must be cream" });
     const out = await db().transaction(async (tx) => {
       const open = await openHouse(userId, tx);
       if (!open) return { status: 404, body: { message: "User not found" } };
@@ -173,11 +181,38 @@ export async function feed(req, res) {
       const fedThrough = fedAfterFeeding(open.row.fedThrough, moscowDay(), FEED_DAYS[currency]);
       await house.save(userId, { fedThrough }, tx);
       open.row.fedThrough = fedThrough;
-      return { status: 200, body: { house: serializeHouse(open.row, wallet, false), wallet } };
+      return { status: 200, body: await houseBody(userId, open.row, wallet, false, tx) };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
     console.error("feed error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+
+// POST /progress/house/ice-cream
+// Churns ONE ice cream out of cream (config/currency.js ICE_CREAM) and he eats
+// it on the spot: fed ICE_CREAM.feedDays more days, and happy today
+// (treatDay). Nothing is kept: there is no ice cream balance.
+export async function eatIceCream(req, res) {
+  try {
+    const userId = req.user._id;
+    const out = await db().transaction(async (tx) => {
+      const open = await openHouse(userId, tx);
+      if (!open) return { status: 404, body: { message: "User not found" } };
+      const [[currency, amount]] = Object.entries(ICE_CREAM.cost);
+      const wallet = await walletRepo.spendFrom(userId, currency, amount, tx);
+      if (!wallet) return { status: 402, body: { message: "Not enough cream", wallet: open.wallet } };
+      const today = moscowDay();
+      const fedThrough = fedAfterFeeding(open.row.fedThrough, today, ICE_CREAM.feedDays);
+      await house.save(userId, { fedThrough, treatDay: today }, tx);
+      open.row.fedThrough = fedThrough;
+      open.row.treatDay = today;
+      return { status: 200, body: await houseBody(userId, open.row, wallet, false, tx) };
+    });
+    res.status(out.status).json(out.body);
+  } catch (error) {
+    console.error("eatIceCream error:", error);
     res.status(500).json({ message: "Server error" });
   }
 }
@@ -199,7 +234,7 @@ export async function drinkGlass(req, res) {
       const fedThrough = fedAfterFeeding(open.row.fedThrough, moscowDay(), FEED_DAYS.bitAward);
       await house.save(userId, { fedThrough }, tx);
       open.row.fedThrough = fedThrough;
-      return { status: 200, body: { house: serializeHouse(open.row, wallet, false), wallet } };
+      return { status: 200, body: await houseBody(userId, open.row, wallet, false, tx) };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -228,7 +263,7 @@ export async function stokeFire(req, res) {
       const warmThrough = addDays(from, FIRE.days);
       await house.save(userId, { warmThrough }, tx);
       open.row.warmThrough = warmThrough;
-      return { status: 200, body: { house: serializeHouse(open.row, wallet, open.hungry), wallet } };
+      return { status: 200, body: await houseBody(userId, open.row, wallet, open.hungry, tx) };
     });
     res.status(out.status).json(out.body);
   } catch (error) {

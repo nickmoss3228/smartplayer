@@ -2,7 +2,7 @@
   "currency": {
     "bitAward": "Milk",
     "cream": "Cream",
-    "iceCream": "Ice-cream"
+    "iceCream": "Ice cream"
   },
   "common": {
     "no3d": "This browser can't show the 3D house right now. Try reloading the page or another browser.",
@@ -2109,8 +2109,8 @@
     "reviewed_other": "Reviewed: {{count}} words",
     "milk_one": "+{{count}} glass of milk",
     "milk_other": "+{{count}} glasses of milk",
-    "iceCream_one": "+{{count}} ice-cream",
-    "iceCream_other": "+{{count}} ice-creams",
+    "cream_one": "+{{count}} bottle of cream",
+    "cream_other": "+{{count}} bottles of cream",
     "mastered_one": "Mastered for good: {{count}} word",
     "mastered_other": "Mastered for good: {{count}} words",
     "nextDue": "Next review: {{when}}",
@@ -2705,6 +2705,22 @@
     }
   },
   "house": {
+    "kitchen": {
+      "churn": "Churn cream",
+      "churnHint": "{{milk}} glasses of milk make a bottle of cream, which keeps for {{days}} days",
+      "iceCream": "Ice cream",
+      "iceCreamHint": "{{cream}} bottles of cream make an ice cream: he eats it at once and is fed for {{days}} days",
+      "treat": "He had an ice cream today",
+      "staleMilk_one": "{{count}} glass of milk goes sour {{when}}",
+      "staleMilk_other": "{{count}} glasses of milk go sour {{when}}",
+      "staleCream_one": "{{count}} bottle of cream goes off {{when}}",
+      "staleCream_other": "{{count}} bottles of cream go off {{when}}",
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "inDays_one": "in {{count}} day",
+      "inDays_other": "in {{count}} days",
+      "failed": "That didn't work. Try again"
+    },
     "card": {
       "title": "Penguin's house",
       "enter": "Open the penguin's house",
@@ -2927,7 +2943,7 @@
       "earned": "Earned",
       "from": {
         "bitAward": "From passed quizzes, new words in the jar and phrases repeated out loud",
-        "cream": "Churned from milk in the penguin's house",
+        "cream": "Churned from milk in the penguin's house, and given for finished stories, mastered words and a week without a break",
         "iceCream": "Churned from cream and milk in the penguin's house"
       }
     },

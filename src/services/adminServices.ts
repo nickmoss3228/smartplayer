@@ -109,7 +109,7 @@ export interface AdminPlayer {
   nickname: string;
   avatar: string;
   banned: boolean;
-  wallet: { bitAward: number; cream: number; iceCream: number };
+  wallet: { bitAward: number; cream: number };
   createdAt: string;
   lastActiveAt: string;
   sharing: AdminPlayerSharing;
@@ -180,9 +180,8 @@ export const grantCurrency = async (
     userId: string;
     bitAward?: number;
     cream?: number;
-    iceCream?: number;
   }
-): Promise<{ bitAward: number; cream: number; iceCream: number }> => {
+): Promise<{ bitAward: number; cream: number }> => {
   const res = await fetch(`${API_URL}/api/admin/grant-currency`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders(token) },
@@ -190,28 +189,6 @@ export const grantCurrency = async (
   });
   const data = await parseOrThrow(res);
   return data.wallet;
-};
-
-/**
- * Put one player's Dream School back to its starting state.
- *
- * A testing tool. The school is bought a room at a time and nothing in the
- * game un-buys anything, so without this the only way to replay the early
- * game is a new account.
- *
- * Does NOT touch the wallet: currency is earned by listening rather than by
- * playing the school, and re-testing a purchase needs something to spend.
- * Grant currency separately if the balance also needs setting up.
- */
-export const resetPlayerSchool = async (
-  token: string,
-  userId: string
-): Promise<void> => {
-  const res = await fetch(`${API_URL}/api/admin/players/${userId}/reset-school`, {
-    method: "POST",
-    headers: authHeaders(token),
-  });
-  await parseOrThrow(res);
 };
 
 /**
@@ -234,7 +211,7 @@ export interface AdminPlayerProgress {
   username: string;
   email: string;
   nickname: string;
-  wallet: { bitAward: number; cream: number; iceCream: number };
+  wallet: { bitAward: number; cream: number };
   streak: { current: number; longest: number; lastSubmittedDate: string | null };
   achievements: Record<string, string | null>;
   totalListeningSeconds: number;
@@ -320,7 +297,7 @@ export interface LearnerStats {
     listeningSeconds: number;
     byDifficulty: Record<"easy" | "medium" | "hard", { learners: number; parts: number }>;
   };
-  wallet: { bitAward: number; cream: number; iceCream: number };
+  wallet: { bitAward: number; cream: number };
   onboarding: {
     /** Key 'none' counts learners who did not answer. */
     englishLevel: Record<string, number>;

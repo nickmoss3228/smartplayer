@@ -1,24 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import { IoSearchOutline } from "react-icons/io5";
 import { usePlayerSearch, SEARCH_MIN_LENGTH } from "../modules/players/usePlayerSearch";
 import { PlayerListItem } from "../services/profileServices";
 import PenguinPortrait from "../components/Penguin/PenguinPortrait";
 
-function PlayerCard({
-  player,
-  onClick,
-}: {
-  player: PlayerListItem;
-  onClick: () => void;
-}) {
+function PlayerCard({ player }: { player: PlayerListItem }) {
   const { t } = useTranslation();
 
   return (
-    <button
-      onClick={onClick}
-      className="flex flex-col items-center gap-2 bg-white/70 hover:bg-white rounded-[3px] p-4 border border-line transition-colors"
-    >
+    <div className="flex flex-col items-center gap-2 bg-white/70 rounded-[3px] p-4 border border-line">
       <div className="relative">
         <PenguinPortrait look={player.penguin} alt={player.nickname} className="w-16 h-16" />
         <span
@@ -31,16 +21,12 @@ function PlayerCard({
       <span className="text-sm font-semibold text-black/80 truncate max-w-full">
         {player.nickname}
       </span>
-      <span className="text-xs font-medium text-amber-600">
-        {t("players.visit")}
-      </span>
-    </button>
+    </div>
   );
 }
 
 const Players = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { query, setQuery, players, loading, error, searched } = usePlayerSearch();
 
   const showHint = query.trim().length < SEARCH_MIN_LENGTH;
@@ -91,11 +77,7 @@ const Players = () => {
         {!showHint && !loading && !error && players.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {players.map((player) => (
-              <PlayerCard
-                key={player.id}
-                player={player}
-                onClick={() => navigate(`/players/${player.id}`)}
-              />
+              <PlayerCard key={player.id} player={player} />
             ))}
           </div>
         )}

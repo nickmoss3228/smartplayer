@@ -15,7 +15,7 @@ import { db, progress as progressRepo } from "../db/index.js";
 // the result is recorded together, and the set/advance rules run inside the SQL
 // (see progress.repo completeStoryPart and upsertLevelResult).
 //
-// `inTransaction(tx, { isCompleted, firstPass })`, when given, runs inside the
+// `inTransaction(tx, { isCompleted, firstPass, storyProgress })`, when given, runs inside the
 // same transaction after both writes, and its return value comes back as
 // `extra`. completeLevel pays the quiz reward there, so a crash can no longer
 // leave a recorded pass without its payout, or a payout without its pass.
@@ -53,7 +53,9 @@ export async function applyLevelCompletion({
     );
     const first = isCompleted && written;
 
-    const more = inTransaction ? await inTransaction(tx, { isCompleted, firstPass: first }) : undefined;
+    const more = inTransaction
+      ? await inTransaction(tx, { isCompleted, firstPass: first, storyProgress: story })
+      : undefined;
     return { storyProgress: story, firstPass: first, extra: more };
   });
 

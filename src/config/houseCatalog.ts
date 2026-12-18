@@ -9,13 +9,13 @@
 
 export type MilkContainerId = "churn" | "jug" | "bottle" | "glass";
 
-export type HouseCurrency = "bitAward" | "cream" | "iceCream";
+export type HouseCurrency = "bitAward" | "cream";
 
 export interface HouseItem {
   id: string;
   /** How many of `currency` it costs. */
   price: number;
-  /** The tier it is sold in: milk (bitAward) for small things, cream for furniture, ice-cream for rare things. */
+  /** The tier it is sold in: milk (bitAward) for small things, cream for furniture, the most cream for rare things. */
   currency: HouseCurrency;
   /** Footprint in cells at rotation 0. */
   w: number;
@@ -82,11 +82,11 @@ export const HOUSE_ITEMS: readonly HouseItem[] = Object.freeze([
   { id: "sofa", price: 4, currency: "cream", w: 3, d: 1 },
   { id: "fireplace", price: 5, currency: "cream", w: 2, d: 1 },
   { id: "tv", price: 5, currency: "cream", w: 2, d: 1 },
-  // ice-cream: the rare things
-  { id: "aquarium", price: 2, currency: "iceCream", w: 2, d: 1 },
-  { id: "piano", price: 3, currency: "iceCream", w: 2, d: 1 },
-  { id: "pool", price: 4, currency: "iceCream", w: 3, d: 3 },
-  { id: "slide", price: 5, currency: "iceCream", w: 2, d: 3 },
+  // the most cream: the rare things
+  { id: "aquarium", price: 8, currency: "cream", w: 2, d: 1 },
+  { id: "piano", price: 10, currency: "cream", w: 2, d: 1 },
+  { id: "pool", price: 12, currency: "cream", w: 3, d: 3 },
+  { id: "slide", price: 15, currency: "cream", w: 2, d: 3 },
 ]);
 
 const BY_ID = new Map(HOUSE_ITEMS.map((i) => [i.id, i]));

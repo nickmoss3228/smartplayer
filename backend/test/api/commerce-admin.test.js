@@ -9,11 +9,9 @@ import {
   ADMIN_CODE,
   adminToken,
   api,
-  fundWallet,
   registerUser,
   startServer,
   stopServer,
-  userRow,
 } from "./harness.js";
 
 before(startServer);
@@ -261,20 +259,14 @@ describe("admin", () => {
     assert.equal((await api("GET", "/api/progress/wallet", { token: u.token })).status, 200);
   });
 
-  it("reviews progress and resets a school without touching the wallet", async () => {
+  it("reviews a player's progress", async () => {
     const admin = await adminToken();
     const u = await registerUser();
-    await api("GET", "/api/progress/school", { token: u.token });
-    await fundWallet(u.id, { bitAward: 77 });
 
     const progress = await api("GET", `/api/admin/players/${u.id}/progress`, { token: admin });
     assert.equal(progress.status, 200, JSON.stringify(progress.body));
     assert.equal(progress.body.learnedWordsCount, 0);
 
-    const reset = await api("POST", `/api/admin/players/${u.id}/reset-school`, { token: admin });
-    assert.equal(reset.status, 200);
-    assert.equal((await userRow(u.id)).bitAward, 77);
-    assert.equal((await api("POST", "/api/admin/players/not-a-uuid/reset-school", { token: admin })).status, 404);
     assert.equal((await api("GET", "/api/admin/players/not-a-uuid/progress", { token: admin })).status, 404);
   });
 

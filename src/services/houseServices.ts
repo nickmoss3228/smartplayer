@@ -2,6 +2,7 @@ import axios from "axios";
 import { API_BASE } from "./apiClient";
 import type { HouseEntry } from "../config/houseCatalog";
 import type { WalletBalances } from "./schoolServices";
+import type { StaleSoon } from "../types/Wallet";
 
 /**
  * The penguin's house (backend controllers/house.controller.js). Every call
@@ -21,8 +22,10 @@ export interface HouseState {
   daysOfMilk: number;
   /** Cream in the wallet. */
   cream: number;
-  /** Ice-cream in the wallet. */
-  iceCream: number;
+  /** The next milk and the next cream to go stale, or null when there is none. */
+  staleSoon: { milk: StaleSoon | null; cream: StaleSoon | null };
+  /** He ate an ice cream today and is happy for it. */
+  treat: boolean;
   /** The fireplace has been stoked and the house is warm today. */
   warm: boolean;
   /** The last Moscow day ("YYYY-MM-DD") the house stays warm, or null when it never was. */
@@ -58,15 +61,21 @@ export const saveHouseLayout = async (token: string, layout: HouseEntry[]): Prom
   return res.data;
 };
 
-/** Churn milk up the ladder: milk -> cream, or cream + milk -> ice-cream. Costs are CHURN_COST. */
-export const churnMilk = async (token: string, to: 'cream' | 'iceCream'): Promise<HouseResponse> => {
+/** Churn milk into one bottle of cream (CHURN_COST). 402 when there is not enough milk. */
+export const churnMilk = async (token: string, to: 'cream' = 'cream'): Promise<HouseResponse> => {
   const res = await axios.post(`${API_BASE}/api/progress/house/churn`, { to }, auth(token));
   return res.data;
 };
 
-/** Feed the penguin with one unit of a currency; it covers FEED_DAYS days. */
-export const feedPenguin = async (token: string, currency: 'cream' | 'iceCream'): Promise<HouseResponse> => {
+/** Feed the penguin a bottle of cream; it covers FEED_DAYS.cream days. */
+export const feedPenguin = async (token: string, currency: 'cream' = 'cream'): Promise<HouseResponse> => {
   const res = await axios.post(`${API_BASE}/api/progress/house/feed`, { currency }, auth(token));
+  return res.data;
+};
+
+/** Make an ice cream out of cream (ICE_CREAM.cost) and he eats it at once. 402 when there is not enough cream. */
+export const eatIceCream = async (token: string): Promise<HouseResponse> => {
+  const res = await axios.post(`${API_BASE}/api/progress/house/ice-cream`, {}, auth(token));
   return res.data;
 };
 
