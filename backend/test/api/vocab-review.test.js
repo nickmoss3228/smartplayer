@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 
 // The harness MUST be the first project import — see its header.
-import { api, db, registerUser, schema, setUserColumns, startServer, stopServer, userRow } from "./harness.js";
+import { api, db, fundWallet, registerUser, schema, startServer, stopServer, userRow } from "./harness.js";
 import { LEGACY_VOCAB_KEYS } from "../../src/config/vocabKeys.js";
-import { VOCAB_MASTERED_PER_ICE_CREAM, VOCAB_REVIEW_MILK } from "../../src/config/currency.js";
+import { CREAM_REWARDS, VOCAB_MASTERED_PER_CREAM, VOCAB_REVIEW_MILK } from "../../src/config/currency.js";
 import { and, eq, sql } from "drizzle-orm";
 
 before(startServer);
@@ -18,7 +18,7 @@ async function learner() {
   const u = await registerUser();
   const res = await api("POST", "/api/progress/vocab-complete", { token: u.token, body: { words: WORDS } });
   assert.equal(res.status, 200, JSON.stringify(res.body));
-  await setUserColumns(u.id, { bitAward: 0, iceCream: 0 });
+  await fundWallet(u.id, {});
   return u;
 }
 
@@ -95,7 +95,7 @@ describe("vocabulary spaced repetition", () => {
     assert.equal((await userRow(u.id)).bitAward, VOCAB_REVIEW_MILK[1]);
   });
 
-  it("the 7-day review masters the word and pays the most; every 10 mastered pay an ice-cream", async () => {
+  it("the 7-day review masters the word and pays the most; every 10 mastered pay 3 cream", async () => {
     const u = await learner();
     let paid = 0;
     for (const stage of [1, 2, 3]) {
@@ -118,10 +118,10 @@ describe("vocabulary spaced repetition", () => {
     });
     assert.equal(done.body.reviewed, 0);
 
-    // Ice-cream: put the learner one word short of the next multiple, then
+    // Cream: put the learner one word short of the next multiple, then
     // master one more.
     const t = schema.userLearnedWord;
-    const fillers = Array.from({ length: VOCAB_MASTERED_PER_ICE_CREAM - 2 }, (_, i) => `filler-${i}`);
+    const fillers = Array.from({ length: VOCAB_MASTERED_PER_CREAM - 2 }, (_, i) => `filler-${i}`);
     await db().insert(t).values(fillers.map((word) => ({ userId: u.id, word, reviewStage: 3, nextReviewAt: null })));
     await db()
       .update(t)
@@ -132,8 +132,8 @@ describe("vocabulary spaced repetition", () => {
       body: { results: [{ word: WORDS[1], correct: true }] },
     });
     assert.equal(last.body.mastered, 1);
-    assert.equal(last.body.iceCream, 1);
-    assert.equal((await userRow(u.id)).iceCream, 1);
+    assert.equal(last.body.cream, CREAM_REWARDS.masteredWords);
+    assert.equal((await userRow(u.id)).cream, CREAM_REWARDS.masteredWords);
   });
 
   it("refuses malformed bodies and needs a login", async () => {

@@ -52,11 +52,8 @@ export interface SchoolExterior {
   trimId: string;
 }
 
-export interface WalletBalances {
-  bitAward: number;
-  cream: number;
-  iceCream: number;
-}
+import type { Wallet } from "../types/Wallet";
+export type WalletBalances = Wallet;
 
 export interface SchoolResponse {
   school: SchoolState;

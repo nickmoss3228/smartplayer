@@ -10,7 +10,7 @@
 //
 // A miss at any stage sends the word back to stage 0, due again tomorrow.
 
-import { VOCAB_MASTERED_PER_ICE_CREAM, VOCAB_REVIEW_MILK } from "../config/currency.js";
+import { CREAM_REWARDS, VOCAB_MASTERED_PER_CREAM, VOCAB_REVIEW_MILK } from "../config/currency.js";
 
 export const MASTERED_STAGE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -43,10 +43,11 @@ export function reviewOutcome(stage, correct, now) {
 }
 
 /**
- * Ice-creams earned by going from `before` to `after` mastered words: one each
- * time the count crosses a multiple of VOCAB_MASTERED_PER_ICE_CREAM.
+ * Cream earned by going from `before` to `after` mastered words:
+ * CREAM_REWARDS.masteredWords each time the count crosses a multiple of
+ * VOCAB_MASTERED_PER_CREAM.
  */
-export function iceCreamsForMastered(before, after) {
-  const per = VOCAB_MASTERED_PER_ICE_CREAM;
-  return Math.max(0, Math.floor(after / per) - Math.floor(before / per));
+export function creamForMastered(before, after) {
+  const per = VOCAB_MASTERED_PER_CREAM;
+  return Math.max(0, Math.floor(after / per) - Math.floor(before / per)) * CREAM_REWARDS.masteredWords;
 }

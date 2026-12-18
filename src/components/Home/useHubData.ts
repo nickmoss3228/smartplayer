@@ -10,7 +10,7 @@
 
 import { useEffect, useState } from 'react';
 import { fetchAllDashboardData } from '../../services/dashboardServices';
-import { fetchSchool, type SchoolState, type WalletBalances } from '../../services/schoolServices';
+import { type WalletBalances } from '../../services/schoolServices';
 import { fetchHouse, type HouseState } from '../../services/houseServices';
 import { useWallet } from '../../context/WalletContext';
 import { fetchPublishedStory } from '../../services/storyServices';
@@ -77,31 +77,6 @@ export const useHubProgress = () => {
   }, []);
 
   return { ...progress, loading };
-};
-
-export const useHubSchool = () => {
-  const [state, setState] = useState<{ school: SchoolState; wallet: WalletBalances } | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const t = token();
-      if (!t) return;
-      try {
-        const res = await fetchSchool(t);
-        if (alive) setState({ school: res.school, wallet: res.wallet });
-      } catch {
-        // The card falls back to a plain way in.
-        if (alive) setFailed(true);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  return { ...state, failed };
 };
 
 export const useHubHouse = () => {

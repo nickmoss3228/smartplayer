@@ -153,8 +153,12 @@ export const users = pgTable(
     // the conditional-decrement in spendCurrency.js was the only guard, and a
     // guard living entirely in application code is one deploy from being wrong.
     //
-    // Three currencies, a ladder (config/currency.js): milk is earned for
-    // everything; cream and ice-cream only by churning milk (and cream) up.
+    // Two currencies (config/currency.js): milk is earned for everything;
+    // cream is churned from milk and paid for a few bigger achievements. Both
+    // are kept in dated batches too (wallet_lot) and go stale.
+    // ice_cream is no longer used (migration 0020 turned it into cream); it
+    // stays until a later migration drops it, so a deploy in progress never
+    // meets a missing column.
     // Milk keeps its historical column name, bit_award, and key, bitAward.
     // BitWord and BitPhrase were folded into it (migration 0014).
     bitAward: integer("bit_award").notNull().default(0),
@@ -447,6 +451,33 @@ export const userGoldenPhrase = pgTable(
   ],
 );
 
+// ── wallet batches: milk and cream go stale ─────────────────────────────────
+//
+// Every amount of milk (currency "bitAward") or cream credited to a learner is
+// one batch with the moment it goes stale (config/currency.js
+// SHELF_LIFE_DAYS). users.bit_award and users.cream stay the balances every
+// read and every conditional debit uses; they always equal the sum of the
+// learner's batches once db/repos/wallet.repo.ts has swept the stale ones.
+// A debit eats the batches that go stale soonest first.
+export const walletLot = pgTable(
+  "wallet_lot",
+  {
+    id: id().primaryKey(),
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    currency: text().notNull(),
+    amount: integer().notNull(),
+    expiresAt: ts("expires_at").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("wallet_lot_user_expires_idx").on(t.userId, t.currency, t.expiresAt),
+    check("wallet_lot_currency", sql`${t.currency} in ('bitAward', 'cream')`),
+    check("wallet_lot_amount_positive", sql`${t.amount} > 0`),
+  ],
+);
+
 // ── the penguin's house ─────────────────────────────────────────────────────
 
 /** One thing in the house: which catalog item, where on the floor grid, turned how many quarters. */
@@ -472,6 +503,9 @@ export const userHouse = pgTable("user_house", {
   // The last Moscow day the fireplace keeps the house warm (it burns milk,
   // config/houseCatalog.js FIRE); null: never lit.
   warmThrough: date("warm_through"),
+  // The last Moscow day he ate an ice cream (config/currency.js ICE_CREAM):
+  // that day he is visibly happy. null: never.
+  treatDay: date("treat_day"),
   // Milk given back for the furniture of the old 3D house when it was replaced
   // by the new room (migration 0016_furniture_refund), so the house can say
   // once where that milk came from. 0: nothing was refunded.

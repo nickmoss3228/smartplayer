@@ -6,7 +6,7 @@
 // re-checks every purchase and look.
 
 export type WardrobeSlot = 'color' | 'hat' | 'shoes' | 'outfit';
-export type WardrobeCurrency = 'bitAward' | 'cream' | 'iceCream';
+export type WardrobeCurrency = 'bitAward' | 'cream';
 
 export interface WardrobeItem {
   id: string;
@@ -32,26 +32,26 @@ export const WARDROBE_ITEMS: readonly WardrobeItem[] = Object.freeze([
   { id: 'blue', slot: 'color', hex: '#3f7fea', price: 0, currency: 'bitAward', starter: true },
   { id: 'black', slot: 'color', hex: '#25272e', price: 3, currency: 'cream' },
   { id: 'pink', slot: 'color', hex: '#e3789f', price: 4, currency: 'cream' },
-  { id: 'white', slot: 'color', hex: '#dfe6ee', price: 3, currency: 'iceCream' },
+  { id: 'white', slot: 'color', hex: '#dfe6ee', price: 10, currency: 'cream' },
   // hats
   { id: 'beanie', slot: 'hat', price: 15, currency: 'bitAward' },
   { id: 'cap', slot: 'hat', price: 20, currency: 'bitAward' },
   { id: 'santa', slot: 'hat', price: 3, currency: 'cream' },
   { id: 'tophat', slot: 'hat', price: 5, currency: 'cream' },
-  { id: 'crown', slot: 'hat', price: 4, currency: 'iceCream' },
+  { id: 'crown', slot: 'hat', price: 15, currency: 'cream' },
   { id: 'beret', slot: 'hat', price: 18, currency: 'bitAward' },
   { id: 'party', slot: 'hat', price: 2, currency: 'cream' },
-  { id: 'viking', slot: 'hat', price: 4, currency: 'iceCream' },
+  { id: 'viking', slot: 'hat', price: 12, currency: 'cream' },
   // shoes
   { id: 'rainboots', slot: 'shoes', price: 15, currency: 'bitAward' },
   { id: 'sneakers', slot: 'shoes', price: 2, currency: 'cream' },
   { id: 'valenki', slot: 'shoes', price: 3, currency: 'cream' },
-  { id: 'skates', slot: 'shoes', price: 3, currency: 'iceCream' },
+  { id: 'skates', slot: 'shoes', price: 8, currency: 'cream' },
   // clothes
   { id: 'scarf', slot: 'outfit', price: 12, currency: 'bitAward' },
   { id: 'bowtie', slot: 'outfit', price: 15, currency: 'bitAward' },
   { id: 'sweater', slot: 'outfit', price: 4, currency: 'cream' },
-  { id: 'cape', slot: 'outfit', price: 3, currency: 'iceCream' },
+  { id: 'cape', slot: 'outfit', price: 10, currency: 'cream' },
   { id: 'medal', slot: 'outfit', price: 20, currency: 'bitAward' },
 ]);
 

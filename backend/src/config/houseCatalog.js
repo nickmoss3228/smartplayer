@@ -8,8 +8,9 @@
 // sends a price.
 //
 // Each item is priced in ONE currency, by tier (config/currency.js): milk
-// (bitAward, 1 = a glass) for small things, cream for furniture, ice-cream for
-// rare things. The numbers are placeholders the user will tune.
+// (bitAward, 1 = a glass) for small things, cream for furniture, and the most
+// cream (8-15) for the rare things, which were priced in ice cream until
+// 2026-12-18. The numbers are placeholders the user will tune.
 
 /** The floor, in cells. x runs along the back wall, z out towards the viewer. */
 export const HOUSE_GRID = Object.freeze({ w: 8, d: 8 });
@@ -56,11 +57,11 @@ export const HOUSE_ITEMS = Object.freeze([
   { id: "sofa", price: 4, currency: "cream", w: 3, d: 1 },
   { id: "fireplace", price: 5, currency: "cream", w: 2, d: 1 },
   { id: "tv", price: 5, currency: "cream", w: 2, d: 1 },
-  // ice-cream: the rare things
-  { id: "aquarium", price: 2, currency: "iceCream", w: 2, d: 1 },
-  { id: "piano", price: 3, currency: "iceCream", w: 2, d: 1 },
-  { id: "pool", price: 4, currency: "iceCream", w: 3, d: 3 },
-  { id: "slide", price: 5, currency: "iceCream", w: 2, d: 3 },
+  // the most cream: the rare things
+  { id: "aquarium", price: 8, currency: "cream", w: 2, d: 1 },
+  { id: "piano", price: 10, currency: "cream", w: 2, d: 1 },
+  { id: "pool", price: 12, currency: "cream", w: 3, d: 3 },
+  { id: "slide", price: 15, currency: "cream", w: 2, d: 3 },
 ]);
 
 const BY_ID = new Map(HOUSE_ITEMS.map((i) => [i.id, i]));

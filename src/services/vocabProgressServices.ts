@@ -64,7 +64,8 @@ export interface VocabReviewResult {
   mastered: number;
   /** Paid by this submit. */
   milk: number;
-  iceCream: number;
+  /** Cream for every 10 words mastered. */
+  cream: number;
   wallet: Wallet | null;
   due: number;
   nextDueAt: string | null;

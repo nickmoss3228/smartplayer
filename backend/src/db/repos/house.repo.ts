@@ -28,7 +28,7 @@ export async function loadForUpdate(
 
 export async function save(
   userId: string,
-  patch: { layout?: HouseEntry[]; fedThrough?: string; warmThrough?: string },
+  patch: { layout?: HouseEntry[]; fedThrough?: string; warmThrough?: string; treatDay?: string },
   tx: Tx = db(),
 ): Promise<void> {
   await tx

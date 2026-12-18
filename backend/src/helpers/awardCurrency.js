@@ -8,14 +8,15 @@ import { wallet } from "../db/index.js";
  *
  * One UPDATE for all balances (db/repos/wallet.repo.ts award), so a payout
  * touching two currencies cannot half-land. Learning pays milk (bitAward);
- * cream and ice-cream are churned, not awarded, but the shape allows them.
+ * a few bigger achievements pay cream (config/currency.js CREAM_REWARDS).
+ * Each credit is a fresh batch that goes stale after its shelf life.
  *
  * @param {string} userId
- * @param {{ bitAward?: number, cream?: number, iceCream?: number }} amounts
+ * @param {{ bitAward?: number, cream?: number }} amounts
  * @param {object} [tx] an open transaction, when this is one step of several
- * @returns {Promise<{bitAward: number, cream: number, iceCream: number} | null>}
+ * @returns {Promise<{bitAward: number, cream: number} | null>}
  */
-export async function awardCurrency(userId, { bitAward = 0, cream = 0, iceCream = 0 } = {}, tx) {
-  if (!bitAward && !cream && !iceCream) return null;
-  return wallet.award(userId, { bitAward, cream, iceCream }, tx);
+export async function awardCurrency(userId, { bitAward = 0, cream = 0 } = {}, tx) {
+  if (!bitAward && !cream) return null;
+  return wallet.award(userId, { bitAward, cream }, tx);
 }

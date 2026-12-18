@@ -8,7 +8,6 @@ import { fetchLearnerStats, LearnerStats } from "../../services/adminServices";
 const COINS = [
   { key: "bitAward" as const, labelKey: "admin.stats.coins.award", accent: "text-amber-600" },
   { key: "cream" as const, labelKey: "admin.stats.coins.cream", accent: "text-orange-600" },
-  { key: "iceCream" as const, labelKey: "admin.stats.coins.iceCream", accent: "text-pink-600" },
 ];
 
 const LEVELS = ["easy", "medium", "hard"] as const;

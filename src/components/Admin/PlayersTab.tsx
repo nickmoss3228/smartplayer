@@ -5,7 +5,6 @@ import {
   setPlayerBanned,
   logoutAllPlayerSessions,
   grantCurrency,
-  resetPlayerSchool,
   resetPlayerOnboarding,
   AdminPlayer,
   AdminPlayerSharing,
@@ -20,15 +19,14 @@ const formatListening = (seconds: number, t: (k: string, o?: Record<string, unkn
   return h > 0 ? t("admin.stats.duration.hm", { h, m }) : t("admin.stats.duration.m", { m });
 };
 
-// Three fields, one per currency (milk, cream, ice-cream), matching
+// Two fields, one per currency (milk, cream), matching
 // POST /api/admin/grant-currency.
 const GRANT_FIELDS = [
   { key: "bitAward" as const, labelKey: "players.grant.award", accent: "text-amber-600", ring: "focus:border-amber-400" },
   { key: "cream" as const, labelKey: "players.grant.cream", accent: "text-orange-600", ring: "focus:border-orange-400" },
-  { key: "iceCream" as const, labelKey: "players.grant.iceCream", accent: "text-pink-600", ring: "focus:border-pink-400" },
 ];
 
-type GrantAmounts = { bitAward: number; cream: number; iceCream: number };
+type GrantAmounts = { bitAward: number; cream: number };
 
 // Three bands, not a raw number. A score of 47 invites the reader to treat the
 // arithmetic as meaningful precision, which it is not — it is a heuristic whose
@@ -91,11 +89,10 @@ function GrantCurrencyForm({
   const [values, setValues] = useState<Record<string, string>>({
     bitAward: "0",
     cream: "0",
-    iceCream: "0",
   });
   const [submitting, setSubmitting] = useState(false);
 
-  const reset = () => setValues({ bitAward: "0", cream: "0", iceCream: "0" });
+  const reset = () => setValues({ bitAward: "0", cream: "0" });
 
   if (!open) {
     return (
@@ -111,10 +108,9 @@ function GrantCurrencyForm({
   const amounts: GrantAmounts = {
     bitAward: Number(values.bitAward) || 0,
     cream: Number(values.cream) || 0,
-    iceCream: Number(values.iceCream) || 0,
   };
   // The server rejects an all-zero grant, so disable rather than round-trip it.
-  const nothingToGrant = !amounts.bitAward && !amounts.cream && !amounts.iceCream;
+  const nothingToGrant = !amounts.bitAward && !amounts.cream;
 
   return (
     <form
@@ -174,12 +170,6 @@ const PlayersTab = ({ token }: { token: string }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [progressUserId, setProgressUserId] = useState<string | null>(null);
-  const [resettingId, setResettingId] = useState<string | null>(null);
-  // The row shows no school state, so a successful reset would otherwise look
-  // exactly like a click that did nothing. Sticky rather than on a timer: a
-  // tester wants to be able to glance back and see which accounts they have
-  // already wiped during this sitting.
-  const [resetDoneId, setResetDoneId] = useState<string | null>(null);
 
   const load = useCallback(
     async (nextPage: number, q: string) => {
@@ -240,33 +230,6 @@ const PlayersTab = ({ token }: { token: string }) => {
     }
   };
 
-  // Reset one player's Dream School to its starting state.
-  //
-  // Confirmed, and worded with the player's name in it, because this row sits
-  // in a list of near-identical rows and the action is irreversible: the rooms
-  // they bought are gone and the currency they paid is NOT refunded, so a
-  // misfire costs that player everything they spent. Nothing on screen shows
-  // school state, so there would also be no visible sign it had happened to
-  // the wrong person.
-  const handleResetSchool = async (player: AdminPlayer) => {
-    if (
-      !window.confirm(t("players.confirm.resetSchool", { name: player.nickname }))
-    ) {
-      return;
-    }
-    setError("");
-    setResettingId(player.id);
-    try {
-      await resetPlayerSchool(token, player.id);
-      setResetDoneId(player.id);
-    } catch (err) {
-      console.error(err);
-      setError(t("players.errors.resetSchool", { name: player.nickname }));
-    } finally {
-      setResettingId(null);
-    }
-  };
-
   // Send one player back through /welcome on their next page load. Confirmed
   // because it is visible to them at once — every page sends them to the
   // questions until they finish again — but it costs them nothing: progress
@@ -295,7 +258,7 @@ const PlayersTab = ({ token }: { token: string }) => {
 
   const handleGrant = async (
     playerId: string,
-    amounts: { bitAward: number; cream: number; iceCream: number }
+    amounts: { bitAward: number; cream: number }
   ) => {
     try {
       const wallet = await grantCurrency(token, { userId: playerId, ...amounts });
@@ -379,7 +342,6 @@ const PlayersTab = ({ token }: { token: string }) => {
             <div className="text-xs whitespace-nowrap flex items-center gap-2">
               <span className="text-amber-600 font-semibold">{player.wallet.bitAward}</span>
               <span className="text-orange-600 font-semibold">{player.wallet.cream}</span>
-              <span className="text-pink-600 font-semibold">{player.wallet.iceCream}</span>
             </div>
 
             <GrantCurrencyForm onGrant={(amounts) => handleGrant(player.id, amounts)} />
@@ -389,19 +351,6 @@ const PlayersTab = ({ token }: { token: string }) => {
               className="text-xs text-gray-600 hover:text-black"
             >
               {t("players.list.viewProgress")}
-            </button>
-
-            <button
-              onClick={() => handleResetSchool(player)}
-              disabled={resettingId === player.id}
-              title={t("players.list.resetSchoolHint")}
-              className="text-xs text-gray-600 hover:text-black whitespace-nowrap disabled:opacity-50"
-            >
-              {resettingId === player.id
-                ? t("players.list.resetting")
-                : resetDoneId === player.id
-                  ? `${t("players.list.schoolReset")} \u2713`
-                  : t("players.list.resetSchool")}
             </button>
 
             <button

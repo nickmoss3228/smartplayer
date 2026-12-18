@@ -264,13 +264,27 @@ export async function adminToken() {
   return res.body.token;
 }
 
-/** Put money in a wallet directly, bypassing the earn paths. */
-export async function fundWallet(userId, { bitAward = 0, cream = 0, iceCream = 0 }) {
-  const { eq } = await import("drizzle-orm");
-  await db()
-    .update(schema.users)
-    .set({ bitAward, cream, iceCream })
-    .where(eq(schema.users.id, userId));
+/**
+ * Put money in a wallet directly, bypassing the earn paths. The balance columns
+ * AND the wallet_lot batches are written together (one fresh batch per currency,
+ * full shelf life), because debits eat batches.
+ */
+export async function fundWallet(userId, { bitAward = 0, cream = 0 }) {
+  const { eq, sql } = await import("drizzle-orm");
+  await db().delete(schema.walletLot).where(eq(schema.walletLot.userId, userId));
+  await db().update(schema.users).set({ bitAward, cream }).where(eq(schema.users.id, userId));
+  const days = { bitAward: 7, cream: 30 };
+  for (const [currency, amount] of Object.entries({ bitAward, cream })) {
+    if (amount > 0) {
+      await db().insert(schema.walletLot).values({
+        id: crypto.randomUUID(),
+        userId,
+        currency,
+        amount,
+        expiresAt: sql`now() + make_interval(days => ${days[currency]}::int)`,
+      });
+    }
+  }
 }
 
 export async function userRow(userId) {

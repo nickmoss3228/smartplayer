@@ -77,7 +77,7 @@ describe("first read", () => {
 
 describe("the furniture shop", () => {
   it("is closed: every purchase gets a 410 and charges nothing", async () => {
-    const u = await richUser(500, { cream: 10, iceCream: 10 });
+    const u = await richUser(500, { cream: 10 });
     for (const body of [
       { itemId: "plant", x: 3, z: 4, rot: 1 },
       { itemId: "table", x: 4, z: 4, rot: 0 },
@@ -88,7 +88,7 @@ describe("the furniture shop", () => {
       assert.equal(res.status, 410, JSON.stringify(body));
     }
     const row = await userRow(u.id);
-    assert.deepEqual([row.bitAward, row.cream, row.iceCream], [500, 10, 10]);
+    assert.deepEqual([row.bitAward, row.cream], [500, 10]);
     assert.equal((await get(u)).body.house.layout.length, 1);
   });
 });
@@ -226,21 +226,8 @@ describe("churning", () => {
     await get(u);
     const res = await churn(u, "cream");
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body.wallet, { bitAward: 25 - CHURN_COST.cream.bitAward, cream: 1, iceCream: 0 });
+    assert.deepEqual(res.body.wallet, { bitAward: 25 - CHURN_COST.cream.bitAward, cream: 1 });
     assert.equal(res.body.house.cream, 1);
-  });
-
-  it("makes ice-cream from cream and milk, and refuses without the cream", async () => {
-    const u = await richUser(100);
-    await get(u);
-    const short = await churn(u, "iceCream");
-    assert.equal(short.status, 402);
-    assert.equal(await balance(u), 100, "charged milk for an ice-cream it could not make");
-
-    await fundWallet(u.id, { bitAward: 100, cream: CHURN_COST.iceCream.cream });
-    const res = await churn(u, "iceCream");
-    assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body.wallet, { bitAward: 100 - CHURN_COST.iceCream.bitAward, cream: 0, iceCream: 1 });
   });
 
   it("never overdraws when two churns race for the milk of one", async () => {
@@ -255,7 +242,7 @@ describe("churning", () => {
 
   it("refuses an unknown target", async () => {
     const u = await richUser(100);
-    for (const to of [undefined, "milk", "bitAward", "gold"]) {
+    for (const to of [undefined, "milk", "bitAward", "iceCream", "gold"]) {
       assert.equal((await churn(u, to)).status, 400, String(to));
     }
     assert.equal(await balance(u), 100);
@@ -263,17 +250,16 @@ describe("churning", () => {
 });
 
 describe("feeding", () => {
-  it("cream feeds him three days ahead and ice-cream seven more", async () => {
+  it("cream feeds him three days ahead", async () => {
     const u = await registerUser();
-    await fundWallet(u.id, { cream: 1, iceCream: 1 });
+    await fundWallet(u.id, { cream: 1 });
     await get(u);
     const c = await feed(u, "cream");
     assert.equal(c.status, 200, JSON.stringify(c.body));
     assert.equal(c.body.house.fedThrough, daysAhead(FEED_DAYS.cream));
     assert.equal(c.body.house.daysOfMilk, FEED_DAYS.cream);
-    const i = await feed(u, "iceCream");
-    assert.equal(i.body.house.fedThrough, daysAhead(FEED_DAYS.cream + FEED_DAYS.iceCream));
-    assert.deepEqual(i.body.wallet, { bitAward: 0, cream: 0, iceCream: 0 });
+    assert.deepEqual(c.body.wallet, { bitAward: 0, cream: 0 });
+    assert.equal((await feed(u, "iceCream")).status, 400);
   });
 
   it("a hungry penguin is fed from today, not for the days he went without", async () => {
@@ -401,16 +387,11 @@ const MIGRATIONS = new URL("../../src/db/migrations/", import.meta.url);
 const REFUND_FILE = fs.readdirSync(MIGRATIONS).find((f) => f.endsWith("_furniture_refund.sql"));
 const REFUND_SQL = fs.readFileSync(new URL(REFUND_FILE, MIGRATIONS), "utf8").split("--> statement-breakpoint").pop();
 
-/** What an item is worth in milk: its price, with cream and ice-cream turned into milk by the churn rates. */
-function milkOf(item) {
-  const cream = CHURN_COST.cream.bitAward;
-  const perUnit = {
-    bitAward: 1,
-    cream,
-    iceCream: CHURN_COST.iceCream.cream * cream + CHURN_COST.iceCream.bitAward,
-  };
-  return item.price * perUnit[item.currency];
-}
+// What each item was worth in milk when the refund ran, frozen in its SQL.
+// The catalog has been repriced since (2026-12-18: ice cream items moved to
+// cream), so the refund is checked against its own numbers, not today's.
+const FROZEN = Object.fromEntries([...REFUND_SQL.matchAll(/\('([a-z]+)', (\d+)\)/g)].map((m) => [m[1], Number(m[2])]));
+const milkOf = (item) => FROZEN[item.id];
 
 async function runRefund() {
   const { sql } = await import("drizzle-orm");
@@ -418,16 +399,18 @@ async function runRefund() {
 }
 
 describe("the furniture refund", () => {
-  it("froze every item's milk value as the catalog and churn rates give it", () => {
-    const frozen = Object.fromEntries([...REFUND_SQL.matchAll(/\('([a-z]+)', (\d+)\)/g)].map((m) => [m[1], Number(m[2])]));
+  it("froze a milk value for every item sold", () => {
     const sold = HOUSE_ITEMS.filter((i) => !i.starter);
-    assert.deepEqual(frozen, Object.fromEntries(sold.map((i) => [i.id, milkOf(i)])));
-    assert.equal(frozen.table, 20);
-    assert.equal(frozen.slide, 300);
+    assert.deepEqual(Object.keys(FROZEN).sort(), sold.map((i) => i.id).sort());
+    // milk 1:1, cream at 10 milk, ice cream at 5 cream + 10 milk (the old rates)
+    assert.equal(FROZEN.plant, 8);
+    assert.equal(FROZEN.table, 20);
+    assert.equal(FROZEN.pool, 240);
+    assert.equal(FROZEN.slide, 300);
   });
 
   it("gives the furniture back in milk, leaves only the fridge, and says how much", async () => {
-    const u = await richUser(5, { cream: 1, iceCream: 1 });
+    const u = await richUser(5, { cream: 1 });
     await furnish(u, [
       { uid: "a", itemId: "plant", x: 2, z: 2, rot: 0 },
       { uid: "b", itemId: "plant", x: 3, z: 2, rot: 0 },
@@ -442,8 +425,8 @@ describe("the furniture refund", () => {
     const owed = 2 * milkOf(getHouseItem("plant")) + milkOf(getHouseItem("table")) + milkOf(getHouseItem("pool"));
     assert.equal(owed, 8 + 8 + 20 + 240);
     const row = await userRow(u.id);
-    // only milk goes up: the cream and ice-cream in the wallet stay as they were
-    assert.deepEqual([row.bitAward, row.cream, row.iceCream], [5 + owed, 1, 1]);
+    // only milk goes up: the cream in the wallet stays as they were
+    assert.deepEqual([row.bitAward, row.cream], [5 + owed, 1]);
     const { house } = (await get(u)).body;
     assert.deepEqual(house.layout, [{ uid: "fridge", itemId: "fridge", x: 0, z: 0, rot: 0 }]);
     assert.equal(house.furnitureRefund, owed);

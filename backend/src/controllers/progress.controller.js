@@ -19,6 +19,7 @@ import {
   scoreQuizSubmissionAsync,
 } from "../helpers/storyLookup.js";
 import { awardCurrency } from "../helpers/awardCurrency.js";
+import { storyFinishedCream, streakWeekCream } from "../helpers/creamRewards.js";
 import { partitionVocabKeys } from "../helpers/vocabKeyCatalog.js";
 import { LEGACY_VOCAB_KEYS } from "../config/vocabKeys.js";
 import { spendCurrency } from "../helpers/spendCurrency.js";
@@ -306,8 +307,8 @@ export async function completeLevel(req, res) {
       correctAnswers,
       totalQuestions,
       storyMeta,
-      inTransaction: async (tx, { isCompleted: passed, firstPass }) => {
-        if (!passed) return { wallet: null, user: null, streak: null, bonus: null };
+      inTransaction: async (tx, { isCompleted: passed, firstPass, storyProgress: story }) => {
+        if (!passed) return { wallet: null, user: null, streak: null, bonus: null, cream: null };
 
         // ── Streak (Moscow day, see helpers/moscowDay.js) ─────────────────
         const user = await usersRepo.findById(userId, tx);
@@ -333,21 +334,32 @@ export async function completeLevel(req, res) {
         // limit. A part is learned once; it pays once.
         // A surprise sometimes doubles it, paid in the same UPDATE as the base.
         const extraAward = firstPass ? rollSurpriseBonus(QUIZ_PASS_BITAWARD) : 0;
-        const wallet = firstPass
-          ? await awardCurrency(userId, { bitAward: QUIZ_PASS_BITAWARD + extraAward }, tx)
-          : null;
+        // ── Cream: the story finished, a week of streak (config/currency.js CREAM_REWARDS)
+        const cream = {
+          storyFinished: storyFinishedCream({
+            firstPass,
+            completedParts: story?.completedParts,
+            totalParts: storyMeta.totalParts,
+          }),
+          streakWeek: streakWeekCream(user?.streakCurrent ?? 0, streak.current),
+        };
+        const creamTotal = cream.storyFinished + cream.streakWeek;
+        const milk = firstPass ? QUIZ_PASS_BITAWARD + extraAward : 0;
+        const wallet = milk || creamTotal ? await awardCurrency(userId, { bitAward: milk, cream: creamTotal }, tx) : null;
         const bonus = extraAward
           ? { kind: "surprise", currency: "bitAward", amount: extraAward }
           : null;
-        return { wallet, user, streak, bonus };
+        return { wallet, user, streak, bonus, cream: creamTotal ? cream : null };
       },
     });
 
     let wallet = null;
     let bonus = null;
+    let cream = null;
     if (isCompleted) {
       wallet = extra.wallet;
       bonus = extra.bonus ?? null;
+      cream = extra.cream ?? null;
 
       // ── Achievement check (a recompute, safe outside the transaction) ───
       const [questionsAnswered, uniqueStoriesCount] = await Promise.all([
@@ -374,6 +386,8 @@ export async function completeLevel(req, res) {
       },
       wallet,
       bonus,
+      // cream paid by this pass: { storyFinished, streakWeek }, or null
+      cream,
     });
   } catch (error) {
     console.error("Complete level error:", error);
@@ -933,7 +947,9 @@ export async function getWallet(req, res) {
   try {
     const wallet = await walletRepo.get(req.user._id);
     if (!wallet) return res.status(404).json({ message: "User not found" });
-    res.json({ wallet });
+    // the next milk and cream to go stale: { amount, expiresAt } or null each
+    const stale = await walletRepo.nextStale(req.user._id);
+    res.json({ wallet, staleSoon: { milk: stale.bitAward, cream: stale.cream } });
   } catch (error) {
     console.error("Get wallet error:", error);
     res.status(500).json({ message: "Server error" });

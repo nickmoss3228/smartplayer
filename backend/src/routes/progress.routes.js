@@ -1,6 +1,6 @@
 // routes/progress.routes.js
 import { Router } from "express";
-import { buyHouseItem, churn, drinkGlass, feed, getHouse, saveHouseLayout, stokeFire } from "../controllers/house.controller.js";
+import { buyHouseItem, churn, drinkGlass, eatIceCream, feed, getHouse, saveHouseLayout, stokeFire } from "../controllers/house.controller.js";
 import { buyWardrobeItem, getPenguin, setPenguinLook } from "../controllers/penguin.controller.js";
 import { authenticateToken, optionalAuth } from "../middleware/auth.js";
 import {
@@ -43,16 +43,6 @@ import {
 } from "../controllers/progress.controller.js";
 import { getVocabReview, submitVocabReview } from "../controllers/vocabReview.controller.js";
 import { getGapFill } from "../controllers/gapFill.controller.js";
-import {
-  getSchool,
-  getPlayerSchool,
-  getSchoolCatalog,
-  buyRoom,
-  paySchoolPayroll,
-  setSchoolLook,
-  buyExteriorStyle,
-  setSchoolName,
-} from "../controllers/school.controller.js";
 
 const router = Router();
 
@@ -92,18 +82,6 @@ router.post("/progress/room/purchase",             authenticateToken, purchaseIt
 router.post("/progress/room/equip",                authenticateToken, equipItem);
 router.patch("/progress/room/lights",               authenticateToken, toggleRoomLights);
 router.patch("/progress/room/placement",             authenticateToken, updateRoomPlacement);
-// Dream School. Registered before "/progress/:difficulty" below, which is a
-// catch-all that would otherwise swallow every one of these. Within the group,
-// "school/catalog" must precede "school/:userId" or Express matches the
-// literal path as a user id.
-router.get("/progress/school",                     authenticateToken, getSchool);
-router.get("/progress/school/catalog",             authenticateToken, getSchoolCatalog);
-router.get("/progress/school/:userId",             authenticateToken, getPlayerSchool);
-router.post("/progress/school/rooms",              authenticateToken, buyRoom);
-router.post("/progress/school/payroll",            authenticateToken, paySchoolPayroll);
-router.patch("/progress/school/look",              authenticateToken, setSchoolLook);
-router.post("/progress/school/exterior",          authenticateToken, buyExteriorStyle);
-router.patch("/progress/school/name",             authenticateToken, setSchoolName);
 
 // The penguin's house (also before the "/progress/:difficulty" catch-all).
 router.get("/progress/house",                      authenticateToken, getHouse);
@@ -111,6 +89,7 @@ router.post("/progress/house/items",               authenticateToken, buyHouseIt
 router.put("/progress/house/layout",               authenticateToken, saveHouseLayout);
 router.post("/progress/house/churn",               authenticateToken, churn);
 router.post("/progress/house/feed",                authenticateToken, feed);
+router.post("/progress/house/ice-cream",           authenticateToken, eatIceCream);
 router.post("/progress/house/drink",               authenticateToken, drinkGlass);
 router.post("/progress/house/fire",                authenticateToken, stokeFire);
 router.get("/progress/penguin",                    authenticateToken, getPenguin);

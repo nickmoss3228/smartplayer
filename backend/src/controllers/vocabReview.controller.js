@@ -15,7 +15,7 @@ import { awardCurrency } from "../helpers/awardCurrency.js";
 import {
   MASTERED_STAGE,
   REVIEW_SESSION_SIZE,
-  iceCreamsForMastered,
+  creamForMastered,
   reviewOutcome,
 } from "../helpers/vocabReview.js";
 
@@ -43,7 +43,7 @@ export async function getVocabReview(req, res) {
 const MAX_RESULTS = REVIEW_SESSION_SIZE * 2;
 
 // POST /progress/vocab-review  { results: [{ word, correct }] }
-//   → { reviewed, mastered, milk, iceCream, wallet, due, nextDueAt }
+//   → { reviewed, mastered, milk, cream, wallet, due, nextDueAt }
 export async function submitVocabReview(req, res) {
   try {
     const userId = req.user._id;
@@ -89,10 +89,10 @@ export async function submitVocabReview(req, res) {
         if (next.mastered) newlyMastered++;
       }
 
-      const iceCream = iceCreamsForMastered(masteredBefore, masteredBefore + newlyMastered);
+      const cream = creamForMastered(masteredBefore, masteredBefore + newlyMastered);
       const wallet =
-        (await awardCurrency(userId, { bitAward: milk, iceCream }, tx)) ?? (await walletRepo.get(userId, tx));
-      return { reviewed, mastered: newlyMastered, milk, iceCream, wallet };
+        (await awardCurrency(userId, { bitAward: milk, cream }, tx)) ?? (await walletRepo.get(userId, tx));
+      return { reviewed, mastered: newlyMastered, milk, cream, wallet };
     });
 
     const summary = await progressRepo.reviewSummary(userId, new Date());

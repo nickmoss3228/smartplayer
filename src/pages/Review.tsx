@@ -26,7 +26,7 @@ type Phase =
   | { name: "done"; result: VocabReviewResult };
 
 const MilkIcon = CURRENCIES[0].icon;
-const IceCreamIcon = CURRENCIES[2].icon;
+const CreamIcon = CURRENCIES[1].icon;
 const panel = "rounded-card border border-line bg-white p-4 sm:p-6";
 
 const Review: React.FC = () => {
@@ -161,10 +161,10 @@ const Review: React.FC = () => {
                   {t("review.milk", { count: result.milk })}
                 </li>
               )}
-              {result.iceCream > 0 && (
+              {result.cream > 0 && (
                 <li className="flex items-center gap-1.5 font-bold">
-                  <IceCreamIcon size={18} className={CURRENCIES[2].textClasses} aria-hidden="true" />
-                  {t("review.iceCream", { count: result.iceCream })}
+                  <CreamIcon size={18} className={CURRENCIES[1].textClasses} aria-hidden="true" />
+                  {t("review.cream", { count: result.cream })}
                 </li>
               )}
               <li>{t("review.mastered", { count: result.mastered })}</li>

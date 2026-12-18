@@ -18,13 +18,13 @@ const wear = (u, look) => api("PUT", "/api/progress/penguin/look", { token: u.to
 
 async function richUser(funds = {}) {
   const u = await registerUser();
-  await fundWallet(u.id, { bitAward: 500, cream: 50, iceCream: 50, ...funds });
+  await fundWallet(u.id, { bitAward: 500, cream: 50, ...funds });
   return u;
 }
 
 async function wallet(u) {
-  const { bitAward, cream, iceCream } = await userRow(u.id);
-  return { bitAward, cream, iceCream };
+  const { bitAward, cream } = await userRow(u.id);
+  return { bitAward, cream };
 }
 
 const price = (id) => getWardrobeItem(id).price;
@@ -51,7 +51,7 @@ describe("buying", () => {
     const u = await richUser();
     const res = await buy(u, { itemId: "beanie" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(await wallet(u), { bitAward: 500 - price("beanie"), cream: 50, iceCream: 50 });
+    assert.deepEqual(await wallet(u), { bitAward: 500 - price("beanie"), cream: 50 });
     assert.equal(res.body.wallet.bitAward, 500 - price("beanie"));
     assert.deepEqual(res.body.penguin.ownedItemIds, ["beanie"]);
     assert.equal(res.body.penguin.look.hat, "beanie");
@@ -61,16 +61,16 @@ describe("buying", () => {
     const u = await richUser();
     const res = await buy(u, { itemId: "sneakers" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 - price("sneakers"), iceCream: 50 });
+    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 - price("sneakers") });
     assert.deepEqual(res.body.penguin.ownedItemIds, ["sneakers"]);
     assert.equal(res.body.penguin.look.shoes, "sneakers");
   });
 
-  it("an ice-cream item charges only ice-cream and is worn", async () => {
+  it("a rare cream item charges only cream and is worn", async () => {
     const u = await richUser();
     const res = await buy(u, { itemId: "crown" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50, iceCream: 50 - price("crown") });
+    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 - price("crown") });
     assert.deepEqual(res.body.penguin.ownedItemIds, ["crown"]);
     assert.equal(res.body.penguin.look.hat, "crown");
   });
@@ -110,14 +110,14 @@ describe("buying", () => {
       const res = await buy(u, body);
       assert.equal(res.status, 400, JSON.stringify(body));
     }
-    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50, iceCream: 50 });
+    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 });
     assert.deepEqual((await get(u)).body.penguin.ownedItemIds, []);
   });
 
   it("a short balance is a 402 and nothing is charged", async () => {
-    const u = await richUser({ bitAward: price("beanie") - 1, cream: price("santa") - 1, iceCream: price("crown") - 1 });
+    const u = await richUser({ bitAward: price("beanie") - 1, cream: price("crown") - 1 });
     const before = await wallet(u);
-    for (const itemId of ["beanie", "santa", "crown"]) {
+    for (const itemId of ["beanie", "crown"]) {
       const res = await buy(u, { itemId });
       assert.equal(res.status, 402, `${itemId}: ${JSON.stringify(res.body)}`);
     }
@@ -128,7 +128,7 @@ describe("buying", () => {
   });
 
   it("another currency does not pay for it", async () => {
-    const u = await richUser({ bitAward: 1000, cream: 0, iceCream: 0 });
+    const u = await richUser({ bitAward: 1000, cream: 0 });
     const res = await buy(u, { itemId: "santa" });
     assert.equal(res.status, 402);
     assert.equal((await wallet(u)).bitAward, 1000);

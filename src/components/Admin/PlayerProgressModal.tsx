@@ -58,7 +58,7 @@ const PlayerProgressModal = ({ token, userId, onClose }: PlayerProgressModalProp
               <span className="text-gray-500">{data.email}</span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <div className="bg-gray-50 rounded-[3px] p-2 text-center">
                 <div className="font-bold text-black">{data.wallet.bitAward}</div>
                 <div className="text-xs text-gray-500">Milk</div>
@@ -66,10 +66,6 @@ const PlayerProgressModal = ({ token, userId, onClose }: PlayerProgressModalProp
               <div className="bg-gray-50 rounded-[3px] p-2 text-center">
                 <div className="font-bold text-black">{data.wallet.cream}</div>
                 <div className="text-xs text-gray-500">Cream</div>
-              </div>
-              <div className="bg-gray-50 rounded-[3px] p-2 text-center">
-                <div className="font-bold text-black">{data.wallet.iceCream}</div>
-                <div className="text-xs text-gray-500">Ice-cream</div>
               </div>
             </div>
 
