@@ -12,7 +12,21 @@ RUN apk add --no-cache python3 make g++
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-# ---------- Stage 2: runtime ----------
+# ---------- Stage 2: type check (the deploy's gate) ----------
+# `tsc --noEmit` over src/ (tsconfig.json). A type error fails this stage, so
+# the image is never built and the deploy stops before touching the server.
+# Dev dependencies are needed here for typescript and the @types packages;
+# --ignore-scripts skips bcrypt's native build, which a type check doesn't need.
+# Nothing from this stage reaches the final image except an empty marker file.
+FROM node:22-alpine AS typecheck
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY tsconfig.json ./
+COPY src ./src
+RUN npx tsc --noEmit && touch /typecheck-passed
+
+# ---------- Stage 3: runtime ----------
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production
@@ -20,6 +34,10 @@ ENV NODE_ENV=production
 # tini reaps zombies and forwards signals, so `docker compose stop` shuts the
 # app down cleanly instead of waiting out the 10s kill timeout.
 RUN apk add --no-cache tini
+
+# BuildKit only builds the stages the final image needs. This COPY is what
+# makes the type check one of them; without it the stage would be skipped.
+COPY --from=typecheck /typecheck-passed /tmp/typecheck-passed
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
