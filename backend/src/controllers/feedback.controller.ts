@@ -1,3 +1,4 @@
+import type { Request, Response } from "express";
 import { audit, isId } from "../db/index.js";
 
 // These were Mongoose schema validators (maxLength on models/Feedback.js), so a
@@ -15,15 +16,15 @@ const LIST_LIMIT = 500;
 // fragment, a full URL) is cut off, because a reset link carries its token
 // there and this column is read by admins.
 const MAX_PAGE = 200;
-export function cleanPage(page) {
+export function cleanPage(page: unknown) {
   if (typeof page !== "string") return null;
-  const path = page.trim().split(/[?#]/)[0];
+  const path = page.trim().split(/[?#]/)[0]!;
   if (!path.startsWith("/") || path.startsWith("//")) return null;
   return path.slice(0, MAX_PAGE);
 }
 
 // The admin tab keys rows on `_id`, as the Mongoose documents had it.
-const toJson = (row) => ({
+const toJson = (row: any) => ({
   _id: row.id,
   name: row.name,
   message: row.message,
@@ -32,7 +33,7 @@ const toJson = (row) => ({
   createdAt: row.createdAt,
 });
 
-export const createFeedback = async (req, res) => {
+export const createFeedback = async (req: Request, res: Response) => {
   try {
     const { name, message, page } = req.body;
     if (typeof name !== "string" || typeof message !== "string" || !name.trim() || !message.trim()) {
@@ -56,7 +57,7 @@ export const createFeedback = async (req, res) => {
   }
 };
 
-export const getAllFeedback = async (req, res) => {
+export const getAllFeedback = async (req: Request, res: Response) => {
   try {
     const { rows } = await audit.listFeedback(0, LIST_LIMIT);
     res.json({ success: true, feedback: rows.map(toJson) });
@@ -66,7 +67,7 @@ export const getAllFeedback = async (req, res) => {
   }
 };
 
-export const deleteFeedback = async (req, res) => {
+export const deleteFeedback = async (req: Request, res: Response) => {
   try {
     // A malformed id would be a query ERROR against a uuid column, not an empty
     // result, so it is answered here instead of reaching the database.

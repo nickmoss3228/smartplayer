@@ -1,4 +1,4 @@
-// controllers/penguin.controller.js
+// controllers/penguin.controller.ts
 //
 // The penguin's wardrobe (config/wardrobeCatalog.js): colours, hats, shoes and
 // clothes, every one bought in its own currency tier, then worn. The penguin
@@ -9,26 +9,30 @@
 // request, and it runs in one transaction that locks the wardrobe row, so an
 // item is paid for once. Wearing checks that everything worn is owned.
 
+import type { Response } from "express";
+import type { AuthedRequest } from "../types/express.js";
 import { db, penguin, wallet as walletRepo } from "../db/index.js";
+import type { Tx } from "../db/index.js";
+import type { UserPenguin } from "../db/schema.js";
 import { DEFAULT_PENGUIN_LOOK, getWardrobeItem, lookProblem, normalizeLook } from "../config/wardrobeCatalog.js";
 
-function serialize(row) {
+function serialize(row: Pick<UserPenguin, "look" | "ownedItemIds">) {
   return { look: normalizeLook(row.look, row.ownedItemIds), ownedItemIds: row.ownedItemIds };
 }
 
 /** The look to show for a learner, from their stored row (or none yet). */
-export function publicLook(row) {
+export function publicLook(row: Pick<UserPenguin, "look" | "ownedItemIds"> | null | undefined) {
   return row ? normalizeLook(row.look, row.ownedItemIds) : { ...DEFAULT_PENGUIN_LOOK };
 }
 
-async function open(userId, tx) {
-  const row = await penguin.loadForUpdate(userId, { ...DEFAULT_PENGUIN_LOOK }, tx);
+async function open(userId: string, tx: Tx) {
+  const row = await penguin.loadForUpdate(userId, { ...DEFAULT_PENGUIN_LOOK } as UserPenguin["look"], tx);
   const wallet = await walletRepo.get(userId, tx);
   return wallet ? { row, wallet } : null;
 }
 
 // GET /progress/penguin
-export async function getPenguin(req, res) {
+export async function getPenguin(req: AuthedRequest, res: Response) {
   try {
     const out = await db().transaction(async (tx) => {
       const o = await open(req.user._id, tx);
@@ -45,7 +49,7 @@ export async function getPenguin(req, res) {
 // POST /progress/penguin/items  { itemId, wear?: boolean }
 // Buys one item at the catalog price, in its own currency, and (by default)
 // puts it on straight away.
-export async function buyWardrobeItem(req, res) {
+export async function buyWardrobeItem(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { itemId, wear = true } = req.body ?? {};
@@ -59,8 +63,8 @@ export async function buyWardrobeItem(req, res) {
       if (!wallet) return { status: 402, body: { message: "Not enough yet", currency: item.currency, wallet: o.wallet } };
       const ownedItemIds = [...o.row.ownedItemIds, item.id];
       const look = wear === false ? normalizeLook(o.row.look, ownedItemIds) : { ...normalizeLook(o.row.look, ownedItemIds), [item.slot]: item.id };
-      await penguin.save(userId, { ownedItemIds, look }, tx);
-      return { status: 200, body: { penguin: serialize({ look, ownedItemIds }), wallet } };
+      await penguin.save(userId, { ownedItemIds, look: look as UserPenguin["look"] }, tx);
+      return { status: 200, body: { penguin: serialize({ look: look as UserPenguin["look"], ownedItemIds }), wallet } };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -71,7 +75,7 @@ export async function buyWardrobeItem(req, res) {
 
 // PUT /progress/penguin/look  { look: { color, hat, shoes, outfit } }
 // Dresses him in things he owns; a slot can be emptied (null), colour cannot.
-export async function setPenguinLook(req, res) {
+export async function setPenguinLook(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const out = await db().transaction(async (tx) => {
@@ -79,8 +83,8 @@ export async function setPenguinLook(req, res) {
       if (!o) return { status: 404, body: { message: "User not found" } };
       const checked = lookProblem(req.body?.look, o.row.ownedItemIds);
       if (typeof checked === "string") return { status: 400, body: { message: checked } };
-      await penguin.save(userId, { look: checked.look }, tx);
-      return { status: 200, body: { penguin: serialize({ look: checked.look, ownedItemIds: o.row.ownedItemIds }), wallet: o.wallet } };
+      await penguin.save(userId, { look: checked.look as UserPenguin["look"] }, tx);
+      return { status: 200, body: { penguin: serialize({ look: checked.look as UserPenguin["look"], ownedItemIds: o.row.ownedItemIds }), wallet: o.wallet } };
     });
     res.status(out.status).json(out.body);
   } catch (error) {

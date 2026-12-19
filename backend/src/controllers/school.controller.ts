@@ -1,4 +1,4 @@
-// controllers/school.controller.js
+// controllers/school.controller.ts
 //
 // "Dream School" — one growing isometric campus. See
 // docs/room-game-concept.md.
@@ -10,7 +10,11 @@
 // looks up what that room costs at the moment the request lands. A client
 // cannot name a price, a currency or a discount, because it never sends one.
 
+import type { Response } from "express";
+import type { AuthedRequest } from "../types/express.js";
 import { db, userDocs } from "../db/index.js";
+import type { ExteriorSlot } from "../config/schoolCatalog.js";
+import type { Currency as WalletCurrency } from "../db/repos/wallet.repo.js";
 import { spendFrom } from "../helpers/spendCurrency.js";
 import {
   SCHOOL_STAGES,
@@ -52,7 +56,7 @@ import {
 // because the client derives the level with the same levelFor the server does
 // and would otherwise compute a lower one for a migrated player. Picking fields
 // explicitly keeps anything else on the save off the wire.
-export function serializeSchool(school) {
+export function serializeSchool(school: any) {
   return {
     ownedRoomIds: knownRooms(school?.variantId, school?.ownedRoomIds),
     levelFloor: clampStage(school?.stage),
@@ -73,12 +77,12 @@ export function serializeSchool(school) {
 // the catalog no longer has are dropped, and a worn id that is unknown, in the
 // wrong slot or not owned falls back to that slot's free default — the look
 // the school had before, which is never wrong.
-function knownExterior(exterior) {
-  const owned = (Array.isArray(exterior?.owned) ? exterior.owned : []).filter((id) => {
+function knownExterior(exterior: any) {
+  const owned = (Array.isArray(exterior?.owned) ? exterior.owned : []).filter((id: string) => {
     const style = getExteriorStyle(id);
     return style && style.price > 0;
   });
-  const wear = (slot, id) => (typeof id === "string" && canWearStyle(owned, slot, id) ? id : DEFAULT_EXTERIOR[slot]);
+  const wear = (slot: ExteriorSlot, id: unknown) => (typeof id === "string" && canWearStyle(owned, slot, id as string) ? id : DEFAULT_EXTERIOR[slot]);
   return {
     owned,
     facadeId: wear("facade", exterior?.facadeId),
@@ -90,7 +94,7 @@ function knownExterior(exterior) {
 // What the client needs to draw the advisor and the Pay button. All derived,
 // which is why it is computed on the way out rather than stored: the client
 // runs the same three functions on the same date and gets the same answers.
-function serializePayroll(school) {
+function serializePayroll(school: any) {
   const variantId = knownVariant(school?.variantId);
   const rooms = knownRooms(variantId, school?.ownedRoomIds);
   const level = levelFor(rooms, clampStage(school?.stage));
@@ -99,23 +103,23 @@ function serializePayroll(school) {
     lastPaidAt: school?.payroll?.lastPaidAt ?? null,
     weeksOwed: weeks,
     morale: moraleFor(weeks),
-    due: payrollDue(getStage(level).teachers, rooms.length, weeks),
+    due: payrollDue(getStage(level)!.teachers, rooms.length, weeks),
   };
 }
 
 // A preset for a room the catalog no longer has, or naming a look that does not
 // exist, would be applied to nothing and never cleared — the player would see a
 // room they cannot reset. Both are dropped on the way out rather than trusted.
-function knownPresets(variantId, presets) {
+function knownPresets(variantId: any, presets: any) {
   const variant = knownVariant(variantId);
-  const out = {};
+  const out: Record<string, any> = {};
   for (const [roomId, preset] of Object.entries(presets ?? {})) {
     const spec = getRoomSpec(variant, roomId);
     if (!spec || !preset || typeof preset !== "object") continue;
     const allowed = customisable(spec.kind, spec.outdoor);
-    const kept = {};
+    const kept: Record<string, any> = {};
     for (const [field, lookup] of LOOK_FIELDS) {
-      const id = preset[field];
+      const id = (preset as any)[field];
       // Level 9 rather than the player's level: a look they had unlocked and
       // then somehow fell below should still render, and the write path is
       // where the unlock rule belongs.
@@ -131,7 +135,7 @@ function knownPresets(variantId, presets) {
 // An unknown variant id (a hand edit, or a floorplan removed from the catalog)
 // would render as nothing at all, so it is pinned to a real one rather than
 // trusted.
-function knownVariant(id) {
+function knownVariant(id: any) {
   return SCHOOL_VARIANTS.some((v) => v.id === id) ? id : DEFAULT_VARIANT_ID;
 }
 
@@ -141,7 +145,7 @@ function knownVariant(id) {
 // stand, even if their save predates them — and every bundle is completed, so
 // a player who bought reception before the forecourt came with it has the
 // forecourt too.
-function knownRooms(variantId, ids) {
+function knownRooms(variantId: any, ids: any) {
   const variant = knownVariant(variantId);
   const list = Array.isArray(ids) ? ids : [];
   const real = new Set(list.filter((id) => getRoomSpec(variant, id)));
@@ -151,7 +155,7 @@ function knownRooms(variantId, ids) {
 
 // A level floor out of range would unlock looks that do not exist, so it is
 // pinned rather than trusted.
-function clampStage(value) {
+function clampStage(value: any) {
   if (!Number.isInteger(value)) return STARTER_STAGE;
   return Math.min(MAX_STAGE, Math.max(STARTER_STAGE, value));
 }
@@ -176,7 +180,7 @@ function clampStage(value) {
  * both see an empty room list, and the late one's write of the starter rooms
  * could land on top of a room the other had just paid for.
  */
-async function ensureSchool(userId) {
+async function ensureSchool(userId: string) {
   return db().transaction(async (tx) => {
     const user = await userDocs.loadUser(userId, { lock: true }, tx);
     if (!user) return null;
@@ -222,7 +226,7 @@ async function ensureSchool(userId) {
  *
  * Returns the reloaded user, or null if there is no such id.
  */
-export async function resetSchool(userId) {
+export async function resetSchool(userId: string) {
   return db().transaction(async (tx) => {
     const user = await userDocs.loadUser(userId, { lock: true }, tx);
     if (!user) return null;
@@ -255,7 +259,7 @@ export async function resetSchool(userId) {
 }
 
 // GET /progress/school
-export async function getSchool(req, res) {
+export async function getSchool(req: AuthedRequest, res: Response) {
   try {
     const user = await ensureSchool(req.user._id);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -269,7 +273,7 @@ export async function getSchool(req, res) {
 // GET /progress/school/:userId
 // Read-only snapshot for visiting. No wallet: what another player can afford is
 // none of your business, and the old room-visit endpoint set that precedent.
-export async function getPlayerSchool(req, res) {
+export async function getPlayerSchool(req: AuthedRequest, res: Response) {
   try {
     const user = await userDocs.loadUser(req.params.userId);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -288,7 +292,7 @@ export async function getPlayerSchool(req, res) {
 // The whole economy. The body names a room and nothing else; the price, the
 // currency and whether the room may be bought at all are all read from the
 // catalog here.
-export async function buyRoom(req, res) {
+export async function buyRoom(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const roomId = typeof req.body?.roomId === "string" ? req.body.roomId : null;
@@ -328,7 +332,7 @@ export async function buyRoom(req, res) {
         return { status: 400, body: { message: "That comes with another room" } };
       }
 
-      const wallet = await spendFrom(userId, spec.currency, spec.price, tx);
+      const wallet = await spendFrom(userId, spec.currency as WalletCurrency, spec.price, tx);
       if (!wallet) {
         return { status: 400, body: { message: "Not enough coins yet" } };
       }
@@ -357,7 +361,7 @@ export async function buyRoom(req, res) {
 // Nothing happens if you do not call this. Morale falls, the school gets
 // quieter, and that is the entire consequence — no room closes and nothing is
 // taken away. See the payroll section of the catalog.
-export async function paySchoolPayroll(req, res) {
+export async function paySchoolPayroll(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     if (!(await ensureSchool(userId))) {
@@ -380,7 +384,7 @@ export async function paySchoolPayroll(req, res) {
         return { status: 400, body: { message: "Nothing is owed yet" } };
       }
 
-      const due = payrollDue(getStage(level).teachers, rooms.length, weeks);
+      const due = payrollDue(getStage(level)!.teachers, rooms.length, weeks);
       const wallet = await spendFrom(userId, "bitAward", due, tx);
       if (!wallet) {
         return { status: 400, body: { message: "Not enough coins yet" } };
@@ -415,7 +419,7 @@ export async function paySchoolPayroll(req, res) {
 // that had been given its own wallpaper gets the new one too. Without it, a
 // school-wide change skips every room that has its own look, which is exactly
 // what made the old palette drawer look as if it had done nothing.
-export async function setSchoolLook(req, res) {
+export async function setSchoolLook(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { roomId } = req.body ?? {};
@@ -456,7 +460,7 @@ export async function setSchoolLook(req, res) {
       // The outside: facade, roof and trim. School-wide only (a room has no
       // outside of its own), and only a style that is free or already bought.
       const EXTERIOR_FIELDS = { facadeId: "facade", roofId: "roof", trimId: "trim" };
-      const wearing = {};
+      const wearing: Record<string, any> = {};
       for (const [field, slot] of Object.entries(EXTERIOR_FIELDS)) {
         const value = req.body?.[field];
         if (value === undefined) continue;
@@ -470,8 +474,8 @@ export async function setSchoolLook(req, res) {
         wearing[field] = value;
       }
 
-      const set = {};
-      const clear = [];
+      const set: Record<string, any> = {};
+      const clear: string[] = [];
       for (const [field, lookup] of LOOK_FIELDS) {
         const value = req.body?.[field];
         if (value === undefined) continue;
@@ -497,12 +501,12 @@ export async function setSchoolLook(req, res) {
       }
 
       if (roomId === undefined) {
-        let presets = user.school.presets ?? {};
+        let presets: Record<string, any> = user.school.presets ?? {};
         if (everywhere && Object.keys(set).length) {
           // Sparse, as ever: a room left with nothing of its own is dropped.
           presets = {};
           for (const [id, preset] of Object.entries(user.school.presets ?? {})) {
-            const kept = { ...preset };
+            const kept = { ...(preset as any) };
             for (const field of Object.keys(set)) delete kept[field];
             if (Object.keys(kept).length) presets[id] = kept;
           }
@@ -540,7 +544,7 @@ export async function setSchoolLook(req, res) {
 // Buys a facade, a roof or a trim, and puts it on. Like a room: the body names
 // the style and nothing else, and the price is read from the catalog here.
 // Bought once, kept for good — changing back to it later is free.
-export async function buyExteriorStyle(req, res) {
+export async function buyExteriorStyle(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const styleId = typeof req.body?.styleId === "string" ? req.body.styleId : null;
@@ -564,7 +568,7 @@ export async function buyExteriorStyle(req, res) {
       if (exterior.owned.includes(styleId)) {
         return { status: 409, body: { message: "You already have that" } };
       }
-      const wallet = await spendFrom(userId, style.currency, style.price, tx);
+      const wallet = await spendFrom(userId, style.currency as WalletCurrency, style.price, tx);
       if (!wallet) return { status: 400, body: { message: "Not enough coins yet" } };
 
       user.school = {
@@ -590,7 +594,7 @@ export async function buyExteriorStyle(req, res) {
 //
 // The name on the sign over the gate. Free, and seen by every visitor, which is
 // why it goes through cleanSchoolName rather than being stored as sent.
-export async function setSchoolName(req, res) {
+export async function setSchoolName(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const raw = req.body?.name;
@@ -620,7 +624,7 @@ export async function setSchoolName(req, res) {
 // lets a future client drop its copy entirely. These are the numbers actually
 // charged, and — unlike before rooms became purchasable — the geometry too,
 // because a build view has to draw a room the player does not own yet.
-export async function getSchoolCatalog(_req, res) {
+export async function getSchoolCatalog(_req: AuthedRequest, res: Response) {
   res.json({
     stages: SCHOOL_STAGES,
     variants: SCHOOL_VARIANTS,

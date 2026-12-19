@@ -1,4 +1,4 @@
-// controllers/house.controller.js
+// controllers/house.controller.ts
 //
 // The penguin's house: a room the learner furnishes with milk (the bitAward
 // balance, 1 = a glass), and a fridge the penguin drinks from every day.
@@ -11,13 +11,17 @@
 // by id, before and after.
 
 import { randomBytes } from "node:crypto";
+import type { Response } from "express";
+import type { AuthedRequest } from "../types/express.js";
 import { db, house, wallet as walletRepo } from "../db/index.js";
+import type { Tx } from "../db/index.js";
+import type { HouseEntry, UserHouse } from "../db/schema.js";
 import { FIRE, getHouseItem, layoutProblem, starterLayout } from "../config/houseCatalog.js";
 import { addDays, daysBetween, daysOfMilk, drinkPlan, fedAfterFeeding } from "../helpers/penguinDrink.js";
 import { moscowDay } from "../helpers/moscowDay.js";
 import { CHURN_COST, FEED_DAYS, ICE_CREAM } from "../config/currency.js";
 
-function serializeHouse(row, wallet, hungry, stale) {
+function serializeHouse(row: UserHouse, wallet: any, hungry: boolean, stale: any) {
   // days already paid for ahead (cream and ice cream feed him days in advance),
   // then the days the milk in the fridge covers
   const ahead = Math.max(0, daysBetween(moscowDay(), row.fedThrough));
@@ -33,7 +37,7 @@ function serializeHouse(row, wallet, hungry, stale) {
     // he ate an ice cream today, and is happy for it
     treat: row.treatDay === moscowDay(),
     // the fireplace: warm while it has milk to burn, through warmThrough
-    warm: Boolean(row.warmThrough) && row.warmThrough >= moscowDay(),
+    warm: Boolean(row.warmThrough) && row.warmThrough! >= moscowDay(),
     warmThrough: row.warmThrough ?? null,
     // milk given back for the old house's furniture (migration 0016), 0 if none
     furnitureRefund: row.furnitureRefund ?? 0,
@@ -41,7 +45,7 @@ function serializeHouse(row, wallet, hungry, stale) {
 }
 
 /** Lock the house (making it on first use) and let the penguin drink what he is owed. */
-async function openHouse(userId, tx) {
+async function openHouse(userId: string, tx: Tx) {
   const today = moscowDay();
   const row = await house.loadForUpdate(userId, { layout: starterLayout(), fedThrough: today }, tx);
   let wallet = await walletRepo.get(userId, tx);
@@ -56,14 +60,14 @@ async function openHouse(userId, tx) {
 }
 
 /** The house as the client gets it, with what goes stale next read inside the same transaction. */
-async function houseBody(userId, row, wallet, hungry, tx) {
+async function houseBody(userId: string, row: UserHouse, wallet: any, hungry: boolean, tx: Tx) {
   const stale = await walletRepo.nextStale(userId, tx);
   return { house: serializeHouse(row, wallet, hungry, stale), wallet };
 }
 
 const newUid = () => randomBytes(6).toString("hex");
 
-export async function getHouse(req, res) {
+export async function getHouse(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const out = await db().transaction(async (tx) => {
@@ -84,7 +88,7 @@ export async function getHouse(req, res) {
 // is charged nothing. FURNITURE_SHOP_OPEN brings the code below back.
 const FURNITURE_SHOP_OPEN = false;
 
-export async function buyHouseItem(req, res) {
+export async function buyHouseItem(req: AuthedRequest, res: Response) {
   if (!FURNITURE_SHOP_OPEN) return res.status(410).json({ message: "The furniture shop is closed" });
   try {
     const userId = req.user._id;
@@ -112,13 +116,13 @@ export async function buyHouseItem(req, res) {
 }
 
 /** The same things (uid -> itemId) in both layouts: a save may move and turn, not add, drop or swap. */
-function sameThings(before, after) {
+function sameThings(before: HouseEntry[], after: any) {
   if (!Array.isArray(after) || before.length !== after.length) return false;
   const was = new Map(before.map((e) => [e.uid, e.itemId]));
   return after.every((e) => e && was.get(e.uid) === e.itemId);
 }
 
-export async function saveHouseLayout(req, res) {
+export async function saveHouseLayout(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const next = req.body?.layout;
@@ -127,7 +131,7 @@ export async function saveHouseLayout(req, res) {
       if (!open) return { status: 404, body: { message: "User not found" } };
       if (!sameThings(open.row.layout, next)) return { status: 400, body: { message: "Only moves are allowed" } };
       // keep only the known fields, so nothing else rides along into the stored document
-      const layout = next.map(({ uid, itemId, x, z, rot }) => ({ uid, itemId, x, z, rot }));
+      const layout = next.map(({ uid, itemId, x, z, rot }: HouseEntry) => ({ uid, itemId, x, z, rot }));
       if (layoutProblem(layout)) return { status: 400, body: { message: "That layout does not fit" } };
       await house.save(userId, { layout }, tx);
       open.row.layout = layout;
@@ -144,11 +148,11 @@ export async function saveHouseLayout(req, res) {
 // Churns one cream out of milk (config/currency.js CHURN_COST), oldest milk
 // first, as one guarded write, so a short balance declines cleanly. The cream
 // is a fresh bottle with its own 30 days.
-export async function churn(req, res) {
+export async function churn(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { to } = req.body ?? {};
-    const cost = typeof to === "string" && Object.hasOwn(CHURN_COST, to) ? CHURN_COST[to] : null;
+    const cost = typeof to === "string" && Object.hasOwn(CHURN_COST, to) ? CHURN_COST[to as "cream"] : null;
     if (!cost) return res.status(400).json({ message: "to must be cream" });
     const out = await db().transaction(async (tx) => {
       const open = await openHouse(userId, tx);
@@ -168,7 +172,7 @@ export async function churn(req, res) {
 // Feeds him a bottle of cream: 3 more days fed (FEED_DAYS), counted on from
 // the last day he is fed through. Milk is not fed by hand: he drinks it from
 // the fridge every day on his own. Ice cream has its own action below.
-export async function feed(req, res) {
+export async function feed(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { currency } = req.body ?? {};
@@ -178,7 +182,7 @@ export async function feed(req, res) {
       if (!open) return { status: 404, body: { message: "User not found" } };
       const wallet = await walletRepo.spendFrom(userId, currency, 1, tx);
       if (!wallet) return { status: 402, body: { message: "Not enough to feed", wallet: open.wallet } };
-      const fedThrough = fedAfterFeeding(open.row.fedThrough, moscowDay(), FEED_DAYS[currency]);
+      const fedThrough = fedAfterFeeding(open.row.fedThrough, moscowDay(), FEED_DAYS[currency as "cream"]);
       await house.save(userId, { fedThrough }, tx);
       open.row.fedThrough = fedThrough;
       return { status: 200, body: await houseBody(userId, open.row, wallet, false, tx) };
@@ -194,13 +198,13 @@ export async function feed(req, res) {
 // Churns ONE ice cream out of cream (config/currency.js ICE_CREAM) and he eats
 // it on the spot: fed ICE_CREAM.feedDays more days, and happy today
 // (treatDay). Nothing is kept: there is no ice cream balance.
-export async function eatIceCream(req, res) {
+export async function eatIceCream(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const out = await db().transaction(async (tx) => {
       const open = await openHouse(userId, tx);
       if (!open) return { status: 404, body: { message: "User not found" } };
-      const [[currency, amount]] = Object.entries(ICE_CREAM.cost);
+      const [[currency, amount]] = Object.entries(ICE_CREAM.cost) as [["cream", number]];
       const wallet = await walletRepo.spendFrom(userId, currency, amount, tx);
       if (!wallet) return { status: 402, body: { message: "Not enough cream", wallet: open.wallet } };
       const today = moscowDay();
@@ -223,7 +227,7 @@ export async function eatIceCream(req, res) {
 // down by one, and it is a day's milk drunk early: he is fed one more day
 // ahead, so the days the milk lasts stay the same. An empty fridge is a 402
 // and charges nothing.
-export async function drinkGlass(req, res) {
+export async function drinkGlass(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const out = await db().transaction(async (tx) => {
@@ -247,7 +251,7 @@ export async function drinkGlass(req, res) {
 // Stokes the fireplace: it burns FIRE.fuel glasses of milk and keeps the house
 // warm FIRE.days more days, counted on from today or from the day it would have
 // gone out, whichever is later. Needs a fireplace in the house.
-export async function stokeFire(req, res) {
+export async function stokeFire(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const out = await db().transaction(async (tx) => {
