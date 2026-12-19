@@ -20,3 +20,7 @@ backend
 audioData.tsx
 audioDataHard.tsx
 audioDataMedium.tsx
+
+# The API contract (backend/src/api) is the one part of the backend the
+# frontend compiles against: type-only imports through the @api/* alias.
+!backend/src/api

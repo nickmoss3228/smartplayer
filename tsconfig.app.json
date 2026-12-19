@@ -7,6 +7,13 @@
     "module": "ESNext",
     "skipLibCheck": true,
 
+    /* The API contract: backend/src/api, the zod schemas the backend validates
+       with. Import TYPES only (`import type { Wallet } from "@api/wallet"`):
+       there is deliberately no Vite alias, so a value import fails the build
+       instead of shipping zod to the browser. The frontend Docker build sees
+       this one folder of backend/ through an exception in .dockerignore. */
+    "paths": { "@api/*": ["./backend/src/api/*"] },
+
     /* Bundler mode */
     "moduleResolution": "bundler",
     /* Time markers are authored in the Story Builder and pulled back into the
