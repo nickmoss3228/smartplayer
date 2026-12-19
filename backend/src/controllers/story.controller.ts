@@ -1,4 +1,4 @@
-// controllers/story.controller.js
+// controllers/story.controller.ts
 // Admin Story Builder (create/edit/publish DB-backed stories) plus the one
 // public endpoint the player fetches a published story from. See
 // helpers/storyLookup.js for how DB stories are merged with the legacy
@@ -9,7 +9,10 @@
 // find/mutate/save() these handlers were written around, with the lock added so
 // two Builder tabs saving different parts cannot overwrite each other.
 import crypto from "node:crypto";
+import type { Request, Response } from "express";
 import { stories as storiesRepo, progress as progressRepo } from "../db/index.js";
+import type { StoryJson, StoryMutationResult } from "../db/repos/stories.repo.js";
+import type { StoryDifficulty } from "../config/storyRegistry.js";
 import { restoreMarkersIntoParts } from "../helpers/markerRestore.js";
 import { uploadBuffer } from "../helpers/uploadToStorage.js";
 import { storyRegistry } from "../config/storyRegistry.js";
@@ -26,32 +29,45 @@ import { signAudioUrl } from "../helpers/signedAudio.js";
 import { makeSlowCopies, SlowCopyError } from "../services/slowCopies.js";
 import { buildTextShape, cleanTranscript, describeMatches, markWords } from "../helpers/textShape.js";
 
+// The story as mutateStory hands it to a mutation: parts always present.
+type StoryDoc = Parameters<Parameters<typeof storiesRepo.mutateStory>[1]>[0];
+type PartDoc = StoryDoc["parts"][number];
+// What every handler's `{ halt }` carries; mutateStory types it as unknown.
+type Halt = { status: number; body: unknown };
+
 const MAX_PARTS = 20;
 const MAX_QUIZ_QUESTIONS = 10;
 
 // Keeps only the two locales the app ships and coerces to strings, so a
 // malformed payload cannot write arbitrary keys into the story.
-function sanitizeLocalized(localized) {
-  const pick = (obj) => ({
+function sanitizeLocalized(localized: any) {
+  const pick = (obj: any) => ({
     en: typeof obj?.en === "string" ? obj.en.trim() : "",
     ru: typeof obj?.ru === "string" ? obj.ru.trim() : "",
   });
   return { title: pick(localized?.title), description: pick(localized?.description) };
 }
 
-function buildEmptyParts(totalParts) {
+function buildEmptyParts(totalParts: number) {
   return Array.from({ length: totalParts }, (_, i) => ({ partNumber: i + 1 }));
 }
 
 /** Answer a mutateStory result: 404 for no story, the halt's own response, or `onSaved`. */
-function sendMutation(res, result, onSaved) {
+function sendMutation(
+  res: Response,
+  result: { story: StoryJson } | { halt: unknown } | null,
+  onSaved: (story: StoryJson) => unknown,
+) {
   if (!result) return res.status(404).json({ error: "Story not found." });
-  if ("halt" in result) return res.status(result.halt.status).json(result.halt.body);
+  if ("halt" in result) return res.status((result.halt as Halt).status).json((result.halt as Halt).body);
   return onSaved(result.story);
 }
 
 /** mutateStory scoped to one part, refusing with 404 when the part is missing. */
-function mutatePart(req, apply) {
+function mutatePart(
+  req: Request,
+  apply: (part: PartDoc, story: StoryDoc) => StoryMutationResult | Promise<StoryMutationResult>,
+) {
   const partNumber = Number(req.params.partNumber);
   return storiesRepo.mutateStory(req.params.id, (story) => {
     const part = story.parts.find((p) => p.partNumber === partNumber);
@@ -60,13 +76,13 @@ function mutatePart(req, apply) {
   });
 }
 
-const savedPart = (story, req) =>
-  story.parts.find((p) => p.partNumber === Number(req.params.partNumber));
+const savedPart = (story: StoryJson, req: Request) =>
+  story.parts!.find((p) => p.partNumber === Number(req.params.partNumber));
 
 // ─── Admin: create/list/fetch/delete ───────────────────────────────────────
 
 // POST /api/admin/stories
-export async function createStory(req, res) {
+export async function createStory(req: Request, res: Response) {
   try {
     const { difficulty, storyId, storyName, description, characterIcon, localized, totalParts } = req.body;
 
@@ -86,7 +102,7 @@ export async function createStory(req, res) {
       return res.status(409).json({ error: "A story with that id already exists for this difficulty." });
     }
 
-    const staticMeta = (storyRegistry[difficulty] ?? []).find((s) => s.storyId === storyId.trim());
+    const staticMeta = (storyRegistry[difficulty as StoryDifficulty] ?? []).find((s) => s.storyId === storyId.trim());
     if (staticMeta) {
       return res.status(409).json({
         error: "This id belongs to a built-in story — use Import instead of creating a new one.",
@@ -125,8 +141,8 @@ export async function createStory(req, res) {
 // INCLUDING correctAnswer (unlike the public quiz endpoints). Used solely by
 // the frontend's "Import built-in stories" flow to assemble a full import
 // payload, since the frontend never otherwise sees the answer key.
-export async function getStaticQuizSource(req, res) {
-  const { difficulty, storyId } = req.params;
+export async function getStaticQuizSource(req: Request, res: Response) {
+  const { difficulty, storyId } = req.params as { difficulty: string; storyId: string };
   // getQuizPartsForImport, not a raw quizData slice: audio paths are stored
   // bucket-relative and only become URLs for THIS environment when resolved.
   res.json({ parts: getQuizPartsForImport(difficulty, storyId) });
@@ -138,7 +154,7 @@ export async function getStaticQuizSource(req, res) {
 // into a new story. Always created as a draft (published: false) so it can't
 // affect players until the admin reviews it and explicitly publishes — unlike
 // createStory, matching a static storyId is expected here, not rejected.
-export async function importStory(req, res) {
+export async function importStory(req: Request, res: Response) {
   try {
     const { difficulty, storyId, storyName, description, characterIcon, category, coverUrl, localized, totalParts, parts } = req.body;
 
@@ -217,7 +233,7 @@ export async function importStory(req, res) {
 }
 
 // GET /api/admin/stories?difficulty=
-export async function listStories(req, res) {
+export async function listStories(req: Request, res: Response) {
   try {
     const { difficulty } = req.query;
     const stories = await storiesRepo.listStoryJson({
@@ -231,7 +247,7 @@ export async function listStories(req, res) {
 }
 
 // GET /api/admin/stories/:id
-export async function getStory(req, res) {
+export async function getStory(req: Request, res: Response) {
   try {
     const story = await storiesRepo.loadStoryJson(req.params.id);
     if (!story) return res.status(404).json({ error: "Story not found." });
@@ -247,7 +263,7 @@ export async function getStory(req, res) {
 // those are identity/structural fields tied to lookups (storyLookup.js),
 // public URLs, and the static-registry collision check; changing them after
 // creation would orphan progress/quiz data keyed by the old values.
-export async function updateStoryMeta(req, res) {
+export async function updateStoryMeta(req: Request, res: Response) {
   try {
     const {
       storyName,
@@ -324,14 +340,14 @@ export async function updateStoryMeta(req, res) {
 
 // POST /api/admin/stories/:id/parts — appends one empty part (e.g. a "part
 // 3" alongside an existing "part 1"/"part 2") and bumps totalParts to match.
-export async function addPart(req, res) {
+export async function addPart(req: Request, res: Response) {
   try {
     const result = await storiesRepo.mutateStory(req.params.id, (story) => {
       if (story.parts.length >= MAX_PARTS) {
         return { halt: { status: 400, body: { error: `A story can have at most ${MAX_PARTS} parts.` } } };
       }
       const nextPartNumber = story.parts.reduce((max, p) => Math.max(max, p.partNumber), 0) + 1;
-      story.parts.push({ partNumber: nextPartNumber });
+      story.parts.push({ partNumber: nextPartNumber } as PartDoc);
       story.totalParts = story.parts.length;
     });
 
@@ -344,7 +360,7 @@ export async function addPart(req, res) {
 }
 
 // DELETE /api/admin/stories/:id
-export async function deleteStory(req, res) {
+export async function deleteStory(req: Request, res: Response) {
   try {
     // Snapshot the markers before the story goes. saveMarkers already mirrors
     // them as they're placed, so this is a backstop — it rescues markers saved
@@ -354,7 +370,7 @@ export async function deleteStory(req, res) {
     if (story) {
       for (const part of story.parts ?? []) {
         if (part.timeMarkers?.length) {
-          await storiesRepo.rememberMarkers(story.difficulty, story.storyId, part.partNumber, part.timeMarkers);
+          await storiesRepo.rememberMarkers(story.difficulty as StoryDifficulty, story.storyId, part.partNumber, part.timeMarkers);
         }
       }
       await storiesRepo.remove(story._id);
@@ -373,7 +389,7 @@ export async function deleteStory(req, res) {
 // needs a real extension rather than the hardcoded .mp3 the others use. The
 // object's Content-Type is set from the upload either way; the extension keeps
 // the bucket browsable and the key deterministic per format.
-const COMIC_EXTENSIONS = {
+const COMIC_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
@@ -416,7 +432,7 @@ const IMAGE_KINDS = new Set(["comic", "intro", "vocabImage", "phrasalImage", "pi
 /** The upload kinds named after one word, so they need its audioKey. */
 const WORD_KINDS = new Set(["vocab", "phrasal", "vocabImage", "phrasalImage"]);
 
-function assetKeyFor(story, partNumber, kind, extra) {
+function assetKeyFor(story: StoryJson, partNumber: number, kind: string, extra: any) {
   const base = `stories/${story.difficulty}/${story.storyId}/${partNumber}`;
   switch (kind) {
     case "audio":
@@ -450,18 +466,18 @@ function assetKeyFor(story, partNumber, kind, extra) {
 }
 
 // POST /api/admin/stories/:id/parts/:partNumber/upload?kind=audio|comic|intro|vocab|phrasal|vocabImage|phrasalImage|pictureSheet|quizFast|quizSlow|help[&audioKey=][&index=]
-export async function uploadPartAsset(req, res) {
+export async function uploadPartAsset(req: Request, res: Response) {
   try {
     const story = await storiesRepo.loadStoryJson(req.params.id);
     if (!story) return res.status(404).json({ error: "Story not found." });
 
     const partNumber = Number(req.params.partNumber);
-    const part = story.parts.find((p) => p.partNumber === partNumber);
+    const part = story.parts!.find((p) => p.partNumber === partNumber);
     if (!part) return res.status(404).json({ error: "Part not found." });
 
     if (!req.file) return res.status(400).json({ error: "No file uploaded." });
 
-    const { kind, audioKey, index } = req.query;
+    const { kind, audioKey, index } = req.query as Record<string, any>;
     if (!UPLOAD_KINDS.has(kind)) {
       return res.status(400).json({ error: "Invalid kind." });
     }
@@ -550,7 +566,7 @@ export async function uploadPartAsset(req, res) {
 // POST /api/admin/stories/:id/cover   (multipart, field "file")
 // The card art in the story list. Story-level rather than per-part, so it does
 // not go through assetKeyFor — the key has no part number in it.
-export async function uploadStoryCover(req, res) {
+export async function uploadStoryCover(req: Request, res: Response) {
   try {
     const story = await storiesRepo.loadStoryJson(req.params.id);
     if (!story) return res.status(404).json({ error: "Story not found." });
@@ -581,7 +597,7 @@ export async function uploadStoryCover(req, res) {
 // Clears the field only; the object is left in the bucket. Nothing else can
 // reach that key, and a re-upload overwrites it, so deleting buys nothing and
 // risks removing art a rolled-back story still points at.
-export async function clearStoryCover(req, res) {
+export async function clearStoryCover(req: Request, res: Response) {
   try {
     const result = await storiesRepo.mutateStory(req.params.id, (story) => {
       story.coverUrl = null;
@@ -606,7 +622,7 @@ const CAST_LIMITS = { members: storiesRepo.CAST_MAX_MEMBERS, name: 40, role: 80,
  * Refuses a malformed cast with a message naming the member and the field.
  * Trimming and the stored shape are normalizeCast's job.
  */
-function validateCast(cast, totalParts) {
+function validateCast(cast: any, totalParts: number) {
   if (!Array.isArray(cast)) return "cast must be a list";
   if (cast.length > CAST_LIMITS.members) return `at most ${CAST_LIMITS.members} characters`;
 
@@ -622,7 +638,7 @@ function validateCast(cast, totalParts) {
     if (keys.has(key)) return `${at}: key "${key}" is used twice`;
     keys.add(key);
 
-    for (const [field, max] of [["name", CAST_LIMITS.name], ["role", CAST_LIMITS.role], ["bio", CAST_LIMITS.bio]]) {
+    for (const [field, max] of [["name", CAST_LIMITS.name], ["role", CAST_LIMITS.role], ["bio", CAST_LIMITS.bio]] as [string, number][]) {
       const value = member[field];
       if (value === undefined && field !== "name") continue;
       if (!value || typeof value !== "object") return `${at}: ${field} must be { en, ru }`;
@@ -655,7 +671,7 @@ function validateCast(cast, totalParts) {
 // PUT /api/admin/stories/:id/cast  { cast: CastMember[] }
 // Replaced whole — the Builder panel always sends the full list, in order.
 // An empty list clears it.
-export async function saveCast(req, res) {
+export async function saveCast(req: Request, res: Response) {
   try {
     const cast = req.body?.cast;
     if (cast === undefined) return res.status(400).json({ error: "cast is required ([] clears it)." });
@@ -678,7 +694,7 @@ export async function saveCast(req, res) {
 // Builder puts the URL on the character and saves the list with PUT …/cast,
 // the same two steps the part intro image takes — so a portrait uploaded for a
 // character that is then deleted before saving changes nothing a student sees.
-export async function uploadCastPortrait(req, res) {
+export async function uploadCastPortrait(req: Request, res: Response) {
   try {
     // Refusals first, before the story or the bucket are touched.
     const key = String(req.params.key ?? "").toLowerCase();
@@ -708,7 +724,7 @@ export async function uploadCastPortrait(req, res) {
 
 // ─── Admin: per-part content ────────────────────────────────────────────────
 
-function validateMarkerList(list) {
+function validateMarkerList(list: any) {
   if (!Array.isArray(list)) return "must be an array";
   if (list.some((m) => typeof m?.time !== "number" || !Number.isFinite(m.time))) {
     return "every marker needs a numeric time";
@@ -717,7 +733,7 @@ function validateMarkerList(list) {
 }
 
 // PATCH /api/admin/stories/:id/parts/:partNumber/markers  { timeMarkers, audioUrl? }
-export async function saveMarkers(req, res) {
+export async function saveMarkers(req: Request, res: Response) {
   try {
     const { timeMarkers, audioUrl } = req.body;
     if (validateMarkerList(timeMarkers)) {
@@ -739,7 +755,7 @@ export async function saveMarkers(req, res) {
       // Mirror into the durable copy, so deleting this story to re-import it
       // doesn't throw the markers away. Keyed by story identity, not by row id
       // — see the part_markers table.
-      await storiesRepo.rememberMarkers(story.difficulty, story.storyId, Number(req.params.partNumber), sorted);
+      await storiesRepo.rememberMarkers(story.difficulty as StoryDifficulty, story.storyId, Number(req.params.partNumber), sorted);
       res.json({ part: savedPart(story, req) });
     });
   } catch (error) {
@@ -759,7 +775,7 @@ const IMAGE_URL_PATTERN = /^(https:\/\/|\/(?!\/))[^\u0000-\u001f]{1,2048}$/;
  * area. A little slack past 1 for float sums (0.1 + 0.9 is 1.0000000000000002);
  * the repo clamps it.
  */
-function validateBox(box, field) {
+function validateBox(box: any, field: string) {
   if (!box || typeof box !== "object") return `${field} must be { x, y, w, h }`;
   const { x, y, w, h } = box;
   if (![x, y, w, h].every((n) => typeof n === "number" && Number.isFinite(n))) {
@@ -771,7 +787,7 @@ function validateBox(box, field) {
   return null;
 }
 
-function validateVocabImage(image, word) {
+function validateVocabImage(image: any, word: string) {
   if (image === undefined || image === null) return null;
   if (typeof image !== "object" || Array.isArray(image)) return `the picture for "${word}" must be an object`;
   if (typeof image.url !== "string" || !IMAGE_URL_PATTERN.test(image.url.trim())) {
@@ -786,7 +802,7 @@ function validateVocabImage(image, word) {
   return null;
 }
 
-function validateVocabList(list) {
+function validateVocabList(list: any) {
   if (!Array.isArray(list)) return "must be an array";
   const keys = list.map((w) => w.audioKey?.toLowerCase());
   if (keys.some((k) => !k)) return "every entry needs an audioKey";
@@ -800,7 +816,7 @@ function validateVocabList(list) {
 }
 
 // PUT /api/admin/stories/:id/parts/:partNumber/vocabulary  { vocabulary }
-export async function saveVocabulary(req, res) {
+export async function saveVocabulary(req: Request, res: Response) {
   try {
     const error = validateVocabList(req.body.vocabulary);
     if (error) return res.status(400).json({ error: `Invalid vocabulary: ${error}.` });
@@ -816,7 +832,7 @@ export async function saveVocabulary(req, res) {
 }
 
 // PUT /api/admin/stories/:id/parts/:partNumber/phrasal-verbs  { phrasalVerbs }
-export async function savePhrasalVerbs(req, res) {
+export async function savePhrasalVerbs(req: Request, res: Response) {
   try {
     const error = validateVocabList(req.body.phrasalVerbs);
     if (error) return res.status(400).json({ error: `Invalid phrasal verbs: ${error}.` });
@@ -834,7 +850,7 @@ export async function savePhrasalVerbs(req, res) {
 // PUT /api/admin/stories/:id/parts/:partNumber/comic
 // Persists the URL returned by an upload?kind=comic. Sending null clears the
 // page, which is how the admin removes a comic they uploaded by mistake.
-export async function saveComic(req, res) {
+export async function saveComic(req: Request, res: Response) {
   try {
     const { comicUrl } = req.body;
     if (comicUrl !== null && typeof comicUrl !== "string") {
@@ -858,7 +874,7 @@ const AUDIO_URL_PATTERN = /^https:\/\/[^\u0000-\u001f\s]{1,2048}$/;
 // The SOS clips, one per marker, in marker order, written whole. Slot i is
 // played when the student presses SOS inside sentence i. The markers have to
 // exist first: without them there is nothing for a clip to belong to.
-export async function saveHelpAudio(req, res) {
+export async function saveHelpAudio(req: Request, res: Response) {
   try {
     const { helpAudio } = req.body;
     if (!Array.isArray(helpAudio)) {
@@ -901,11 +917,11 @@ const INTRO_LIMITS = { title: 120, description: 1000, tip: 500, grammarLine: 200
  * "clear it". Shape and trimming are normalizePartIntro's job — this only
  * rejects what should not be stored at all.
  */
-function validatePartIntro(intro) {
+function validatePartIntro(intro: any) {
   if (intro === null) return null;
   if (typeof intro !== "object" || Array.isArray(intro)) return "must be an object, or null to clear it";
 
-  const localeText = (value, field, max) => {
+  const localeText = (value: any, field: string, max: number) => {
     if (value === undefined) return null;
     if (!value || typeof value !== "object") return `${field} must be { en, ru }`;
     for (const locale of ["en", "ru"]) {
@@ -959,7 +975,7 @@ function validatePartIntro(intro) {
 // PUT /api/admin/stories/:id/parts/:partNumber/intro  { intro }
 // The card the level page opens when this part is tapped. Replaced whole —
 // the Builder panel always sends every field — and null clears it.
-export async function saveIntro(req, res) {
+export async function saveIntro(req: Request, res: Response) {
   try {
     const intro = req.body?.intro;
     if (intro === undefined) return res.status(400).json({ error: "intro is required (null clears it)." });
@@ -980,7 +996,7 @@ export async function saveIntro(req, res) {
  * Refuses a malformed panel quiz with a message naming the problem; null is
  * "clear it". Ordering and rounding are normalizePanelQuiz's job.
  */
-function validatePanelQuiz(quiz) {
+function validatePanelQuiz(quiz: any) {
   if (quiz === null) return null;
   if (typeof quiz !== "object" || Array.isArray(quiz)) return "must be { panels, clips }, or null to clear it";
   const { panels, clips } = quiz;
@@ -1011,7 +1027,7 @@ function validatePanelQuiz(quiz) {
 // PUT /api/admin/stories/:id/parts/:partNumber/panel-quiz  { panelQuiz }
 // The "where did it happen?" game on the comic page. Replaced whole; null
 // clears it. Needs a comic page to draw the panels on.
-export async function savePanelQuiz(req, res) {
+export async function savePanelQuiz(req: Request, res: Response) {
   try {
     const panelQuiz = req.body?.panelQuiz;
     if (panelQuiz === undefined) return res.status(400).json({ error: "panelQuiz is required (null clears it)." });
@@ -1032,18 +1048,18 @@ export async function savePanelQuiz(req, res) {
 }
 
 const TRANSCRIPT_ERROR = `transcript must be a string of at most ${storiesRepo.TRANSCRIPT_MAX_LENGTH} characters, or null to clear it`;
-const validTranscript = (t) =>
+const validTranscript = (t: any) =>
   t === null || (typeof t === "string" && t.length <= storiesRepo.TRANSCRIPT_MAX_LENGTH);
 
 /** The Builder's report for one part: where each word landed, and which it could not find. */
-const transcriptReport = (part) =>
+const transcriptReport = (part: PartDoc) =>
   describeMatches(part.transcript, [...(part.vocabulary ?? []), ...(part.phrasalVerbs ?? [])]);
 
 // PUT /api/admin/stories/:id/parts/:partNumber/transcript  { transcript }
 // What is said in the part. The player only ever gets its shape (see
 // helpers/textShape.js); the answer carries the match report so the Builder can
 // show which words it placed, and where.
-export async function saveTranscript(req, res) {
+export async function saveTranscript(req: Request, res: Response) {
   try {
     const transcript = req.body?.transcript;
     if (transcript === undefined || !validTranscript(transcript)) {
@@ -1054,7 +1070,7 @@ export async function saveTranscript(req, res) {
     });
     sendMutation(res, result, (story) => {
       const part = savedPart(story, req);
-      res.json({ part, report: transcriptReport(part) });
+      res.json({ part, report: transcriptReport(part!) });
     });
   } catch (error) {
     console.error("saveTranscript error:", error);
@@ -1065,7 +1081,7 @@ export async function saveTranscript(req, res) {
 // PUT /api/admin/stories/:id/parts/:partNumber/translation  { translation }
 // The transcript in Russian, for the part's handout. Same limits as the
 // transcript; null clears it.
-export async function saveTranslation(req, res) {
+export async function saveTranslation(req: Request, res: Response) {
   try {
     const translation = req.body?.translation;
     if (translation === undefined || !validTranscript(translation)) {
@@ -1087,7 +1103,7 @@ export async function saveTranslation(req, res) {
 // The same report and the shape, for text that has not been saved yet, so the
 // Builder can show it while the author types. `words` (audioKey + anchor) stands
 // in for the part's saved words when the author is editing anchors too.
-export async function previewTranscript(req, res) {
+export async function previewTranscript(req: Request, res: Response) {
   try {
     const { transcript, words } = req.body ?? {};
     if (transcript === undefined || !validTranscript(transcript)) {
@@ -1098,12 +1114,12 @@ export async function previewTranscript(req, res) {
     }
     const story = await storiesRepo.loadStoryJson(req.params.id);
     if (!story) return res.status(404).json({ error: "Story not found." });
-    const part = story.parts.find((p) => p.partNumber === Number(req.params.partNumber));
+    const part = story.parts!.find((p) => p.partNumber === Number(req.params.partNumber));
     if (!part) return res.status(404).json({ error: "Part not found." });
 
     const entries = (words ?? [...part.vocabulary, ...part.phrasalVerbs])
-      .filter((w) => typeof w?.audioKey === "string")
-      .map((w) => ({ audioKey: w.audioKey, anchor: typeof w.anchor === "string" ? w.anchor : null }));
+      .filter((w: any) => typeof w?.audioKey === "string")
+      .map((w: any) => ({ audioKey: w.audioKey, anchor: typeof w.anchor === "string" ? w.anchor : null }));
     res.json({
       report: describeMatches(transcript, entries),
       shape: buildTextShape(transcript, entries),
@@ -1118,11 +1134,11 @@ export async function previewTranscript(req, res) {
 // Makes (or remakes) the 0.65x and 0.8x copies of the part's current audio
 // through the audio-worker service. Takes several seconds per speed, which is
 // why it is its own request rather than part of the upload.
-export async function makePartSlowAudio(req, res) {
+export async function makePartSlowAudio(req: Request, res: Response) {
   try {
     const story = await storiesRepo.loadStoryJson(req.params.id);
     if (!story) return res.status(404).json({ error: "Story not found." });
-    const part = story.parts.find((p) => p.partNumber === Number(req.params.partNumber));
+    const part = story.parts!.find((p) => p.partNumber === Number(req.params.partNumber));
     if (!part) return res.status(404).json({ error: "Part not found." });
 
     let slowAudio;
@@ -1154,7 +1170,7 @@ export async function makePartSlowAudio(req, res) {
 // DELETE /api/admin/stories/:id/parts/:partNumber/slow-audio
 // Stops the player using the copies; it stretches the audio itself again. The
 // objects stay in the bucket and are overwritten by the next "make".
-export async function removePartSlowAudio(req, res) {
+export async function removePartSlowAudio(req: Request, res: Response) {
   try {
     const result = await mutatePart(req, (part) => {
       part.slowAudio = null;
@@ -1166,7 +1182,7 @@ export async function removePartSlowAudio(req, res) {
   }
 }
 
-function validateQuizList(quiz) {
+function validateQuizList(quiz: any) {
   if (!Array.isArray(quiz)) return "must be an array";
   if (quiz.length > MAX_QUIZ_QUESTIONS) return `at most ${MAX_QUIZ_QUESTIONS} questions`;
   for (const q of quiz) {
@@ -1180,7 +1196,7 @@ function validateQuizList(quiz) {
 }
 
 // PUT /api/admin/stories/:id/parts/:partNumber/quiz  { quiz }
-export async function saveQuiz(req, res) {
+export async function saveQuiz(req: Request, res: Response) {
   try {
     const error = validateQuizList(req.body.quiz);
     if (error) return res.status(400).json({ error: `Invalid quiz: ${error}.` });
@@ -1196,7 +1212,7 @@ export async function saveQuiz(req, res) {
 }
 
 // PATCH /api/admin/stories/:id/publish  { published }
-export async function setStoryPublished(req, res) {
+export async function setStoryPublished(req: Request, res: Response) {
   try {
     const { published } = req.body;
     if (typeof published !== "boolean") {
@@ -1253,7 +1269,7 @@ export async function setStoryPublished(req, res) {
  * padlocked card with the part's name in the reader's language, which lives on
  * that card — and loses everything you listen to or study.
  */
-const lockPart = (part) => ({
+const lockPart = (part: PartDoc) => ({
   partNumber: part.partNumber,
   title: part.title ?? "",
   intro: part.intro ?? null,
@@ -1272,9 +1288,9 @@ const lockPart = (part) => ({
 
 // The public copy of a word. `anchor` is Builder bookkeeping, a fragment of the
 // transcript, which never leaves the server (see helpers/textShape.js).
-const publicWord = ({ anchor, ...word }) => word;
+const publicWord = ({ anchor, ...word }: PartDoc["vocabulary"][number]) => word;
 
-const openPart = (part) => ({
+const openPart = (part: PartDoc) => ({
   partNumber: part.partNumber,
   title: part.title ?? "",
   locked: false,
@@ -1295,8 +1311,8 @@ const openPart = (part) => ({
   quiz: part.quiz.map(({ correctAnswer, ...rest }) => ({
     ...rest,
     audio: {
-      fast: resolveQuizAudioPath(rest.audio?.fast),
-      slow: resolveQuizAudioPath(rest.audio?.slow),
+      fast: resolveQuizAudioPath(rest.audio?.fast as string),
+      slow: resolveQuizAudioPath(rest.audio?.slow as string),
     },
   })),
   // Sent WITH its answers, unlike the quiz above: it is practice that pays
@@ -1308,7 +1324,7 @@ const openPart = (part) => ({
   slowCopies: storiesRepo.freshSlowCopies(part),
 });
 
-const signAll = async (byKey) =>
+const signAll = async (byKey: Partial<Record<string, string>> | undefined) =>
   Object.fromEntries(
     await Promise.all(Object.entries(byKey ?? {}).map(async ([key, url]) => [key, await signAudioUrl(url)])),
   );
@@ -1319,9 +1335,9 @@ const signAll = async (byKey) =>
 // and members alike, and WHO is asking decides how much comes back. This is
 // the only endpoint that ever hands out a paid audioUrl, which is what makes
 // the paywall enforceable at all — see config/entitlements.js.
-export async function getPublishedStory(req, res) {
+export async function getPublishedStory(req: Request, res: Response) {
   try {
-    const { difficulty, storyId } = req.params;
+    const { difficulty, storyId } = req.params as { difficulty: StoryDifficulty; storyId: string };
     const aggregate = await storiesRepo.loadPublishedAggregate(difficulty, storyId);
     if (!aggregate) return res.status(404).json({ message: "Story not found." });
     const story = storiesRepo.toStoryJson(aggregate, aggregate.parts);
@@ -1337,7 +1353,7 @@ export async function getPublishedStory(req, res) {
     });
 
     const parts = await Promise.all(
-      story.parts.map(async (part) => {
+      story.parts!.map(async (part) => {
         if (!isPartVisible(access, part.partNumber)) return lockPart(part);
         // A preview is a listen, not a lesson: the quizzes stay closed.
         const open = isPreviewPart(access, part.partNumber)
@@ -1385,7 +1401,7 @@ export async function getPublishedStory(req, res) {
   }
 }
 
-const handoutWord = (kind) => ({ word, definition, audioKey }) => ({
+const handoutWord = (kind: string) => ({ word, definition, audioKey }: PartDoc["vocabulary"][number]) => ({
   kind,
   en: audioKey,
   ru: word,
@@ -1399,9 +1415,9 @@ const handoutWord = (kind) => ({ word, definition, audioKey }) => ({
 // page. This is the one place the transcript leaves the server as text, so it
 // answers only a caller who may open the part outright — the same rule as the
 // audio, minus the timed sample: a preview is a listen, not a lesson.
-export async function getPartHandout(req, res) {
+export async function getPartHandout(req: Request, res: Response) {
   try {
-    const { difficulty, storyId } = req.params;
+    const { difficulty, storyId } = req.params as { difficulty: StoryDifficulty; storyId: string };
     const partNumber = Number(req.params.partNumber);
     const aggregate = await storiesRepo.loadPublishedAggregate(difficulty, storyId);
     const part = aggregate?.parts.find((p) => p.partNumber === partNumber);
@@ -1438,9 +1454,9 @@ export async function getPartHandout(req, res) {
     res.json({
       difficulty,
       storyId,
-      storyName: aggregate.storyName,
-      storyTitle: { en: aggregate.titleEn, ru: aggregate.titleRu },
-      totalParts: aggregate.totalParts,
+      storyName: aggregate!.storyName,
+      storyTitle: { en: aggregate!.titleEn, ru: aggregate!.titleRu },
+      totalParts: aggregate!.totalParts,
       partNumber,
       title: part.title ?? "",
       intro: part.intro ?? null,
@@ -1461,9 +1477,9 @@ export async function getPartHandout(req, res) {
 // GET /api/stories/:difficulty — lightweight roster of published DB stories
 // for a difficulty, so the level-list UI knows they exist (merged with the
 // static storyGroups.ts list on the frontend).
-export async function listPublishedStories(req, res) {
+export async function listPublishedStories(req: Request, res: Response) {
   try {
-    const { difficulty } = req.params;
+    const { difficulty } = req.params as { difficulty: StoryDifficulty };
     const [rows, hidden] = await Promise.all([
       storiesRepo.listStoryJson({ difficulty, publishedOnly: true }),
       storiesRepo.hiddenStoryIds(difficulty),
@@ -1481,7 +1497,7 @@ export async function listPublishedStories(req, res) {
     // creation order is what keeps those shelves as they were. The repo lists
     // newest first, which is what the Story Builder wants.
     const shelf = [...rows].sort(
-      (a, b) => new Date(a.createdAt) - new Date(b.createdAt) || a.storyId.localeCompare(b.storyId),
+      (a, b) => (new Date(a.createdAt) as unknown as number) - (new Date(b.createdAt) as unknown as number) || a.storyId.localeCompare(b.storyId),
     );
     const stories = shelf.map((story) => {
       const key = storyKey(difficulty, story.storyId);
@@ -1530,9 +1546,9 @@ export async function listPublishedStories(req, res) {
 // ─── Admin: story visibility ───────────────────────────────────────────────
 
 // GET /api/admin/stories/visibility/:difficulty  -> { hidden: [storyId] }
-export async function getStoryVisibility(req, res) {
+export async function getStoryVisibility(req: Request, res: Response) {
   try {
-    res.json({ hidden: await storiesRepo.hiddenStoryIds(req.params.difficulty) });
+    res.json({ hidden: await storiesRepo.hiddenStoryIds(req.params.difficulty as StoryDifficulty) });
   } catch (error) {
     console.error("getStoryVisibility error:", error);
     res.status(500).json({ error: "Failed to read story visibility." });
@@ -1541,9 +1557,9 @@ export async function getStoryVisibility(req, res) {
 
 // PUT /api/admin/stories/visibility/:difficulty/:storyId  { hidden }
 // By slug, not by row id — a built-in story has no row to address.
-export async function setStoryVisibility(req, res) {
+export async function setStoryVisibility(req: Request, res: Response) {
   try {
-    const { difficulty, storyId } = req.params;
+    const { difficulty, storyId } = req.params as { difficulty: StoryDifficulty; storyId: string };
     if (!["easy", "medium", "hard"].includes(difficulty)) {
       return res.status(400).json({ error: "Invalid difficulty." });
     }
