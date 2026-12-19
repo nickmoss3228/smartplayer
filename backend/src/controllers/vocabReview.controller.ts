@@ -1,4 +1,4 @@
-// controllers/vocabReview.controller.js
+// controllers/vocabReview.controller.ts
 //
 // Spaced repetition of the копилка: learned words come back after 1, 3 and 7
 // days (rules in helpers/vocabReview.js). The client plays each due word and
@@ -10,6 +10,8 @@
 // is a conditional UPDATE), and the payout is per stage. A script can at most
 // collect, on schedule, what an honest learner would; it cannot speed up time.
 
+import type { Response } from "express";
+import type { AuthedRequest } from "../types/express.js";
 import { db, progress as progressRepo, wallet as walletRepo } from "../db/index.js";
 import { awardCurrency } from "../helpers/awardCurrency.js";
 import {
@@ -20,7 +22,7 @@ import {
 } from "../helpers/vocabReview.js";
 
 // GET /progress/vocab-review → { words: [{ word, stage }], due, mastered, nextDueAt }
-export async function getVocabReview(req, res) {
+export async function getVocabReview(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const now = new Date();
@@ -44,7 +46,7 @@ const MAX_RESULTS = REVIEW_SESSION_SIZE * 2;
 
 // POST /progress/vocab-review  { results: [{ word, correct }] }
 //   → { reviewed, mastered, milk, cream, wallet, due, nextDueAt }
-export async function submitVocabReview(req, res) {
+export async function submitVocabReview(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { results } = req.body ?? {};
@@ -61,7 +63,7 @@ export async function submitVocabReview(req, res) {
 
     // One answer per word: the first one counts.
     const seen = new Set();
-    const answers = [];
+    const answers: { word: string; correct: boolean }[] = [];
     for (const r of results) {
       const word = r.word.toLowerCase().trim();
       if (!word || seen.has(word)) continue;

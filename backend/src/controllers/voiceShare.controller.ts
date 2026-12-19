@@ -1,8 +1,9 @@
-// controllers/voiceShare.controller.js
+// controllers/voiceShare.controller.ts
 // «Послушай себя» share links: POST a recording (a WAV made in the browser),
 // get back an id; anyone with the id can read its caption and play it until it
 // expires. Storage is behind helpers/voiceShareStore.js.
 
+import type { Request, Response } from "express";
 import { parseWavHeader } from "../helpers/wavHeader.js";
 import { readShare, saveShare, shareAudioPath, sweepExpired } from "../helpers/voiceShareStore.js";
 
@@ -11,16 +12,16 @@ const MAX_SECONDS = 600;
 const DIFFICULTIES = new Set(["easy", "medium", "hard"]);
 const KINDS = new Set(["me", "dialogue"]);
 
-const notFound = (res) =>
+const notFound = (res: Response) =>
   res.status(404).json({ error: "Recording not found or expired", message: "Recording not found or expired", code: "NOT_FOUND" });
 
-const bad = (res, text) => res.status(400).json({ error: text, message: text, code: "BAD_RECORDING" });
+const bad = (res: Response, text: string) => res.status(400).json({ error: text, message: text, code: "BAD_RECORDING" });
 
 /** A short caption from the query string: trimmed, no control characters, capped. */
-const caption = (value) =>
+const caption = (value: unknown) =>
   typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120) : "";
 
-const publicFields = (r) => ({
+const publicFields = (r: any) => ({
   id: r.id,
   storyTitle: r.storyTitle,
   partTitle: r.partTitle,
@@ -32,7 +33,7 @@ const publicFields = (r) => ({
   expiresAt: r.expiresAt,
 });
 
-export async function createShare(req, res) {
+export async function createShare(req: Request, res: Response) {
   const wav = req.body;
   const header = Buffer.isBuffer(wav) ? parseWavHeader(wav) : null;
   if (!header) return bad(res, "Expected a WAV file");
@@ -42,7 +43,7 @@ export async function createShare(req, res) {
   if (header.sampleRate < 8000 || header.sampleRate > 48000) return bad(res, "Unsupported sample rate");
   if (header.durationSec < 0.5 || header.durationSec > MAX_SECONDS) return bad(res, "Unsupported length");
 
-  const part = Number.parseInt(req.query.part, 10);
+  const part = Number.parseInt(req.query.part as string, 10);
   const difficulty = String(req.query.difficulty ?? "");
   const kind = String(req.query.kind ?? "");
   if (!Number.isInteger(part) || part < 1 || part > 500) return bad(res, "Bad part");
@@ -63,13 +64,13 @@ export async function createShare(req, res) {
   return res.status(201).json(publicFields(record));
 }
 
-export async function getShare(req, res) {
+export async function getShare(req: Request, res: Response) {
   const record = await readShare(req.params.id);
   if (!record) return notFound(res);
   return res.json(publicFields(record));
 }
 
-export async function getShareAudio(req, res) {
+export async function getShareAudio(req: Request, res: Response) {
   const record = await readShare(req.params.id);
   if (!record) return notFound(res);
   res.set("Cache-Control", "private, max-age=3600");

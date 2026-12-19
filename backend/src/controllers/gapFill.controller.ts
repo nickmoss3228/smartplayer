@@ -1,4 +1,4 @@
-// controllers/gapFill.controller.js
+// controllers/gapFill.controller.ts
 //
 // GET /progress/gap-fill/:difficulty/:storyId/:partNumber
 //   → { items: [{ n, start, end, before, answer, after, meaning, options }] }
@@ -9,14 +9,17 @@
 // 403 and no text. A part with no aligned phrases (scripts/alignPhrases.py has
 // not been run for it) answers with an empty list, and the client shows no card.
 
+import type { AuthedRequest } from "../types/express.js";
+import type { Response } from "express";
+import type { Difficulty } from "../db/index.js";
 import { progress as progressRepo, stories as storiesRepo } from "../db/index.js";
 import { buildGapFill } from "../helpers/gapFill.js";
 
 const DIFFICULTIES = ["easy", "medium", "hard"];
 
-export async function getGapFill(req, res) {
+export async function getGapFill(req: AuthedRequest, res: Response) {
   try {
-    const { difficulty, storyId } = req.params;
+    const { difficulty, storyId } = req.params as { difficulty: Difficulty; storyId: string };
     const partNumber = Number(req.params.partNumber);
     if (!DIFFICULTIES.includes(difficulty) || !Number.isInteger(partNumber) || partNumber < 1) {
       return res.status(400).json({ message: "Invalid part" });

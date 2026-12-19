@@ -1,4 +1,4 @@
-// controllers/sitemap.controller.js
+// controllers/sitemap.controller.ts
 //
 // GET /api/sitemap.xml — the sitemap crawlers read at /sitemap.xml.
 //
@@ -20,10 +20,12 @@
 // given only for story pages, from the story's own updatedAt, so it is a real
 // date rather than a build time.
 
+import type { Request, Response } from "express";
+import type { Difficulty } from "../db/index.js";
 import { stories as storiesRepo } from "../db/index.js";
 import { config } from "../config/env.js";
 
-const DIFFICULTIES = ["easy", "medium", "hard"];
+const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard"];
 
 // Punycode (A-label) of малако.рф, matching the Caddyfile and robots.txt.
 const FALLBACK_ORIGIN = "https://xn--80aa4acdq.xn--p1ai";
@@ -45,7 +47,7 @@ function siteOrigin() {
 }
 
 // Slugs are author-supplied, so escape rather than trusting them.
-export function xmlEscape(s) {
+export function xmlEscape(s: unknown) {
   return String(s)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -54,12 +56,12 @@ export function xmlEscape(s) {
     .replace(/'/g, "&apos;");
 }
 
-function isoDay(value) {
+function isoDay(value: string | number | Date) {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
-export function renderSitemap(entries) {
+export function renderSitemap(entries: { loc: string; lastmod?: string | null }[]) {
   const body = entries
     .map(({ loc, lastmod }) => {
       const mod = lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : "";
@@ -69,7 +71,7 @@ export function renderSitemap(entries) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
-export async function getSitemap(req, res) {
+export async function getSitemap(req: Request, res: Response) {
   try {
     const origin = siteOrigin();
     const perDifficulty = await Promise.all(
@@ -84,7 +86,7 @@ export async function getSitemap(req, res) {
           // Oldest first, as the shelf shows them; the slug breaks ties.
           .sort(
             (a, b) =>
-              new Date(a.createdAt) - new Date(b.createdAt) || a.storyId.localeCompare(b.storyId),
+              (new Date(a.createdAt) as unknown as number) - (new Date(b.createdAt) as unknown as number) || a.storyId.localeCompare(b.storyId),
           )
           .map((story) => ({
             loc: `${origin}/levels/${difficulty}/${encodeURIComponent(story.storyId)}`,
