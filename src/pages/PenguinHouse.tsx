@@ -1,6 +1,9 @@
 // pages/PenguinHouse.tsx: the penguin's room (/house).
 //
-// One painted room with the live penguin in it (components/Room/RoomScene):
+// The house as drawn in ArchiCAD (components/Room/archicadLiving.tsx) with the live
+// penguin in it (components/Room/RoomScene). The cabin room it replaced is kept, on
+// the dev page /house-cabin (components/Room/cabinLiving.tsx).
+// In it:
 // tap the floor and he walks there, tap the armchair and he sits, the fridge and
 // he has a glass of milk, him and he jumps for joy. The buttons along the bottom
 // ask him to do things (drink, sit, nap, warm up by the fire...). Left alone he
@@ -25,6 +28,7 @@ import { churnMilk, drinkMilk, eatIceCream, fetchHouse, type HouseResponse, type
 import { useAuth } from '../context/AuthContext';
 import type { MascotAction, MascotExpression } from '../components/Mascot/mascotClips';
 import RoomScene from '../components/Room/RoomScene';
+import { ARCHICAD_LIVING } from '../components/Room/archicadLiving';
 
 const token = () => localStorage.getItem('token') ?? '';
 const refundSeenKey = (userId: string) => `malako.house.refundSeen.${userId}`;
@@ -167,7 +171,7 @@ const PenguinHouse = () => {
   return (
     // full screen between the navbar and the tab bar: the room is the page
     <div className="fixed inset-x-0 top-13 bottom-(--tabbar-h) overflow-hidden bg-[#140c08]">
-      <RoomScene penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls />
+      <RoomScene penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls living={ARCHICAD_LIVING} />
 
       {/* over the room's top edge: back, title, the balances */}
       <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center gap-2 [&>*]:pointer-events-auto">

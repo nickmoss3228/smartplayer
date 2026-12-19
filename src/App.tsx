@@ -136,6 +136,8 @@ function App() {
                 {import.meta.env.DEV && RoomPreview && <Route path="/room-preview" element={<RoomPreview />} />}
                 {import.meta.env.DEV && Room2DPreview && <Route path="/room2d-preview" element={<Room2DPreview />} />}
                 {import.meta.env.DEV && HousePreview && <Route path="/house-archicad" element={<HousePreview />} />}
+                {/* the cabin room /house showed before the ArchiCAD house, kept to look back at */}
+                {import.meta.env.DEV && HousePreview && <Route path="/house-cabin" element={<HousePreview cabin />} />}
                 {/* A reordered landing to compare: hidden, not linked, noindex (see the component) */}
                 <Route path="/landing-demo" element={<LandingDemo />} />
                 <Route path="/legal/:docId" element={<Legal />} />
