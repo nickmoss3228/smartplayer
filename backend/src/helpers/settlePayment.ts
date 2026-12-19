@@ -1,4 +1,4 @@
-// helpers/settlePayment.js
+// helpers/settlePayment.ts
 //
 // Turns a confirmed payment into entitlements, exactly once.
 //
@@ -23,8 +23,70 @@ import {
   payments as paymentsRepo,
   userDocs,
 } from "../db/index.js";
-import { BUILT_IN_CATALOG } from "../config/priceCatalog.js";
+import type { Tx } from "../db/index.js";
+import type { PaymentWithItems } from "../db/repos/payments.repo.js";
+import { BUILT_IN_CATALOG, type Catalog } from "../config/priceCatalog.js";
 import { getCatalog } from "./catalogStore.js";
+
+/** The part of a payment rowsFor reads. */
+export interface GrantablePayment {
+  _id: string;
+  items?: readonly { sku: string; durationDays?: number | null }[] | null;
+}
+
+/** The part of an existing entitlement rowsFor reads. */
+export interface HeldEntitlement {
+  sku: string;
+  expiresAt?: Date | string | number | null;
+}
+
+export interface PerpetualGrant {
+  sku: string;
+  grantedAt: Date;
+  expiresAt: null;
+  source: "purchase";
+  paymentId: string;
+}
+
+export interface ExtensionGrant {
+  sku: string;
+  expiresAt: Date;
+  hadRow: boolean;
+  paymentId: string;
+}
+
+/** Which payment a settlement is about. A bare string means providerPaymentId. */
+export type PaymentLookup =
+  | string
+  | { orderId?: string | null; providerPaymentId?: string | null }
+  | null
+  | undefined;
+
+/**
+ * The outcome, already translated into the contract's vocabulary by the
+ * driver. Never a raw webhook body.
+ */
+export interface ConfirmedPayment {
+  status: string;
+  amountMinor?: number | string | null;
+  providerPaymentId?: string | null;
+  paidAt?: Date | null;
+  raw?: unknown;
+}
+
+export type SettleOutcome =
+  | "granted"
+  | "replay"
+  | "unknown"
+  | "pending"
+  | "canceled"
+  | "failed"
+  | "amount_mismatch";
+
+export interface SettleResult {
+  outcome: SettleOutcome;
+  payment?: PaymentWithItems;
+}
 
 /**
  * Builds the entitlement rows one payment grants.
@@ -33,13 +95,13 @@ import { getCatalog } from "./catalogStore.js";
  * than stacking — is testable without a database.
  */
 export function rowsFor(
-  payment,
-  existingEntitlements = [],
-  now = Date.now(),
-  catalog = BUILT_IN_CATALOG,
-) {
-  const perpetual = [];
-  const extensions = [];
+  payment: GrantablePayment,
+  existingEntitlements: readonly HeldEntitlement[] = [],
+  now: number = Date.now(),
+  catalog: Catalog = BUILT_IN_CATALOG,
+): { perpetual: PerpetualGrant[]; extensions: ExtensionGrant[] } {
+  const perpetual: PerpetualGrant[] = [];
+  const extensions: ExtensionGrant[] = [];
 
   for (const item of payment.items ?? []) {
     const product = catalog.getProduct(item.sku);
@@ -91,7 +153,7 @@ export function rowsFor(
  * are payments a customer has actually made. So the webhook settles by orderId,
  * the reconciler settles by providerPaymentId, and both arrive here.
  */
-async function findPayment(lookup) {
+async function findPayment(lookup: PaymentLookup): Promise<PaymentWithItems | null> {
   if (typeof lookup === "string") {
     return paymentsRepo.findByProviderId(lookup);
   }
@@ -118,7 +180,10 @@ async function findPayment(lookup) {
  *   outcome: "granted" | "replay" | "unknown" | "pending" | "canceled"
  *          | "failed" | "amount_mismatch"
  */
-export async function settlePayment(lookup, confirmed) {
+export async function settlePayment(
+  lookup: PaymentLookup,
+  confirmed: ConfirmedPayment,
+): Promise<SettleResult> {
   const known = await findPayment(lookup);
   if (!known) {
     // Not ours. Answer 200 anyway — retrying will never make it ours, and an
@@ -203,8 +268,8 @@ export async function settlePayment(lookup, confirmed) {
  * @param {object} payment a payment row with its `items`
  * @param {object} [tx] the settlement transaction; one is opened if absent
  */
-export async function grantFor(payment, tx) {
-  const run = async (t) => {
+export async function grantFor(payment: PaymentWithItems, tx?: Tx): Promise<void> {
+  const run = async (t: Tx): Promise<void> => {
     const user = await userDocs.loadUser(payment.userId, { lock: true }, t);
     if (!user) {
       console.error(`[payments] ${payment.id} settled for a user that no longer exists.`);

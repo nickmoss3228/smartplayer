@@ -1,4 +1,4 @@
-// services/payments/errors.js
+// services/payments/errors.ts
 //
 // The two failures a driver reports from parseCallback, in their own module so
 // that drivers can import them without importing the registry that imports the

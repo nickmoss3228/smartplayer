@@ -1,4 +1,4 @@
-// services/payments/fake.js
+// services/payments/fake.ts
 //
 // A payment acquirer that takes no money and otherwise behaves like one.
 //
@@ -34,13 +34,36 @@
 import crypto from "crypto";
 import { config } from "../../config/env.js";
 import { fakePayments } from "../../db/index.js";
+import type { FakePaymentDoc } from "../../db/repos/fakePayments.repo.js";
 import { CallbackRejected, CallbackUnparseable } from "./errors.js";
 import { verifyOrder } from "../../helpers/callbackToken.js";
+import type {
+  CallbackInput,
+  CreatePaymentInput,
+  CreatedPayment,
+  ParsedCallback,
+  PaymentStatus,
+  ProviderPayment,
+} from "./types.js";
 
-export const name = "fake";
+/** The fake acquirer's notification body, as deliverOnce writes it. */
+interface FakeCallbackBody {
+  paymentId?: string | null;
+  status?: unknown;
+  amount?: unknown;
+  currency?: string | null;
+  paidAt?: string | number | null;
+}
+
+export type DeliveryResult =
+  | { skipped: "unknown" | "simulated-loss" }
+  | { ok: true; code: number; attempt: number }
+  | { ok: false };
+
+export const name: string = "fake";
 
 /** No money moves here. config/env.js refuses to enable this in production. */
-export const realMoney = false;
+export const realMoney: boolean = false;
 
 // ── Money ──────────────────────────────────────────────────────────────────
 
@@ -52,12 +75,12 @@ export const realMoney = false;
 // Exported not for convenience but because this IS the driver boundary: the
 // contract says minor units cross it, and a test that cannot see the conversion
 // cannot check that promise.
-export const toRubles = (amountMinor) => Number((amountMinor / 100).toFixed(2));
-export const toMinor = (rubles) => Math.round(Number(rubles) * 100);
+export const toRubles = (amountMinor: number): number => Number((amountMinor / 100).toFixed(2));
+export const toMinor = (rubles: unknown): number => Math.round(Number(rubles) * 100);
 
 // ── Status ─────────────────────────────────────────────────────────────────
 
-const INTERNAL = {
+const INTERNAL: Record<string, PaymentStatus> = {
   new: "pending",
   pending: "pending",
   paid: "succeeded",
@@ -71,12 +94,17 @@ const INTERNAL = {
  * safe default, because it grants nothing and leaves the payment eligible for a
  * later, better-understood notification.
  */
-export const normalizeStatus = (value) =>
+export const normalizeStatus = (value: unknown): PaymentStatus =>
   INTERNAL[String(value ?? "").toLowerCase()] ?? "pending";
 
 // ── Creating a payment ─────────────────────────────────────────────────────
 
-export async function createPayment({ orderId, amountMinor, currency = "RUB", callbackUrl }) {
+export async function createPayment({
+  orderId,
+  amountMinor,
+  currency = "RUB",
+  callbackUrl,
+}: CreatePaymentInput): Promise<CreatedPayment> {
   const id = `fake_${crypto.randomUUID()}`;
 
   await fakePayments.create({
@@ -114,7 +142,7 @@ export async function createPayment({ orderId, amountMinor, currency = "RUB", ca
  * it — see driverContract.test.js, which runs the whole suite a second time
  * against a copy of this driver with the optional methods stripped off.
  */
-export async function getPayment(providerPaymentId) {
+export async function getPayment(providerPaymentId: string): Promise<ProviderPayment> {
   const row = await fakePayments.findById(providerPaymentId);
   if (!row) {
     // Report unknown as pending rather than inventing an outcome. It mirrors
@@ -135,7 +163,7 @@ export async function getPayment(providerPaymentId) {
 
 // ── Reading a callback ─────────────────────────────────────────────────────
 
-export function parseCallback({ rawBody, query }) {
+export function parseCallback({ rawBody, query }: CallbackInput): ParsedCallback {
   const orderId = query?.order;
   const token = query?.t;
 
@@ -149,19 +177,20 @@ export function parseCallback({ rawBody, query }) {
     throw new CallbackRejected(`callback token does not verify for order ${orderId}`);
   }
 
-  let body;
+  let parsedBody: unknown;
   try {
     // express.raw hands us a Buffer, deliberately: the exact bytes are what a
     // signature check needs, and what settles an argument with an acquirer.
     const text = Buffer.isBuffer(rawBody) ? rawBody.toString("utf8") : String(rawBody ?? "");
-    body = JSON.parse(text);
+    parsedBody = JSON.parse(text);
   } catch {
     throw new CallbackUnparseable("callback body is not JSON");
   }
 
-  if (!body || typeof body !== "object") {
+  if (!parsedBody || typeof parsedBody !== "object") {
     throw new CallbackUnparseable("callback body is not an object");
   }
+  const body = parsedBody as FakeCallbackBody;
 
   return {
     orderId: String(orderId),
@@ -181,10 +210,10 @@ export function parseCallback({ rawBody, query }) {
 // the app calls it; the fake checkout page does, through the control endpoints
 // in payment.controller.js.
 
-const ACTION_STATUS = { pay: "PAID", decline: "FAILED", cancel: "CANCELED" };
+const ACTION_STATUS: Record<string, string> = { pay: "PAID", decline: "FAILED", cancel: "CANCELED" };
 
 /** What the fake checkout page renders. */
-export async function describe(id) {
+export async function describe(id: unknown) {
   const row = await fakePayments.findById(id);
   if (!row) return null;
   return {
@@ -207,8 +236,14 @@ export async function describe(id) {
  * arrives, because that is the ordering a real acquirer produces and the one the
  * return page's polling has to survive.
  */
-export async function act(id, { action, sim = {} } = {}) {
-  const status = ACTION_STATUS[action];
+export async function act(
+  id: string,
+  {
+    action,
+    sim = {},
+  }: { action?: string; sim?: { delayMs?: unknown; deliver?: string; amount?: string } } = {},
+): Promise<{ alreadyDecided: boolean; row: FakePaymentDoc } | null> {
+  const status = ACTION_STATUS[action as string];
   if (!status) return null;
 
   const row = await fakePayments.findById(id);
@@ -227,8 +262,8 @@ export async function act(id, { action, sim = {} } = {}) {
       delayMs: Number.isFinite(Number(sim.delayMs))
         ? Math.max(0, Math.round(Number(sim.delayMs)))
         : row.sim.delayMs,
-      deliver: ["once", "twice", "never"].includes(sim.deliver) ? sim.deliver : row.sim.deliver,
-      amount: ["correct", "wrong"].includes(sim.amount) ? sim.amount : row.sim.amount,
+      deliver: ["once", "twice", "never"].includes(sim.deliver as string) ? (sim.deliver as string) : row.sim.deliver,
+      amount: ["correct", "wrong"].includes(sim.amount as string) ? (sim.amount as string) : row.sim.amount,
     },
   });
 
@@ -240,14 +275,14 @@ export async function act(id, { action, sim = {} } = {}) {
   return { alreadyDecided: false, row: decided };
 }
 
-const timers = new Map();
+const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
-export function scheduleDelivery(id, delayMs = 0) {
+export function scheduleDelivery(id: string, delayMs: unknown = 0): void {
   clearTimeout(timers.get(id));
   const timer = setTimeout(() => {
     timers.delete(id);
     deliverNow(id).catch((error) =>
-      console.error(`[fake] delivery for ${id} threw:`, error.message)
+      console.error(`[fake] delivery for ${id} threw:`, (error as Error).message)
     );
   }, Math.max(0, Number(delayMs) || 0));
   // Never hold the process open on shutdown.
@@ -267,7 +302,7 @@ const REQUEST_TIMEOUT_MS = 5000;
  * duplicate looks fine in isolation and produces an acquirer retrying every
  * second until it gives up — at which point a real payment is stranded.
  */
-export async function deliverNow(id) {
+export async function deliverNow(id: unknown): Promise<DeliveryResult | undefined> {
   const row = await fakePayments.findById(id);
   if (!row) return { skipped: "unknown" };
 
@@ -277,7 +312,7 @@ export async function deliverNow(id) {
   }
 
   const rounds = row.sim.deliver === "twice" ? 2 : 1;
-  let last;
+  let last: DeliveryResult | undefined;
   for (let round = 0; round < rounds; round += 1) {
     last = await deliverOnce(row);
     // A duplicate arrives close behind the original, not minutes later — that
@@ -287,7 +322,7 @@ export async function deliverNow(id) {
   return last;
 }
 
-async function deliverOnce(row) {
+async function deliverOnce(row: FakePaymentDoc): Promise<DeliveryResult> {
   const amountMinor = row.sim.amount === "wrong" ? row.amountMinor + 100 : row.amountMinor;
 
   const body = {
@@ -302,8 +337,8 @@ async function deliverOnce(row) {
   };
 
   for (let attempt = 1; attempt <= RETRIES; attempt += 1) {
-    let code = null;
-    let error = null;
+    let code: number | null = null;
+    let error: string | null = null;
 
     try {
       const res = await fetch(row.callbackUrl, {
@@ -319,7 +354,7 @@ async function deliverOnce(row) {
         return { ok: true, code, attempt };
       }
     } catch (err) {
-      error = err.message;
+      error = (err as Error).message;
     }
 
     await fakePayments.recordDelivery(row.id, { attempt, code, error }, false);
@@ -333,7 +368,7 @@ async function deliverOnce(row) {
   return { ok: false };
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Boot recovery.
@@ -343,7 +378,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * strands the payment forever — exactly the scenario the old in-process Map made
  * impossible to test, and exactly the one worth testing.
  */
-export async function resumePendingDeliveries() {
+export async function resumePendingDeliveries(): Promise<number> {
   const stranded = await fakePayments.findStranded();
 
   for (const row of stranded) scheduleDelivery(row.id, 0);

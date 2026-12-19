@@ -1,4 +1,4 @@
-// services/payments/driverContract.test.js
+// services/payments/driverContract.test.ts
 //
 // Runs the contract suite against the fake driver, twice.
 //
@@ -14,6 +14,9 @@
 // throws while refusing to sign with a fallback (which is the correct behaviour;
 // it just has to be arranged for).
 
+import type { ContractHarness } from "./driverContract.js";
+import type { PaymentDriver } from "./types.js";
+
 process.env.PAYMENTS_CALLBACK_SECRET =
   "contract-suite-secret-0123456789abcdef0123456789abcdef";
 
@@ -28,7 +31,7 @@ const fake = await import("./fake.js");
  * round-trip test self-confirming: a symmetric bug in the conversion would
  * cancel itself out and pass. These are the values a human would write down.
  */
-const RUBLES = {
+const RUBLES: Record<number, number> = {
   129000: 1290,
   69000: 690,
   24900: 249,
@@ -36,7 +39,14 @@ const RUBLES = {
   53209: 532.09,
 };
 
-const harness = {
+/** This driver's notification: a JSON body, authenticated by ?t in the URL. */
+interface FakeCallback {
+  rawBody: Buffer;
+  query: { order: string; t: string };
+  headers: Record<string, string>;
+}
+
+const harness: ContractHarness<FakeCallback> = {
   makeCallback: ({ orderId, amountMinor, currency, status }) => ({
     rawBody: Buffer.from(
       JSON.stringify({
@@ -67,7 +77,7 @@ runDriverContract(fake, { ...harness, label: "fake" });
 
 // The same driver as an acquirer with no status endpoint and no refund API —
 // which is not a hypothetical shape, it is what several real ones look like.
-const stripped = { ...fake };
+const stripped: PaymentDriver = { ...fake };
 delete stripped.getPayment;
 delete stripped.refund;
 

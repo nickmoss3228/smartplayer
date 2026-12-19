@@ -1,4 +1,4 @@
-// helpers/callbackToken.test.js
+// helpers/callbackToken.test.ts
 //
 // The only thing standing between a forged POST and a free entitlement, so it
 // gets tested harder than its size suggests.
