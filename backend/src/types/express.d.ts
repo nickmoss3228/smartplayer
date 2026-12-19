@@ -30,7 +30,6 @@ export interface AdminIdentity {
 
 declare global {
   // Express's own extension point: declaration merging into this namespace.
-  // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
       /**

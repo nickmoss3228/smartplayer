@@ -768,6 +768,7 @@ export async function saveMarkers(req: Request, res: Response) {
 // "//host"). It lands in an <img src> and nowhere else — the player crops with
 // an <img>, never a CSS url() — so spaces and quotes are fine: the built-in
 // comic pages are named "1. Meet Leo.jpg".
+// eslint-disable-next-line no-control-regex -- refusing control characters is the point
 const IMAGE_URL_PATTERN = /^(https:\/\/|\/(?!\/))[^\u0000-\u001f]{1,2048}$/;
 
 /**
@@ -868,6 +869,7 @@ export async function saveComic(req: Request, res: Response) {
 }
 
 // An uploaded clip's URL, or "" for a sentence that has none yet.
+// eslint-disable-next-line no-control-regex -- refusing control characters is the point
 const AUDIO_URL_PATTERN = /^https:\/\/[^\u0000-\u001f\s]{1,2048}$/;
 
 // PUT /api/admin/stories/:id/parts/:partNumber/help-audio   { helpAudio: string[] }

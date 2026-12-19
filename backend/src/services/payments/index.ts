@@ -91,10 +91,11 @@ export const STATUSES: readonly PaymentStatus[] = Object.freeze<PaymentStatus[]>
 const ADAPTERS: Record<string, PaymentDriver> = { fake };
 
 /**
- * The fake acquirer's own "bank page" controls, outside the contract. The
- * controller feature-detects them (payment.controller.ts fakeDriverOrNull).
+ * The fake acquirer's own controls, outside the contract: its "bank page" and
+ * its boot-time redelivery. Callers feature-detect them
+ * (payment.controller.ts fakeDriverOrNull, server.ts).
  */
-export type FakeControls = Pick<typeof fake, "act" | "describe">;
+export type FakeControls = Pick<typeof fake, "act" | "describe" | "resumePendingDeliveries">;
 
 const REQUIRED_METHODS = ["createPayment", "parseCallback"];
 
