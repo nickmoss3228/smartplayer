@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
 import { corsMiddleware } from "./middleware/cors.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
@@ -83,8 +83,8 @@ app.use(corsMiddleware);
 // It carries NO JWT: this is server-to-server, and requiring one would mean the
 // acquirer gets a 401 while the buyer never receives what they paid for.
 // Authentication is the driver's job — see parseCallback in
-// services/payments/index.js, and the per-payment token in
-// helpers/callbackToken.js that every driver gets for free.
+// services/payments/index.ts, and the per-payment token in
+// helpers/callbackToken.ts that every driver gets for free.
 //
 // :driver is in the path so a stale URL from a previously configured acquirer
 // 404s instead of being fed to the current one's parser, which would report it
@@ -122,7 +122,7 @@ app.get('/', (req, res) => {
 });
 
 // auditAdminAction is mounted globally rather than per-router on purpose —
-// see middleware/auditLog.js. It attaches a res.on("finish") listener before
+// see middleware/auditLog.ts. It attaches a res.on("finish") listener before
 // adminAuth runs, then reads req.admin (set by adminAuth) once the response
 // has already been sent.
 app.use("/api", auditAdminAction, routes);
@@ -133,7 +133,10 @@ app.use("/api", auditAdminAction, routes);
 // so a text/plain "Something broke!" surfaces as an unhelpful parse error
 // instead of the actual failure. Both `error` and `message` are sent because
 // the codebase is split on which key it reads.
-app.use((err, req, res, next) => {
+/** What an error reaching this handler may carry (body-parser sets status and expose). */
+type HttpError = Error & { status?: number; expose?: boolean };
+
+app.use((err: HttpError, req: Request, res: Response, next: NextFunction) => {
   console.error(`Error: ${err.message}`);
   console.error(err.stack);
 
@@ -144,8 +147,8 @@ app.use((err, req, res, next) => {
   // body-parser's own refusals — malformed JSON, a body over the 100kb limit —
   // carry a 4xx `status` and an `expose` flag. They are the client's fault, so
   // answering them with a 500 would page someone about a typo in a curl call.
-  if (err.expose && Number.isInteger(err.status) && err.status >= 400 && err.status < 500) {
-    return res.status(err.status).json({ error: err.message, message: err.message });
+  if (err.expose && Number.isInteger(err.status) && (err.status as number) >= 400 && (err.status as number) < 500) {
+    return res.status(err.status as number).json({ error: err.message, message: err.message });
   }
 
   res.status(500).json({

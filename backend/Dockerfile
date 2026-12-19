@@ -53,8 +53,9 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/sbin/tini", "--"]
-# `--import tsx`: the data layer (src/db) is TypeScript and is loaded from
-# source, so the plain-JS server needs tsx's loader to import it. tsx is a
-# runtime dependency for that reason (npm ci --omit=dev keeps it). Replacing
-# this with a tsc build step is possible later; it is not required.
-CMD ["node", "--import", "tsx", "src/server.js"]
+# `--import tsx`: the server is TypeScript and runs from source through tsx's
+# loader, with no build step. tsx is a runtime dependency for that reason
+# (npm ci --omit=dev keeps it). The typecheck stage above is what stands in
+# for a compiler. Replacing this with a tsc build is possible later; it is not
+# required.
+CMD ["node", "--import", "tsx", "src/server.ts"]

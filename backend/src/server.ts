@@ -1,5 +1,6 @@
 import app from "./app.js";
 import { connectDB } from "./config/db.js";
+import type { Server } from "node:http";
 import { config } from "./config/env.js";
 import { closeDb } from "./db/index.js";
 import { startReconciliation } from "./jobs/reconcilePayments.js";
@@ -8,6 +9,8 @@ import {
   assertProvidersValid,
   assertPaymentsSafeForEnvironment,
   getProvider,
+  type FakeControls,
+  type PaymentDriver,
 } from "./services/payments/index.js";
 
 // Docker sends SIGTERM and waits 10 s before SIGKILL. In-flight requests get
@@ -41,25 +44,25 @@ async function start() {
   await connectDB();
 
   // Needs config.payments and the driver together, so it cannot live in
-  // config/env.js — env.js is what the driver registry reads. Refuses to run a
+  // config/env.ts — env.ts is what the driver registry reads. Refuses to run a
   // driver that moves no money in production, and says which driver is live
   // otherwise.
   assertPaymentsSafeForEnvironment();
 
-  let reconcileTimer = null;
-  let guestTimer = null;
+  let reconcileTimer: ReturnType<typeof setInterval> | null = null;
+  let guestTimer: ReturnType<typeof setInterval> | null = null;
   if (config.guestLogin.enabled) {
     console.log(`[guests] tester login is ON; accounts expire after ${config.guestLogin.ttlHours} h`);
   } else if (process.env.GUEST_LOGIN === "true") {
     console.error("[guests] GUEST_LOGIN=true ignored: NODE_ENV is production");
   }
 
-  const server = app.listen(config.port, async () => {
+  const server: Server = app.listen(config.port, async () => {
     console.log(`Server is running on http://localhost:${config.port}`);
     console.log("Starting application...");
     // Background sweeps live here rather than in app.js: app.js builds the
-    // request pipeline, server.js owns the process lifecycle. Also means
-    // importing app.js in a test never starts a timer.
+    // request pipeline, server.ts owns the process lifecycle. Also means
+    // importing app.ts in a test never starts a timer.
     reconcileTimer = startReconciliation();
     guestTimer = startGuestExpiry();
 
@@ -67,12 +70,12 @@ async function start() {
     // survive nodemon, or restarting the backend during a delivery delay strands
     // the payment — the exact failure the fake exists to let us rehearse.
     if (config.payments.enabled) {
-      const driver = getProvider();
+      const driver: PaymentDriver & Partial<FakeControls> = getProvider();
       if (typeof driver.resumePendingDeliveries === "function") {
         await driver
           .resumePendingDeliveries()
           .catch((error) =>
-            console.error("[payments] resuming fake deliveries failed:", error.message)
+            console.error("[payments] resuming fake deliveries failed:", (error as Error).message)
           );
       }
     }
@@ -82,7 +85,7 @@ async function start() {
   // another terminal. Under `tsx watch` both restart on every save and the one
   // that binds second dies here, so say that instead of an unhandled 'error'
   // event and a stack trace.
-  server.on("error", (error) => {
+  server.on("error", (error: NodeJS.ErrnoException) => {
     if (error.code !== "EADDRINUSE") throw error;
     console.error(
       `[server] Port ${config.port} is already in use — another backend is probably still running ` +
@@ -99,7 +102,7 @@ async function start() {
   // Postgres with the client never told. Now: stop accepting connections, let
   // the open ones finish, close the pool, exit.
   let shuttingDown = false;
-  const shutdown = (signal) => {
+  const shutdown = (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
     console.log(`[server] ${signal} received — finishing open requests, then exiting`);
@@ -117,7 +120,7 @@ async function start() {
       try {
         await closeDb();
       } catch (error) {
-        console.error("[server] closing the database pool failed:", error.message);
+        console.error("[server] closing the database pool failed:", (error as Error).message);
       }
       console.log("[server] shut down cleanly");
       process.exit(0);

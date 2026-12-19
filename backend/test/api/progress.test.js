@@ -21,7 +21,6 @@ import {
   fundWallet,
   registerUser,
   schema,
-  setUserColumns,
   startServer,
   stopServer,
   userRow,

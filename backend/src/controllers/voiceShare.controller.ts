@@ -19,6 +19,7 @@ const bad = (res: Response, text: string) => res.status(400).json({ error: text,
 
 /** A short caption from the query string: trimmed, no control characters, capped. */
 const caption = (value: unknown) =>
+  // eslint-disable-next-line no-control-regex -- stripping control characters is the point
   typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120) : "";
 
 const publicFields = (r: any) => ({
