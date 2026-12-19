@@ -1,4 +1,4 @@
-// controllers/session.controller.js
+// controllers/session.controller.ts
 //
 // The user-facing half of device management: see your own devices, sign one
 // out, and free a slot when a login has been refused for hitting the cap.
@@ -7,17 +7,20 @@
 // endpoint that names another user — the admin equivalent lives behind
 // adminAuth in admin.controller.js.
 
+import type { Request, Response } from "express";
 import { sessions, userDocs } from "../db/index.js";
 import { pruneDeadSessions } from "../config/sessions.js";
 import {
   publicDevice,
   readDeviceId,
   verifyDeviceTicket,
+  type SessionEntry,
 } from "../helpers/sessionStore.js";
+import type { AuthedRequest } from "../types/express.js";
 
 // GET /api/sessions — the devices currently signed in to this account.
-export async function listSessions(req, res) {
-  const live = pruneDeadSessions(req.user.sessions);
+export async function listSessions(req: AuthedRequest, res: Response) {
+  const live = pruneDeadSessions<SessionEntry>(req.user.sessions);
   res.json({
     devices: live.map((session) => ({
       ...publicDevice(session),
@@ -29,8 +32,8 @@ export async function listSessions(req, res) {
 }
 
 // DELETE /api/sessions/:deviceId — sign out one of my own devices.
-export async function revokeSession(req, res) {
-  const { deviceId } = req.params;
+export async function revokeSession(req: AuthedRequest, res: Response) {
+  const { deviceId } = req.params as { deviceId: string }; // the route is /:deviceId
 
   const removed = await sessions.removeByDeviceId(req.user._id, deviceId);
 
@@ -48,7 +51,7 @@ export async function revokeSession(req, res) {
 // The escape hatch from a 409 DEVICE_LIMIT_REACHED. Unauthenticated by
 // definition — the caller was just refused a token — so authorization comes
 // from the short-lived, single-purpose ticket issued alongside that 409.
-export async function evictSession(req, res) {
+export async function evictSession(req: Request, res: Response) {
   const { ticket, deviceId } = req.body ?? {};
 
   if (!ticket || !deviceId) {
@@ -92,7 +95,7 @@ export async function evictSession(req, res) {
 // POST /api/sessions/revoke-others — keep this device, sign out every other.
 // The "someone has my password" panic button, and the one action a user can
 // take on their own without waiting for an admin.
-export async function revokeOtherSessions(req, res) {
+export async function revokeOtherSessions(req: AuthedRequest, res: Response) {
   const keepDeviceId = req.session?.deviceId ?? readDeviceId(req);
 
   if (!keepDeviceId) {

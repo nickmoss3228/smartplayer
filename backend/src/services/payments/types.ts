@@ -16,7 +16,7 @@ export interface CreatePaymentInput {
   amountMinor: number;
   currency?: string;
   description?: string;
-  customer?: Record<string, string>;
+  customer?: Record<string, string> | null;
   returnUrls?: { success: string; fail: string };
   callbackUrl: string;
   metadata?: Record<string, unknown>;

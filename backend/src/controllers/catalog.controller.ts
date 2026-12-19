@@ -1,4 +1,4 @@
-// controllers/catalog.controller.js
+// controllers/catalog.controller.ts
 //
 // GET /api/catalog — what is sold, and for how much.
 //
@@ -18,12 +18,16 @@
 // who owns it: ownership is GET /user/entitlements, and the audio gate is
 // getPublishedStory. A client that lies about this response buys nothing,
 // because every order is re-priced server-side from this same catalog.
-import { CURRENCY } from "../config/priceCatalog.js";
+import type { Request, Response } from "express";
+import { CURRENCY, type Product } from "../config/priceCatalog.js";
 import { config } from "../config/env.js";
 import { isPurchasable } from "../config/basketPricing.js";
 import { getCatalog } from "../helpers/catalogStore.js";
 
-export async function getCatalogConfig(req, res) {
+/** Any product, with the fields only some kinds carry readable as optional. */
+type ProductView = Product & Partial<{ character: string; difficulty: string; storyKey: string }>;
+
+export async function getCatalogConfig(req: Request, res: Response) {
   try {
     const catalog = await getCatalog();
 
@@ -53,7 +57,7 @@ export async function getCatalogConfig(req, res) {
       // isPurchasable folds in PURCHASABLE_SKUS, so staging can offer
       // placeholder stories production refuses. Reading the raw catalog flag
       // instead is what once made the shop and the paywall modal disagree.
-      products: catalog.products.map((p) => ({
+      products: catalog.products.map((p: ProductView) => ({
         sku: p.sku,
         kind: p.kind,
         amountMinor: p.amountMinor,

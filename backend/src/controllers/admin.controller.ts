@@ -1,3 +1,6 @@
+import type { Request, Response } from "express";
+import type { AdminAuditLog, UserEntitlement } from "../db/schema.js";
+import type { SharingInput } from "../config/sessions.js";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
 import { config } from "../config/env.js";
@@ -31,14 +34,17 @@ export const ADMIN_AUDIENCE = "smartplayer-admin";
 export const ADMIN_ISSUER = "smartplayer";
 
 /** The target of a support action: by id (Players tab) or by email (the standalone forms). */
-function findTarget({ userId, email }) {
+function findTarget({ userId, email }: { userId?: unknown; email?: unknown }) {
   return userId
     ? userDocs.loadUser(userId)
     : userDocs.loadUserBy("email", typeof email === "string" ? email : "");
 }
 
 /** Entitlement rows as the admin UI has always received them. */
-const entitlementJson = (row) => ({
+/** One of user.entitlements, as db/userDoc.ts builds it. */
+type EntitlementRow = Pick<UserEntitlement, "sku" | "grantedAt" | "expiresAt" | "source" | "paymentId">;
+
+const entitlementJson = (row: EntitlementRow) => ({
   sku: row.sku,
   grantedAt: row.grantedAt,
   expiresAt: row.expiresAt ?? null,
@@ -46,7 +52,7 @@ const entitlementJson = (row) => ({
   paymentId: row.paymentId ?? null,
 });
 
-export const adminLogin = (req, res) => {
+export const adminLogin = (req: Request, res: Response) => {
   const { code } = req.body;
 
   if (!code) {
@@ -69,7 +75,7 @@ export const adminLogin = (req, res) => {
     // `admin` is the display name from ADMIN_CODES; `sid` correlates every
     // action taken during one login session in the audit log.
     { role: "admin", admin: name, sid: crypto.randomUUID() },
-    config.jwtSecret,
+    config.jwtSecret as string,
     { expiresIn: "12h", audience: ADMIN_AUDIENCE, issuer: ADMIN_ISSUER }
   );
 
@@ -81,7 +87,7 @@ export const adminLogin = (req, res) => {
 // code-word JWT as the feedback panel), not exposed to regular users. Accepts
 // either a userId (used by the Players tab's per-row action) or an email
 // (the original standalone form) to identify the target.
-export const grantCurrency = async (req, res) => {
+export const grantCurrency = async (req: Request, res: Response) => {
   const { userId, email, bitAward = 0, cream = 0 } = req.body;
 
   if (!userId && !email) {
@@ -119,7 +125,7 @@ export const grantCurrency = async (req, res) => {
 // and got nothing".
 //
 // Audited for free: middleware/auditLog.js records every mutating admin route.
-export const grantEntitlement = async (req, res) => {
+export const grantEntitlement = async (req: Request, res: Response) => {
   const { userId, email, sku, days } = req.body;
 
   if (!userId && !email) {
@@ -153,7 +159,7 @@ export const grantEntitlement = async (req, res) => {
   const duration = daysGiven ? Number(days) : product.durationDays;
   const dated = duration !== null && duration !== undefined;
 
-  const existing = (user.entitlements ?? []).find((row) => row.sku === sku);
+  const existing = (user.entitlements ?? []).find((row: EntitlementRow) => row.sku === sku);
 
   if (dated) {
     // Extend rather than append, matching what a repeat purchase does. The
@@ -178,7 +184,7 @@ export const grantEntitlement = async (req, res) => {
 
 // DELETE /api/admin/entitlement   { userId | email, sku }
 // Revokes one SKU. Used for refunds and for undoing a mis-typed grant.
-export const revokeEntitlement = async (req, res) => {
+export const revokeEntitlement = async (req: Request, res: Response) => {
   const { userId, email, sku } = req.body;
 
   if (!userId && !email) {
@@ -205,9 +211,9 @@ export const revokeEntitlement = async (req, res) => {
 // Full user roster for moderation — unlike the privacy-conscious public
 // search (/api/user/search), admins can browse everyone, not just look up a
 // known identifier.
-export const listPlayers = async (req, res) => {
+export const listPlayers = async (req: Request, res: Response) => {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
   const limit = PLAYERS_PAGE_LIMIT;
 
   const { docs: users, total } = await userDocs.pageUserDocs(q, (page - 1) * limit, limit);
@@ -225,11 +231,11 @@ export const listPlayers = async (req, res) => {
       createdAt: user.createdAt,
       lastActiveAt: user.lastActiveAt,
       // A heuristic, never a verdict — read the weighting note on
-      // sharingScore() in config/sessions.js before acting on it. Nothing here
+      // sharingScore() in config/sessions.ts before acting on it. Nothing here
       // bans anyone; it exists to rank which accounts are worth a human look.
       // Raw IPs are deliberately not exposed: only /24-or-/48 prefixes are
       // stored at all, and even those stay server-side.
-      sharing: sharingScore(user),
+      sharing: sharingScore(user as SharingInput), // UserDoc is loosely typed
       // The /welcome flow: null onboardedAt means it is still owed. The two
       // answers are the student's own words about themselves.
       onboarding: {
@@ -249,7 +255,7 @@ export const listPlayers = async (req, res) => {
 // how many came back, what they have done and what they said about themselves
 // in /welcome. Read-only aggregates; see db/repos/stats.repo.ts for what each
 // figure means.
-export const getLearnerStats = async (_req, res) => {
+export const getLearnerStats = async (_req: Request, res: Response) => {
   res.json(await statsRepo.learnerSummary());
 };
 
@@ -258,7 +264,7 @@ export const getLearnerStats = async (_req, res) => {
 // has clearly been passed around but the account is worth keeping, and useful
 // alongside a ban to end sessions the moment they are cut off rather than on
 // their next request.
-export const logoutAllPlayerSessions = async (req, res) => {
+export const logoutAllPlayerSessions = async (req: Request, res: Response) => {
   const user = await userDocs.loadUser(req.params.userId);
   if (!user) return res.status(404).json({ error: "No user with that id." });
 
@@ -268,7 +274,7 @@ export const logoutAllPlayerSessions = async (req, res) => {
 };
 
 // PATCH /api/admin/players/:userId/ban  { banned: boolean }
-export const setPlayerBanned = async (req, res) => {
+export const setPlayerBanned = async (req: Request, res: Response) => {
   const { banned } = req.body;
   if (typeof banned !== "boolean") {
     return res.status(400).json({ error: "banned must be a boolean." });
@@ -288,7 +294,7 @@ export const setPlayerBanned = async (req, res) => {
 // GET /api/admin/players/:userId/progress — a consolidated read-only view for
 // the "review progress" action, fanning out across the per-concern tables
 // instead of introducing a new aggregate.
-export const getPlayerProgress = async (req, res) => {
+export const getPlayerProgress = async (req: Request, res: Response) => {
   const user = await userDocs.loadUser(req.params.userId, { learnedWords: true });
   if (!user) return res.status(404).json({ error: "No user with that id." });
 
@@ -335,10 +341,10 @@ export const getPlayerProgress = async (req, res) => {
 // Admin-gated and audited like every other mutation here. The wallet is left
 // alone on purpose — see resetSchool in school.controller.js for why, and for
 // what else it deliberately preserves.
-export const resetPlayerSchool = async (req, res) => {
+export const resetPlayerSchool = async (req: Request, res: Response) => {
   const { userId } = req.params;
 
-  const user = await resetSchool(userId);
+  const user = await resetSchool(userId as string); // the route is /players/:userId/...
   if (!user) return res.status(404).json({ error: "No user with that id." });
 
   // Echoed back in the same shape the game itself reads, so the caller can see
@@ -353,7 +359,7 @@ export const resetPlayerSchool = async (req, res) => {
 // — on their next page load, with the answers cleared. For testing the flow on
 // a real account and for a student who asks to see it again. Their progress,
 // wallet and everything else are untouched.
-export const resetPlayerOnboarding = async (req, res) => {
+export const resetPlayerOnboarding = async (req: Request, res: Response) => {
   const state = isId(req.params.userId) ? await usersRepo.restartOnboarding(req.params.userId) : null;
   if (!state) return res.status(404).json({ error: "No user with that id." });
   res.json({ success: true, onboarding: state });
@@ -361,7 +367,7 @@ export const resetPlayerOnboarding = async (req, res) => {
 
 // Audit rows in the shape the audit tab has always read: `_id`, and `actor`
 // as a nested object rather than the table's flat columns.
-const auditEntryJson = (row) => ({
+const auditEntryJson = (row: AdminAuditLog) => ({
   _id: row.id,
   actor: { name: row.actorName, sessionId: row.actorSessionId, tokenIssuedAt: row.actorTokenIssuedAt },
   ip: row.ip,
@@ -380,13 +386,13 @@ const auditEntryJson = (row) => ({
 
 // Query-string values can arrive as arrays (?actor=a&actor=b). Only a single
 // string is a filter; anything else is ignored rather than sent to the query.
-const stringParam = (value) => (typeof value === "string" && value ? value : undefined);
+const stringParam = (value: unknown): string | undefined => (typeof value === "string" && value ? value : undefined);
 
 // GET /api/admin/audit?page=&actor=&action=&targetId=
 // A GET on purpose: the audit middleware only records mutating methods, so
 // reading the log never pollutes it.
-export const listAuditLog = async (req, res) => {
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+export const listAuditLog = async (req: Request, res: Response) => {
+  const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
   const limit = AUDIT_PAGE_LIMIT;
 
   const [{ rows, total }, actions] = await Promise.all([

@@ -1,4 +1,5 @@
-// controllers/user.controller.js
+// controllers/user.controller.ts
+import type { Response } from "express";
 import { penguin, userDocs, users as usersRepo } from "../db/index.js";
 import { publicLook } from "./penguin.controller.js";
 import { recordActivity } from "../helpers/activityDay.js";
@@ -13,12 +14,17 @@ import {
   isEnglishLevel,
   isListeningExperience,
 } from "../config/onboarding.js";
+import type { AuthedRequest } from "../types/express.js";
+import type { UserEntitlement } from "../db/schema.js";
+
+/** One of req.user.entitlements, as db/userDoc.ts builds it. */
+type HeldEntitlement = Pick<UserEntitlement, "sku" | "grantedAt" | "expiresAt" | "source" | "paymentId">;
 
 const ONLINE_THRESHOLD_MS = 2 * 60 * 1000;
 const SEARCH_MIN_LENGTH = 2;
 const SEARCH_RESULTS_LIMIT = 20;
 
-export async function getProfile(req, res) {
+export async function getProfile(req: AuthedRequest, res: Response) {
   try {
     const user = await userDocs.loadUser(req.user._id);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -35,10 +41,10 @@ export async function getProfile(req, res) {
   }
 }
 
-export async function updateProfile(req, res) {
+export async function updateProfile(req: AuthedRequest, res: Response) {
   try {
     const { nickname } = req.body;
-    const updates = {};
+    const updates: { nickname?: string } = {};
 
     if (nickname !== undefined) {
       if (typeof nickname !== "string")
@@ -72,14 +78,18 @@ export async function updateProfile(req, res) {
 // The /welcome flow a new account goes through before its first story: two
 // questions about the student, then the method slides. See config/onboarding.js.
 
-function invalidAnswer(res, field, allowed) {
+function invalidAnswer(res: Response, field: string, allowed: readonly string[]) {
   return res.status(400).json({
     code: "INVALID_ONBOARDING_ANSWER",
     message: `${field} must be one of: ${allowed.join(", ")}`,
   });
 }
 
-const onboardingBody = (state) => ({
+const onboardingBody = (state: {
+  englishLevel?: unknown;
+  listeningExperience?: unknown;
+  onboardedAt?: unknown;
+}) => ({
   onboarding: {
     englishLevel: state.englishLevel,
     listeningExperience: state.listeningExperience,
@@ -90,7 +100,7 @@ const onboardingBody = (state) => ({
 // PATCH /user/onboarding — saves one or both answers as the student moves
 // through the questions, so a flow abandoned halfway resumes where it stopped,
 // on any device. Does NOT finish the flow; that is POST …/complete.
-export async function saveOnboarding(req, res) {
+export async function saveOnboarding(req: AuthedRequest, res: Response) {
   try {
     const { englishLevel, listeningExperience } = req.body ?? {};
     if (englishLevel === undefined && listeningExperience === undefined) {
@@ -124,7 +134,7 @@ export async function saveOnboarding(req, res) {
 // `skipped: true` (the boolean only) lets the student leave at any step: the
 // answers become optional, any that are sent must still be valid, and any left
 // out keep what an earlier PATCH stored.
-export async function completeOnboarding(req, res) {
+export async function completeOnboarding(req: AuthedRequest, res: Response) {
   try {
     const { englishLevel, listeningExperience, skipped } = req.body ?? {};
     if (skipped !== true && (englishLevel === undefined || listeningExperience === undefined)) {
@@ -155,7 +165,7 @@ export async function completeOnboarding(req, res) {
 // POST /user/onboarding/restart — "take the intro again" from the Dashboard.
 // Clears the answers and the finish; the client then goes to /welcome, and
 // until the flow is done again the gate keeps sending it there.
-export async function restartOnboarding(req, res) {
+export async function restartOnboarding(req: AuthedRequest, res: Response) {
   try {
     const state = await usersRepo.restartOnboarding(req.user._id);
     if (!state) return res.status(404).json({ message: "User not found" });
@@ -171,7 +181,7 @@ export async function restartOnboarding(req, res) {
 // searchPlayers below). A bumped timestamp is the simplest presence signal.
 // It also marks today as an active day in user_activity_day (the pilot's
 // "how many days did they use it" measure).
-export async function heartbeat(req, res) {
+export async function heartbeat(req: AuthedRequest, res: Response) {
   try {
     await usersRepo.touchLastActive(req.user._id);
     await recordActivity(req.user._id, { heartbeats: 1 });
@@ -187,7 +197,7 @@ export async function heartbeat(req, res) {
 // every signed-up user — you have to already know who you're looking for).
 // Email is deliberately not searchable (see searchUserDocs). The matching rule
 // itself lives in searchUserDocs.
-export async function searchPlayers(req, res) {
+export async function searchPlayers(req: AuthedRequest, res: Response) {
   try {
     // `?q=a&q=b` arrives as an array, and `?q[x]=1` as an object.
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
@@ -222,9 +232,9 @@ export async function searchPlayers(req, res) {
 // What this account owns, already resolved. The client does NOT re-implement
 // config/entitlements.js — it is told the answer and does a Set lookup. One
 // copy of the rule, on the side that enforces it.
-export async function getEntitlements(req, res) {
+export async function getEntitlements(req: AuthedRequest, res: Response) {
   try {
-    const rows = req.user.entitlements ?? [];
+    const rows: HeldEntitlement[] = req.user.entitlements ?? [];
     const now = Date.now();
     const catalog = await getCatalog();
 
