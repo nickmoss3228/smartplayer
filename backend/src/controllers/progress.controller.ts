@@ -1,4 +1,6 @@
-// controllers/progress.controller.js
+// controllers/progress.controller.ts
+import type { Request, Response } from "express";
+import type { AuthedRequest } from "../types/express.js";
 import {
   db,
   penguin,
@@ -8,6 +10,9 @@ import {
   users as usersRepo,
   wallet as walletRepo,
 } from "../db/index.js";
+import type { Difficulty, Tx, UserDoc } from "../db/index.js";
+import type { SafeUser } from "../db/repos/users.repo.js";
+import type { VocabPlace } from "../db/repos/stories.repo.js";
 import { updateAchievements } from "../helpers/updateAchievements.js";
 import { publicLook } from "./penguin.controller.js";
 import { applyLevelCompletion } from "../helpers/applyLevelCompletion.js";
@@ -53,16 +58,17 @@ import {
   wallOverlaps,
 } from "../config/roomLayout.js";
 import { accessFor, isPartVisible, isPreviewPart } from "../config/entitlements.js";
+import type { Access } from "../config/entitlements.js";
 import { getCatalog } from "../helpers/catalogStore.js";
 import { config } from "../config/env.js";
 import { advanceStreak, liveStreak } from "../helpers/moscowDay.js";
 
-const difficulties = ["easy", "medium", "hard"];
+const difficulties: Difficulty[] = ["easy", "medium", "hard"];
 
 // GET /progress/:difficulty
-export async function getProgress(req, res) {
+export async function getProgress(req: AuthedRequest, res: Response) {
   try {
-    const { difficulty } = req.params;
+    const { difficulty } = req.params as { difficulty: Difficulty };
     const userId = req.user._id;
 
     if (!difficulties.includes(difficulty))
@@ -94,9 +100,9 @@ export async function getProgress(req, res) {
 }
 
 // GET /progress/story/:difficulty/:storyId
-export async function getStoryProgress(req, res) {
+export async function getStoryProgress(req: AuthedRequest, res: Response) {
   try {
-    const { difficulty, storyId } = req.params;
+    const { difficulty, storyId } = req.params as { difficulty: Difficulty; storyId: string };
     const userId = req.user._id;
 
     if (!difficulties.includes(difficulty))
@@ -134,7 +140,7 @@ export async function getStoryProgress(req, res) {
 // ── helpers ────────────────────────────────────────────────────────────────
 
 /** The achievement tiers of a users row, in the shape the API returns. */
-function achievementsOf(row) {
+function achievementsOf(row: SafeUser) {
   return {
     listeningTime: row.achievementListeningTime,
     questionsAnswered: row.achievementQuestionsAnswered,
@@ -155,7 +161,10 @@ function achievementsOf(row) {
  * `fn` returns { status, body }; the transaction commits either way, and a
  * refusal has simply written nothing.
  */
-function withLockedUser(userId, fn) {
+function withLockedUser(
+  userId: string,
+  fn: (user: UserDoc, tx: Tx) => Promise<{ status: number; body: unknown }>,
+): Promise<{ status: number; body: unknown }> {
   return db().transaction(async (tx) => {
     const user = await userDocs.loadUser(userId, { lock: true }, tx);
     if (!user) return { status: 404, body: { message: "User not found" } };
@@ -174,7 +183,7 @@ function withLockedUser(userId, fn) {
  *
  * Returns null when the caller may proceed, or a {status, body} to send.
  */
-async function refuseIfLocked(req, difficulty, storyId, partNumber) {
+async function refuseIfLocked(req: Request, difficulty: Difficulty, storyId: string, partNumber: number | string) {
   const access = accessFor(req.user?.entitlements, difficulty, storyId, {
     authenticated: Boolean(req.user),
     catalog: await getCatalog(),
@@ -201,9 +210,9 @@ async function refuseIfLocked(req, difficulty, storyId, partNumber) {
 // too (they take quizzes before ever signing up), which is why it is not
 // behind authenticateToken; but the caller is identified when possible so a
 // locked part's quiz can be refused. See refuseIfLocked above.
-export async function getQuiz(req, res) {
+export async function getQuiz(req: Request, res: Response) {
   try {
-    const { difficulty, storyId, partNumber } = req.params;
+    const { difficulty, storyId, partNumber } = req.params as { difficulty: Difficulty; storyId: string; partNumber: string };
 
     if (!difficulties.includes(difficulty))
       return res.status(400).json({ message: "Invalid difficulty level" });
@@ -235,9 +244,9 @@ export async function getQuiz(req, res) {
 // progress/rewards on its own. The authoritative, reward-granting grading
 // still happens in completeLevel below, which re-scores the whole submission
 // server-side regardless of what this endpoint said during the quiz.
-export async function checkQuizAnswer(req, res) {
+export async function checkQuizAnswer(req: Request, res: Response) {
   try {
-    const { difficulty, storyId, partNumber } = req.params;
+    const { difficulty, storyId, partNumber } = req.params as { difficulty: Difficulty; storyId: string; partNumber: string };
     const { questionIndex, selectedOption } = req.body;
 
     if (!difficulties.includes(difficulty))
@@ -263,7 +272,7 @@ export async function checkQuizAnswer(req, res) {
 
 // ── POST /progress/complete ────────────────────────────────────────────────
 
-export async function completeLevel(req, res) {
+export async function completeLevel(req: AuthedRequest, res: Response) {
   try {
     const { difficulty, storyId, partNumber, answers } = req.body;
     const userId = req.user._id;
@@ -362,9 +371,9 @@ export async function completeLevel(req, res) {
     let bonus = null;
     let cream = null;
     if (isCompleted) {
-      wallet = extra.wallet;
-      bonus = extra.bonus ?? null;
-      cream = extra.cream ?? null;
+      wallet = extra!.wallet;
+      bonus = extra!.bonus ?? null;
+      cream = extra!.cream ?? null;
 
       // ── Achievement check (a recompute, safe outside the transaction) ───
       const [questionsAnswered, uniqueStoriesCount] = await Promise.all([
@@ -373,9 +382,9 @@ export async function completeLevel(req, res) {
       ]);
 
       await updateAchievements(userId, {
-        listeningSeconds: extra.user?.totalListeningSeconds ?? 0,
+        listeningSeconds: extra!.user?.totalListeningSeconds ?? 0,
         questionsAnswered,
-        currentStreak: extra.streak.current,
+        currentStreak: extra!.streak!.current,
         uniqueStoriesCount,
       });
     }
@@ -408,7 +417,7 @@ export async function completeLevel(req, res) {
 // partNumber: a guest could only ever have taken the quiz on parts the
 // paywall gives away in full (see accessFor in config/entitlements.js).
 
-export async function migrateGuestProgress(req, res) {
+export async function migrateGuestProgress(req: AuthedRequest, res: Response) {
   try {
     const { stories, learnedWords } = req.body;
     const userId = req.user._id;
@@ -521,7 +530,7 @@ export async function migrateGuestProgress(req, res) {
 // Listening a guest may carry into a new account (see syncListeningTime).
 const GUEST_LISTENING_GRACE_SECONDS = 24 * 60 * 60;
 
-export async function syncListeningTime(req, res) {
+export async function syncListeningTime(req: AuthedRequest, res: Response) {
   try {
     const { totalSeconds } = req.body;
     const userId = req.user._id;
@@ -578,7 +587,7 @@ export async function syncListeningTime(req, res) {
 
 // ── GET /api/user/achievements ─────────────────────────────────────────────
 
-export async function getAchievements(req, res) {
+export async function getAchievements(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
 
@@ -614,7 +623,7 @@ export async function getAchievements(req, res) {
 // Returns every vocab word key the student has ever correctly identified, so
 // the Player can pre-color already-learned words on load.
 
-export async function getLearnedWords(req, res) {
+export async function getLearnedWords(req: AuthedRequest, res: Response) {
   try {
     res.json({ learnedWords: await progressRepo.learnedWords(req.user._id) });
   } catch (error) {
@@ -632,11 +641,11 @@ export async function getLearnedWords(req, res) {
 const MAX_BOOKMARKS = 1000;
 
 /** Lowercased, trimmed, de-duplicated strings of a sane length; anything else dropped. */
-function normalizeVocabKeys(values) {
+function normalizeVocabKeys(values: unknown[]): string[] {
   return [
     ...new Set(
       values
-        .filter((v) => typeof v === "string" && v.length <= MAX_WORD_LENGTH)
+        .filter((v): v is string => typeof v === "string" && v.length <= MAX_WORD_LENGTH)
         .map((v) => v.toLowerCase().trim())
         .filter(Boolean),
     ),
@@ -644,7 +653,7 @@ function normalizeVocabKeys(values) {
 }
 
 // GET /progress/vocab-bookmarks → { bookmarks: string[] }, newest first
-export async function getVocabBookmarks(req, res) {
+export async function getVocabBookmarks(req: AuthedRequest, res: Response) {
   try {
     res.json({ bookmarks: await progressRepo.vocabBookmarks(req.user._id) });
   } catch (error) {
@@ -656,7 +665,7 @@ export async function getVocabBookmarks(req, res) {
 // PUT /progress/vocab-bookmarks  { key, bookmarked } → { bookmarks }
 // Sets one word's bookmark to the given state, so a repeated request (a double
 // tap, a retry) cannot flip it back.
-export async function setVocabBookmark(req, res) {
+export async function setVocabBookmark(req: AuthedRequest, res: Response) {
   try {
     const { key, bookmarked } = req.body ?? {};
     const [word] = normalizeVocabKeys([key]);
@@ -695,9 +704,9 @@ const MAX_LOOKUP_KEYS = 1500;
 const MAX_GUEST_WORDS = 500;
 
 /** The places among `places` that `user` (null for a guest) may open. */
-async function placesOpenTo(places, user) {
+async function placesOpenTo(places: VocabPlace[], user: UserDoc | null | undefined) {
   const catalog = await getCatalog();
-  const accessByStory = new Map();
+  const accessByStory = new Map<string, Access>();
   return places.filter((place) => {
     const id = `${place.difficulty}/${place.storyId}`;
     if (!accessByStory.has(id)) {
@@ -711,7 +720,7 @@ async function placesOpenTo(places, user) {
         }),
       );
     }
-    return isPartVisible(accessByStory.get(id), place.partNumber);
+    return isPartVisible(accessByStory.get(id)!, place.partNumber);
   });
 }
 
@@ -722,7 +731,7 @@ async function placesOpenTo(places, user) {
  * every locked part. Legacy built-in keys predate per-part storage and have no
  * place to check, so they pass as before.
  */
-async function keysOpenTo(keys, user) {
+async function keysOpenTo(keys: string[], user: UserDoc | null | undefined) {
   const fromStories = keys.filter((key) => !LEGACY_VOCAB_KEYS.has(key));
   if (fromStories.length === 0) return keys;
   const open = new Set(
@@ -731,7 +740,7 @@ async function keysOpenTo(keys, user) {
   return keys.filter((key) => LEGACY_VOCAB_KEYS.has(key) || open.has(key));
 }
 
-export async function lookupVocab(req, res) {
+export async function lookupVocab(req: Request, res: Response) {
   try {
     const { keys } = req.body ?? {};
     if (!Array.isArray(keys) || keys.length > MAX_LOOKUP_KEYS) {
@@ -759,7 +768,7 @@ const MAX_WORDS_PER_SUBMISSION = 60;
 // is not a vocabulary key.
 const MAX_WORD_LENGTH = 80;
 
-export async function completeVocabQuiz(req, res) {
+export async function completeVocabQuiz(req: AuthedRequest, res: Response) {
   try {
     const { words } = req.body;
     const userId = req.user._id;
@@ -865,13 +874,13 @@ export async function completeVocabQuiz(req, res) {
  * shown as its key, the English word the student guessed: a place's `word` is
  * the Russian prompt, not what they found.
  */
-async function goldenWordsAmong(userId, keys, tx) {
+async function goldenWordsAmong(userId: string, keys: string[], tx: Tx) {
   if (keys.length === 0) return [];
   const places = await storiesRepo.vocabPlaces(keys, tx);
-  const byKey = new Map();
+  const byKey = new Map<string, VocabPlace[]>();
   for (const place of places) {
     if (!byKey.has(place.key)) byKey.set(place.key, []);
-    byKey.get(place.key).push(place);
+    byKey.get(place.key)!.push(place);
   }
   return keys
     .filter((key) => isGoldenWord(userId, key, isHardWord(key, byKey.get(key))));
@@ -883,7 +892,7 @@ async function goldenWordsAmong(userId, keys, tx) {
 // was active for that cycle — 1x mints nothing since nothing was repeated,
 // and staying in Free (non-enhanced) mode never fires this at all.
 
-export async function recordPhraseRepeat(req, res) {
+export async function recordPhraseRepeat(req: AuthedRequest, res: Response) {
   try {
     const { repeatCount } = req.body;
     const userId = req.user._id;
@@ -893,7 +902,7 @@ export async function recordPhraseRepeat(req, res) {
     }
 
     // Capped per Moscow day, so a script posting repeats cannot mint without limit.
-    const milk = grantPhraseRepeat(userId, PHRASE_REPEAT_MILK[repeatCount] ?? 0);
+    const milk = grantPhraseRepeat(userId, PHRASE_REPEAT_MILK[repeatCount as keyof typeof PHRASE_REPEAT_MILK] ?? 0);
     let wallet = milk > 0
       ? await awardCurrency(userId, { bitAward: milk })
       : await walletRepo.get(userId);
@@ -920,7 +929,7 @@ export async function recordPhraseRepeat(req, res) {
 // golden from error messages.
 const MAX_SEGMENT_INDEX = 999;
 
-async function findGoldenPhrase(req, repeatCount) {
+async function findGoldenPhrase(req: AuthedRequest, repeatCount: number) {
   const { difficulty, storyId, partNumber, segmentIndex } = req.body;
   const userId = req.user._id;
 
@@ -954,7 +963,7 @@ async function findGoldenPhrase(req, repeatCount) {
 
 // ── GET /progress/wallet ─────────────────────────────────────────────────────
 
-export async function getWallet(req, res) {
+export async function getWallet(req: AuthedRequest, res: Response) {
   try {
     const wallet = await walletRepo.get(req.user._id);
     if (!wallet) return res.status(404).json({ message: "User not found" });
@@ -968,7 +977,7 @@ export async function getWallet(req, res) {
 }
 
 // GET /progress/room
-export async function getRoom(req, res) {
+export async function getRoom(req: AuthedRequest, res: Response) {
   try {
     const user = await userDocs.loadUser(req.user._id);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -983,7 +992,7 @@ export async function getRoom(req, res) {
 // for the multiplayer "visit" view. No bitAward/ownedItemIds exposure since
 // only placedItems/character.equipped is needed to render RoomScene, plus
 // identity for the header (portrait is derived client-side from `character`).
-export async function getPlayerRoom(req, res) {
+export async function getPlayerRoom(req: AuthedRequest, res: Response) {
   try {
     const user = await userDocs.loadUser(req.params.userId);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -1001,7 +1010,7 @@ export async function getPlayerRoom(req, res) {
 }
 
 // POST /progress/room/purchase  { itemId }
-export async function purchaseItem(req, res) {
+export async function purchaseItem(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { itemId } = req.body;
@@ -1009,7 +1018,7 @@ export async function purchaseItem(req, res) {
     const item = getShopItem(itemId);
     if (!item) return res.status(400).json({ message: "Unknown item" });
 
-    const { status, body } = await withLockedUser(userId, async (user, tx) => {
+    const { status, body } = await withLockedUser(userId, async (user: UserDoc, tx: Tx) => {
       if (user.room.ownedItemIds.includes(itemId)) {
         return { status: 400, body: { message: "Item already owned" } };
       }
@@ -1040,7 +1049,7 @@ export async function purchaseItem(req, res) {
 // Re-selects an already-owned item into its slot — no currency involved,
 // unlike purchaseItem. This is how a player switches back to something they
 // bought earlier instead of whatever is currently placed.
-export async function equipItem(req, res) {
+export async function equipItem(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { itemId } = req.body;
@@ -1048,7 +1057,7 @@ export async function equipItem(req, res) {
     const item = getShopItem(itemId);
     if (!item) return res.status(400).json({ message: "Unknown item" });
 
-    const { status, body } = await withLockedUser(userId, async (user, tx) => {
+    const { status, body } = await withLockedUser(userId, async (user: UserDoc, tx: Tx) => {
       if (!user.room.ownedItemIds.includes(itemId)) {
         return { status: 400, body: { message: "Item not owned" } };
       }
@@ -1067,9 +1076,9 @@ export async function equipItem(req, res) {
 // PATCH /progress/room/lights — flips the room's lights on/off. Free
 // preference toggle, not a purchase, so no currency/ownership check. Under the
 // row lock, two quick taps flip twice rather than both reading "on".
-export async function toggleRoomLights(req, res) {
+export async function toggleRoomLights(req: AuthedRequest, res: Response) {
   try {
-    const { status, body } = await withLockedUser(req.user._id, async (user, tx) => {
+    const { status, body } = await withLockedUser(req.user._id, async (user: UserDoc, tx: Tx) => {
       user.room = { ...user.room, lightsOn: !user.room.lightsOn };
       await user.save(tx);
       return { status: 200, body: { room: user.room } };
@@ -1088,7 +1097,7 @@ export async function toggleRoomLights(req, res) {
 // server-side (see config/roomLayout.js) even though the client already
 // checks the same rules live while dragging — defense in depth, not a
 // trust boundary that matters much for cosmetic data, but cheap to keep.
-export async function updateRoomPlacement(req, res) {
+export async function updateRoomPlacement(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { slot } = req.body;
@@ -1099,7 +1108,7 @@ export async function updateRoomPlacement(req, res) {
       return res.status(400).json({ message: "This item can't be repositioned." });
     }
 
-    const { status, body } = await withLockedUser(userId, async (user, tx) => {
+    const { status, body } = await withLockedUser(userId, async (user: UserDoc, tx: Tx) => {
       if (!user.room.placedItems[slot]) {
         return { status: 400, body: { message: "Nothing is placed in this slot." } };
       }
@@ -1149,7 +1158,7 @@ export async function updateRoomPlacement(req, res) {
 // separate catalog (see config/characterCatalog.js, user.character). ──
 
 // GET /progress/character
-export async function getCharacter(req, res) {
+export async function getCharacter(req: AuthedRequest, res: Response) {
   try {
     const user = await userDocs.loadUser(req.user._id);
     if (!user) return res.status(404).json({ message: "User not found" });
@@ -1161,7 +1170,7 @@ export async function getCharacter(req, res) {
 }
 
 // POST /progress/character/purchase  { itemId }
-export async function purchaseCharacterItem(req, res) {
+export async function purchaseCharacterItem(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { itemId } = req.body;
@@ -1169,7 +1178,7 @@ export async function purchaseCharacterItem(req, res) {
     const item = getCharacterItem(itemId);
     if (!item) return res.status(400).json({ message: "Unknown item" });
 
-    const { status, body } = await withLockedUser(userId, async (user, tx) => {
+    const { status, body } = await withLockedUser(userId, async (user: UserDoc, tx: Tx) => {
       if (user.character.ownedItemIds.includes(itemId)) {
         return { status: 400, body: { message: "Item already owned" } };
       }
@@ -1197,7 +1206,7 @@ export async function purchaseCharacterItem(req, res) {
 }
 
 // POST /progress/character/equip  { itemId }
-export async function equipCharacterItem(req, res) {
+export async function equipCharacterItem(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
     const { itemId } = req.body;
@@ -1205,7 +1214,7 @@ export async function equipCharacterItem(req, res) {
     const item = getCharacterItem(itemId);
     if (!item) return res.status(400).json({ message: "Unknown item" });
 
-    const { status, body } = await withLockedUser(userId, async (user, tx) => {
+    const { status, body } = await withLockedUser(userId, async (user: UserDoc, tx: Tx) => {
       if (!user.character.ownedItemIds.includes(itemId)) {
         return { status: 400, body: { message: "Item not owned" } };
       }
@@ -1227,7 +1236,7 @@ export async function equipCharacterItem(req, res) {
 // PUT /progress/character/look  { look }
 // The character from the dashboard's creator, saved whole. Free: it is who the
 // player is, not a thing they bought (config/characterLook.js).
-export async function setCharacterLook(req, res) {
+export async function setCharacterLook(req: AuthedRequest, res: Response) {
   try {
     const look = sanitizeLook(req.body?.look);
     if (!look) return res.status(400).json({ message: "That is not a character we can draw" });
@@ -1245,7 +1254,7 @@ export async function setCharacterLook(req, res) {
 
 // PATCH /progress/character/skin-tone  { skinTone }
 // Free personalization (identity, not a purchasable cosmetic) — no currency involved.
-export async function setSkinTone(req, res) {
+export async function setSkinTone(req: AuthedRequest, res: Response) {
   try {
     const { skinTone } = req.body;
 
@@ -1265,14 +1274,14 @@ export async function setSkinTone(req, res) {
 }
 
 // GET /progress/overview
-export async function getOverview(req, res) {
+export async function getOverview(req: AuthedRequest, res: Response) {
   try {
     const userId = req.user._id;
 
     // One read for every difficulty, rather than one per difficulty.
     const allStoryDocs = await progressRepo.allStoryProgressFor(userId);
 
-    const overview = {};
+    const overview: Record<string, unknown> = {};
 
     for (const difficulty of difficulties) {
       const stories = await getAllStoryMeta(difficulty);
