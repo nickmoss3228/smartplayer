@@ -1,17 +1,21 @@
-// pages/HousePreview.tsx: the penguin's house as drawn in ArchiCAD (dev only, /house-archicad),
-// working like /house: the buttons, the status and sound menus, the snow, the fire, the presents,
-// the kitchen next door, and tapping to walk him about. Only the living room differs
-// (components/Room/archicadLiving.tsx); the two are kept apart so both can be worked on.
-// The camera button switches between the game's camera (it follows him) and a free one.
+// pages/HousePreview.tsx: the penguin's house without logging in (dev only), with the dev tools:
+// /house-archicad is the ArchiCAD house that /house shows (components/Room/archicadLiving.tsx),
+// /house-cabin the cabin room it replaced (components/Room/cabinLiving.tsx), kept to look back at.
+// Both work like /house: the buttons, the status and sound menus, the snow, the fire, the presents,
+// the kitchen next door, and tapping to walk him about.
+// The camera button switches between the game's camera (it follows him) and a free one, and
+// "Расстановка" moves the furniture (the ArchiCAD house saves it to placement.archicad.json).
 // ?hungry shows him sad; ?snow starts a snowfall after a few seconds, ?gift a present,
 // ?fire lets the fire die down.
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import RoomScene from '../components/Room/RoomScene';
 import { ARCHICAD_LIVING } from '../components/Room/archicadLiving';
+import { CABIN_LIVING } from '../components/Room/cabinLiving';
 import type { MascotAction, MascotExpression } from '../components/Mascot/mascotClips';
 
-export default function HousePreview() {
+export default function HousePreview({ cabin = false }: { cabin?: boolean }) {
+  const living = cabin ? CABIN_LIVING : ARCHICAD_LIVING;
   const params = new URLSearchParams(window.location.search);
   const hungry = params.has('hungry');
   const snowAfter = params.has('snow') ? 4 : undefined;
@@ -39,7 +43,7 @@ export default function HousePreview() {
         onPenguinTap={onTap}
         controls
         devCamera
-        living={ARCHICAD_LIVING}
+        living={living}
         snowAfter={snowAfter}
         giftAfter={giftAfter}
         fireAfter={fireAfter}
