@@ -492,7 +492,7 @@ export async function loadUserBy(
 
 /** The signup collision check: any account holding one of these identities. */
 export async function loadUserByAnyIdentity(
-  identities: { username?: string; phoneNumber?: string; email?: string },
+  identities: { username?: string; phoneNumber?: string | null; email?: string },
   tx: Tx = db(),
 ): Promise<UserDoc | null> {
   const clauses = [];

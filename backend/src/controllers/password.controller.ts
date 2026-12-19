@@ -1,10 +1,12 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
+import type { Request, Response } from "express";
 import { sessions, userDocs, users as usersRepo } from "../db/index.js";
 import { sendPasswordResetEmail } from "../services/email.service.js";
 import { MIN_PASSWORD_LENGTH } from "../config/password.js";
+import type { AuthedRequest } from "../types/express.js";
 
-export async function requestPasswordReset(req, res) {
+export async function requestPasswordReset(req: Request, res: Response) {
 
   const BASE_URL = process.env.FRONTEND_URL
   try {
@@ -94,7 +96,7 @@ export async function requestPasswordReset(req, res) {
   }
 }
 
-export async function resetPassword(req, res) {
+export async function resetPassword(req: Request, res: Response) {
   try {
     const { token, newPassword } = req.body;
 
@@ -159,7 +161,7 @@ export async function resetPassword(req, res) {
 // 401/403 on an authenticated call as "this session is dead" and signs the
 // user out, so answering a mistyped current password with 401 would log them
 // out for a typo. `code` is what the Dashboard branches on for its message.
-export async function changePassword(req, res) {
+export async function changePassword(req: AuthedRequest, res: Response) {
   try {
     const { currentPassword, newPassword } = req.body ?? {};
 

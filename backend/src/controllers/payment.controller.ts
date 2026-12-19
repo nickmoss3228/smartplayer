@@ -1,29 +1,35 @@
-// controllers/payment.controller.js
+// controllers/payment.controller.ts
 //
 // Taking money. The single rule everything here follows: the client sends SKU
 // ids and nothing else. Prices, durations and what a SKU grants are all looked
-// up server-side from config/priceCatalog.js.
+// up server-side from config/priceCatalog.ts.
 //
 // NOTHING IN THIS FILE KNOWS WHICH ACQUIRER IS SELECTED. That is the whole point
-// of services/payments/index.js. This controller builds an order, hands the
+// of services/payments/index.ts. This controller builds an order, hands the
 // driver a callback URL, and later hands the driver some bytes to make sense of.
 // Adding an acquirer must not require an edit here — if it does, the contract in
-// services/payments/index.js is wrong and that is what needs fixing.
+// services/payments/index.ts is wrong and that is what needs fixing.
 
+import type { Request, Response } from "express";
 import { payments as paymentsRepo } from "../db/index.js";
+import type { UserDoc } from "../db/index.js";
 import { config } from "../config/env.js";
 import {
   getProvider,
   CallbackRejected,
   CallbackUnparseable,
+  type FakeControls,
+  type ParsedCallback,
+  type PaymentDriver,
 } from "../services/payments/index.js";
 import { settlePayment } from "../helpers/settlePayment.js";
 import { priceBasket, BasketError, isPurchasable } from "../config/basketPricing.js";
 import { CURRENCY } from "../config/priceCatalog.js";
 import { getCatalog } from "../helpers/catalogStore.js";
 import { callbackUrlFor } from "../helpers/callbackToken.js";
+import type { AuthedRequest } from "../types/express.js";
 
-const STATUS_FOR = {
+const STATUS_FOR: Record<string, number> = {
   EMPTY_BASKET: 400,
   BASKET_TOO_LARGE: 400,
   INVALID_SKU: 400,
@@ -33,10 +39,10 @@ const STATUS_FOR = {
 };
 
 /** Non-production only. Gates every field that would be an information leak in prod. */
-const isDev = () => config.nodeEnv !== "production";
+const isDev = (): boolean => config.nodeEnv !== "production";
 
 /** Order lines as the client has always received them. */
-const itemJson = (item) => ({
+const itemJson = (item: { sku: string; amountMinor: number; durationDays?: number | null }) => ({
   sku: item.sku,
   amountMinor: item.amountMinor,
   durationDays: item.durationDays ?? null,
@@ -47,19 +53,20 @@ const itemJson = (item) => ({
 // by CI, so a build-time flag would need a rebuild and redeploy to flip. The
 // shop renders instantly from its bundled catalog and consults this only to
 // decide whether checkout is live.
-export async function getPaymentConfig(req, res) {
+export async function getPaymentConfig(req: Request, res: Response) {
   // getProvider() throws when PAYMENTS_PROVIDER names a driver that does not
   // exist. This endpoint is public and hit on page load, so a misconfiguration
   // must degrade to "the shop is closed" rather than 500 for every visitor.
-  let driver = null;
+  let driver: PaymentDriver | null = null;
   try {
     driver = getProvider();
   } catch (error) {
-    console.error("[payments] config requested with a broken driver:", error.message);
+    console.error("[payments] config requested with a broken driver:", (error as Error).message);
   }
 
   const catalog = await getCatalog();
-  const body = {
+  // Open-ended: the dev-only fields below are added after.
+  const body: Record<string, unknown> = {
     enabled: config.payments.enabled && Boolean(driver),
     currency: CURRENCY,
     // What THIS environment will actually sell — staging can offer placeholder
@@ -83,7 +90,7 @@ export async function getPaymentConfig(req, res) {
 }
 
 // POST /api/payments/orders   { skus: string[] }
-export async function createOrder(req, res) {
+export async function createOrder(req: AuthedRequest, res: Response) {
   if (!config.payments.enabled) {
     return res
       .status(503)
@@ -174,8 +181,8 @@ export async function createOrder(req, res) {
       dropped: priced.dropped,
     });
   } catch (error) {
-    console.error("[payments] driver createPayment failed:", error.message);
-    await paymentsRepo.markCreateFailed(orderId, error.message ?? "createPayment failed");
+    console.error("[payments] driver createPayment failed:", (error as Error).message);
+    await paymentsRepo.markCreateFailed(orderId, (error as Error).message ?? "createPayment failed");
     res
       .status(502)
       .json({ error: "The payment provider is unavailable.", code: "PROVIDER_UNAVAILABLE" });
@@ -195,8 +202,8 @@ export async function createOrder(req, res) {
  * an accountant before it is a question for this file. Whichever real driver
  * lands first has to answer "who issues the чек" before it is switched on.
  */
-function buildCustomer(user) {
-  const customer = {};
+function buildCustomer(user: UserDoc | null | undefined): Record<string, string> | null {
+  const customer: Record<string, string> = {};
   if (user?.username) customer.name = user.username;
   if (user?.email) customer.email = user.email;
   if (user?.phoneNumber) customer.phone = user.phoneNumber;
@@ -205,11 +212,12 @@ function buildCustomer(user) {
 }
 
 // GET /api/payments/orders/:id — own orders only, for the return page to poll.
-export async function getOrder(req, res) {
+export async function getOrder(req: AuthedRequest, res: Response) {
   const payment = await paymentsRepo.findOwned(req.params.id, req.user._id);
   if (!payment) return res.status(404).json({ error: "Order not found." });
 
-  const body = {
+  // Open-ended: the dev-only fields below are added after.
+  const body: Record<string, unknown> = {
     orderId: payment.id,
     status: payment.status,
     amountMinor: payment.amountMinor,
@@ -236,7 +244,7 @@ export async function getOrder(req, res) {
 }
 
 // GET /api/payments/orders — the buyer's own history.
-export async function listOrders(req, res) {
+export async function listOrders(req: AuthedRequest, res: Response) {
   const payments = await paymentsRepo.listForUserWithItems(req.user._id, 50);
   res.json({
     orders: payments.map((p) => ({
@@ -265,7 +273,7 @@ export async function listOrders(req, res) {
 // "granted". A duplicate, an unknown order and a refused amount are all things
 // we have dealt with. Only a database failure — the one case a retry can
 // actually fix — is a 500.
-export async function paymentWebhook(req, res) {
+export async function paymentWebhook(req: Request, res: Response) {
   const driver = getProvider();
 
   // A stale URL from a previously configured acquirer must not be handed to the
@@ -273,7 +281,7 @@ export async function paymentWebhook(req, res) {
   // cause in a 403.
   if (req.params.driver !== driver.name) return res.sendStatus(404);
 
-  let parsed;
+  let parsed: ParsedCallback;
   try {
     parsed = driver.parseCallback({
       rawBody: req.body,
@@ -326,7 +334,7 @@ export async function paymentWebhook(req, res) {
     return res.sendStatus(200);
   } catch (error) {
     // The only retryable case. Anything above this is a decision, not a fault.
-    console.error(`[payments] webhook failed for ${parsed.orderId}:`, error.message);
+    console.error(`[payments] webhook failed for ${parsed.orderId}:`, (error as Error).message);
     return res.sendStatus(500);
   }
 }
@@ -339,19 +347,19 @@ export async function paymentWebhook(req, res) {
 // grant-yourself-anything endpoint in production.
 
 /** The selected driver, but only if it is the fake one. */
-function fakeDriverOrNull() {
-  let driver;
+function fakeDriverOrNull(): (PaymentDriver & FakeControls) | null {
+  let driver: PaymentDriver & Partial<FakeControls>;
   try {
     driver = getProvider();
   } catch {
     return null;
   }
   if (driver.realMoney !== false || typeof driver.act !== "function") return null;
-  return driver;
+  return driver as PaymentDriver & FakeControls;
 }
 
 // GET /api/payments/fake/:id
-export async function fakeDescribe(req, res) {
+export async function fakeDescribe(req: Request, res: Response) {
   const driver = fakeDriverOrNull();
   if (!driver) return res.sendStatus(404);
 
@@ -366,11 +374,11 @@ export async function fakeDescribe(req, res) {
 // callback, because the browser coming home before the notification arrives is
 // the ordering a real acquirer produces — and the one the return page's polling
 // has to survive.
-export async function fakeAct(req, res) {
+export async function fakeAct(req: Request, res: Response) {
   const driver = fakeDriverOrNull();
   if (!driver) return res.sendStatus(404);
 
-  const result = await driver.act(req.params.id, {
+  const result = await driver.act(req.params.id as string, { // the route is /fake/:id/act
     action: req.body?.action,
     sim: req.body?.sim ?? {},
   });

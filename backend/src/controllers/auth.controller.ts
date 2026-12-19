@@ -1,5 +1,6 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
+import type { Request, Response } from "express";
 import { sessions, userDocs, users as usersRepo } from "../db/index.js";
 import { attachSession, signDeviceTicket } from "../helpers/sessionStore.js";
 import { config } from "../config/env.js";
@@ -13,16 +14,18 @@ import {
   PHONE_RESEND_COOLDOWN_MS,
   PHONE_MAX_ATTEMPTS,
 } from "../config/phoneVerification.js";
+import type { UserDoc } from "../db/index.js";
+import type { AuthedRequest } from "../types/express.js";
 
-function randomCode() {
+function randomCode(): string {
   return String(crypto.randomInt(100000, 1000000));
 }
 
-function hash(value) {
+function hash(value: string): string {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
 
-function makeTicket() {
+function makeTicket(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
@@ -34,7 +37,7 @@ function makeTicket() {
 const DUMMY_HASH = bcrypt.hash(crypto.randomBytes(16).toString("hex"), 10);
 
 /** bcrypt.compare that spends the same time whether or not `user` exists. */
-async function passwordMatches(user, password) {
+async function passwordMatches(user: UserDoc | null | undefined, password: string): Promise<boolean> {
   if (!user?.password) {
     await bcrypt.compare(password, await DUMMY_HASH);
     return false;
@@ -55,7 +58,11 @@ async function passwordMatches(user, password) {
  *
  * Does NOT save — callers save, so one request is one write.
  */
-async function issuePhoneCode(user, phoneNumber, ticket = makeTicket()) {
+async function issuePhoneCode(
+  user: UserDoc,
+  phoneNumber: string,
+  ticket: string = makeTicket(),
+): Promise<{ cooldown: boolean; ticket: string }> {
   const now = Date.now();
   // Read before the assignment below, so a change of number is detectable.
   const sameNumber = user.phoneNumber === phoneNumber;
@@ -90,12 +97,13 @@ async function issuePhoneCode(user, phoneNumber, ticket = makeTicket()) {
 // SMS misconfiguration is an operator problem, not the caller's. Say so with a
 // 503 rather than the generic 500 every other failure gets, so it is obvious
 // from the browser's network tab that the server is missing credentials.
-function isSmsConfigError(error) {
-  return error.code === "SMS_NOT_CONFIGURED" || error.code === "SMS_PROVIDER_UNSUPPORTED";
+type Coded = { code?: unknown };
+function isSmsConfigError(error: unknown): error is { code: string } {
+  return (error as Coded).code === "SMS_NOT_CONFIGURED" || (error as Coded).code === "SMS_PROVIDER_UNSUPPORTED";
 }
 
 /** A JSON body can carry any type; every identity field must be a real string. */
-function isText(value) {
+function isText(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
 }
 
@@ -106,7 +114,7 @@ function isText(value) {
  * "not done yet", and an absent field is how an older server reads to the
  * client — which it treats as done.
  */
-function onboardingFields(user) {
+function onboardingFields(user: UserDoc) {
   const onboarding = user.onboarding ?? {};
   return {
     onboardedAt: onboarding.completedAt ?? null,
@@ -115,7 +123,7 @@ function onboardingFields(user) {
   };
 }
 
-function verificationResponse(user, ticket) {
+function verificationResponse(user: UserDoc, ticket: string) {
   return {
     code: "PHONE_VERIFICATION_REQUIRED",
     message: "Verify your phone number to continue.",
@@ -124,7 +132,7 @@ function verificationResponse(user, ticket) {
   };
 }
 
-export async function signup(req, res) {
+export async function signup(req: Request, res: Response) {
   try {
     const {
       username,
@@ -288,7 +296,8 @@ export async function signup(req, res) {
 
     const ticket = makeTicket();
     try {
-      await issuePhoneCode(user, phoneNumber, ticket);
+      // verifyByPhone is on here, and it refused a missing phone up top.
+      await issuePhoneCode(user, phoneNumber as string, ticket);
     } catch (error) {
       // Do not leave an account permanently occupying its username/phone when
       // SMS setup is missing or the provider rejects the first message.
@@ -312,7 +321,7 @@ export async function signup(req, res) {
   }
 }
 
-export async function login(req, res) {
+export async function login(req: Request, res: Response) {
   try {
     const { usernameOrEmail, password } = req.body;
 
@@ -324,11 +333,13 @@ export async function login(req, res) {
 
     // Find user by username OR email
     const normalizedPhone = normalizePhoneNumber(usernameOrEmail);
-    const user = usernameOrEmail.includes("@")
+    // Typed as found: passwordMatches below refuses a null user before any of
+    // the reads after it.
+    const user = (usernameOrEmail.includes("@")
       ? await userDocs.loadUserBy("email", usernameOrEmail)
       : normalizedPhone
         ? await userDocs.loadUserBy("phoneNumber", normalizedPhone)
-        : await userDocs.loadUserBy("username", usernameOrEmail);
+        : await userDocs.loadUserBy("username", usernameOrEmail)) as UserDoc;
 
     // One check for both "no such account" and "wrong password", taking the
     // same time either way — see passwordMatches.
@@ -411,7 +422,7 @@ export async function login(req, res) {
   }
 }
 
-export const logout = async (req, res) => {
+export const logout = async (req: AuthedRequest, res: Response) => {
   try {
     // This used to be a no-op that only reported success — a stateless JWT had
     // nowhere to be invalidated, so "logging out" just meant the frontend threw
@@ -439,7 +450,7 @@ export const logout = async (req, res) => {
   }
 };
 
-export async function verifyPhone(req, res) {
+export async function verifyPhone(req: Request, res: Response) {
   try {
     const { ticket, code } = req.body;
     const expired = { code: "INVALID_VERIFICATION", message: "Verification expired. Please request a new code." };
@@ -509,7 +520,7 @@ export async function verifyPhone(req, res) {
   }
 }
 
-export async function resendPhoneCode(req, res) {
+export async function resendPhoneCode(req: Request, res: Response) {
   try {
     const { ticket } = req.body;
     const user = isText(ticket) ? await userDocs.loadUserByPhoneTicket(hash(ticket)) : null;
@@ -531,16 +542,17 @@ export async function resendPhoneCode(req, res) {
 
 // Migration path for accounts created before phone verification existed.
 // Password proof is required before a phone can be attached to an account.
-export async function startPhoneVerification(req, res) {
+export async function startPhoneVerification(req: Request, res: Response) {
   try {
     const { usernameOrEmail, password, phoneNumber: rawPhoneNumber } = req.body;
     const phoneNumber = normalizePhoneNumber(rawPhoneNumber);
     if (!isText(usernameOrEmail) || !isText(password) || !phoneNumber) {
       return res.status(400).json({ message: "Username/email, password, and a valid Russian phone number are required" });
     }
-    const user = usernameOrEmail.includes("@")
+    // Typed as found: passwordMatches refuses a null user first.
+    const user = (usernameOrEmail.includes("@")
       ? await userDocs.loadUserBy("email", usernameOrEmail)
-      : await userDocs.loadUserBy("username", usernameOrEmail);
+      : await userDocs.loadUserBy("username", usernameOrEmail)) as UserDoc;
     if (!(await passwordMatches(user, password))) {
       return res.status(401).json({ message: "Invalid credentials" });
     }
@@ -579,7 +591,7 @@ export async function startPhoneVerification(req, res) {
   }
 }
 
-export const validateToken = async (req, res) => {
+export const validateToken = async (req: AuthedRequest, res: Response) => {
   try {
     // If we reach here, the token is valid (thanks to authenticateToken middleware)
     // req.user should contain the decoded user info from the JWT
