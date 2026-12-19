@@ -1,4 +1,4 @@
-// helpers/callbackToken.js
+// helpers/callbackToken.ts
 //
 // Proves that a callback came from someone we handed the URL to.
 //
@@ -18,7 +18,7 @@
 import crypto from "crypto";
 import { config } from "../config/env.js";
 
-function secret() {
+function secret(): string {
   const value = config.payments.callbackSecret;
   if (!value) {
     // Never sign with a fallback. A predictable secret is indistinguishable
@@ -32,7 +32,7 @@ function secret() {
 }
 
 /** Hex HMAC-SHA256 of the order id. Deterministic, so it never needs storing. */
-export function signOrder(orderId) {
+export function signOrder(orderId: unknown): string {
   return crypto.createHmac("sha256", secret()).update(String(orderId)).digest("hex");
 }
 
@@ -46,7 +46,7 @@ export function signOrder(orderId) {
  * lengths are compared first — that comparison leaks only the length of a
  * fixed-length digest, which is public.
  */
-export function verifyOrder(orderId, token) {
+export function verifyOrder(orderId: unknown, token: unknown): boolean {
   if (typeof orderId !== "string" || !orderId) return false;
   if (typeof token !== "string" || !token) return false;
 
@@ -61,7 +61,7 @@ export function verifyOrder(orderId, token) {
  * The full URL an acquirer should call. Built per payment, so the token is
  * bound to the order it belongs to.
  */
-export function callbackUrlFor(driverName, orderId) {
+export function callbackUrlFor(driverName: string, orderId: string): string {
   const base = (config.payments.publicApiBase ?? "").replace(/\/+$/, "");
   return (
     `${base}/api/payments/${driverName}/webhook` +

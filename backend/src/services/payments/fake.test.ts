@@ -1,4 +1,4 @@
-// services/payments/fake.test.js
+// services/payments/fake.test.ts
 //
 // The fake driver's own translation layer.
 //
@@ -8,7 +8,7 @@
 // uppercase status vocabulary.
 //
 // Anything needing a database — createPayment, act, delivery, boot recovery —
-// is not here, following the convention settlePayment.test.js already sets:
+// is not here, following the convention settlePayment.test.ts already sets:
 // unit-test the pure surface, cover the rest in the walkthrough. The delivery
 // path is what the walkthrough's steps 2 through 8 exist to exercise.
 

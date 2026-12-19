@@ -1,4 +1,4 @@
-// services/payments/index.js
+// services/payments/index.ts
 //
 // The payment driver registry, and the contract every driver honours.
 //
@@ -16,7 +16,7 @@
 //
 //   name: string
 //   realMoney: boolean
-//     Whether this driver can actually charge someone. config/env.js refuses to
+//     Whether this driver can actually charge someone. config/env.ts refuses to
 //     enable payments in production for any driver where this is not true — a
 //     denylist of one name (the shape this used to have) silently reopens the
 //     hole the moment a second fake exists or one gets renamed.
@@ -60,14 +60,27 @@
 
 import { config } from "../../config/env.js";
 import * as fake from "./fake.js";
+import type { PaymentDriver, PaymentStatus } from "./types.js";
+
+// The contract above, as types (./types.ts).
+export type {
+  CallbackInput,
+  CreatePaymentInput,
+  CreatedPayment,
+  ParsedCallback,
+  PaymentDriver,
+  PaymentStatus,
+  ProviderPayment,
+  RefundInput,
+} from "./types.js";
 
 // Re-exported so callers have one import site for the whole contract; the
-// definitions live in ./errors.js so drivers can import them without pulling
+// definitions live in ./errors.ts so drivers can import them without pulling
 // in the registry that imports the drivers.
 export { CallbackRejected, CallbackUnparseable } from "./errors.js";
 
 /** The only statuses allowed to cross the driver boundary. */
-export const STATUSES = Object.freeze([
+export const STATUSES: readonly PaymentStatus[] = Object.freeze<PaymentStatus[]>([
   "pending",
   "succeeded",
   "failed",
@@ -75,7 +88,7 @@ export const STATUSES = Object.freeze([
   "refunded",
 ]);
 
-const ADAPTERS = { fake };
+const ADAPTERS: Record<string, PaymentDriver> = { fake };
 
 const REQUIRED_METHODS = ["createPayment", "parseCallback"];
 
@@ -84,21 +97,27 @@ const REQUIRED_METHODS = ["createPayment", "parseCallback"];
  * at startup with a sentence naming what is missing — not at the first checkout,
  * where the failure lands on a customer instead of on whoever wrote the driver.
  */
-export function assertDriverShape(driver, key = driver?.name) {
-  const problems = [];
+export function assertDriverShape<T extends object>(
+  driver: T | null | undefined,
+  key: unknown = (driver as { name?: unknown } | null | undefined)?.name,
+): T {
+  // Read as an untyped bag on purpose: the point is to check what is really
+  // there, not what the type claims.
+  const shape = driver as Record<string, unknown> | null | undefined;
+  const problems: string[] = [];
 
-  if (typeof driver?.name !== "string" || !driver.name) problems.push("missing `name`");
-  if (typeof driver?.realMoney !== "boolean") problems.push("missing boolean `realMoney`");
+  if (typeof shape?.name !== "string" || !shape.name) problems.push("missing `name`");
+  if (typeof shape?.realMoney !== "boolean") problems.push("missing boolean `realMoney`");
 
   for (const method of REQUIRED_METHODS) {
-    if (typeof driver?.[method] !== "function") problems.push(`missing \`${method}()\``);
+    if (typeof shape?.[method] !== "function") problems.push(`missing \`${method}()\``);
   }
 
   // Optional methods may be absent. They may NOT be present-but-not-callable:
   // the reconciler feature-detects with `typeof === "function"`, so a truthy
   // non-function would be detected as available and then throw mid-sweep.
   for (const method of ["getPayment", "refund"]) {
-    if (driver?.[method] !== undefined && typeof driver[method] !== "function") {
+    if (shape?.[method] !== undefined && typeof shape[method] !== "function") {
       problems.push(`\`${method}\` is present but not a function`);
     }
   }
@@ -106,10 +125,10 @@ export function assertDriverShape(driver, key = driver?.name) {
   if (problems.length) {
     throw new Error(`Payment driver "${key}" does not satisfy the contract: ${problems.join(", ")}.`);
   }
-  return driver;
+  return driver as T;
 }
 
-export function getProvider() {
+export function getProvider(): PaymentDriver {
   const adapter = ADAPTERS[config.payments.provider];
   if (!adapter) {
     // Falling back to a fake here would be the worst possible failure: the shop
@@ -123,10 +142,10 @@ export function getProvider() {
 }
 
 /** True when the selected driver moves no money — the UI says so on the checkout page. */
-export const isFakeProvider = () => getProvider().realMoney === false;
+export const isFakeProvider = (): boolean => getProvider().realMoney === false;
 
 /** Called once from server.js, so a broken driver stops the boot rather than a purchase. */
-export function assertProvidersValid() {
+export function assertProvidersValid(): void {
   for (const [key, adapter] of Object.entries(ADAPTERS)) assertDriverShape(adapter, key);
 }
 
@@ -144,11 +163,11 @@ export { ADAPTERS };
  * default for every driver that will ever exist: a new one has to declare itself
  * capable of charging before production will run it.
  *
- * Lives here rather than in config/env.js because the answer belongs to the
- * driver, and env.js cannot import the registry that reads env.js. server.js
+ * Lives here rather than in config/env.ts because the answer belongs to the
+ * driver, and env.ts cannot import the registry that reads env.ts. server.js
  * calls this at boot, before anything can be bought.
  */
-export function assertPaymentsSafeForEnvironment() {
+export function assertPaymentsSafeForEnvironment(): void {
   if (!config.payments.enabled) return;
 
   const driver = getProvider();

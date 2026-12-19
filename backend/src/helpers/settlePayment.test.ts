@@ -1,4 +1,4 @@
-// helpers/settlePayment.test.js
+// helpers/settlePayment.test.ts
 //
 // Covers rowsFor() — the decision about WHAT a settled payment grants — with
 // no database in the loop. Importing the module loads the data layer, which
@@ -6,7 +6,7 @@
 //
 // What is deliberately NOT tested here: that Postgres applies the conditional
 // update in settlePayment() atomically. That is assumed, exactly as
-// helpers/spendCurrency.js assumes it. The end-to-end "the same webhook
+// helpers/spendCurrency.ts assumes it. The end-to-end "the same webhook
 // delivered twice grants once" property is verified against a real database by
 // scripts/verifyPaymentLoop.mjs, because npm test must not require a database.
 //
@@ -29,49 +29,49 @@ const PAYMENT_ID = "payment-1";
 const SET = setSku("leo");
 const STORY = storySku("easy/leo");
 
-const line = (sku, durationDays = null) => ({
+const line = (sku: string, durationDays: number | null = null) => ({
   sku,
-  amountMinor: getProduct(sku).amountMinor,
+  amountMinor: getProduct(sku)!.amountMinor,
   durationDays,
 });
-const paymentOf = (...items) => ({ _id: PAYMENT_ID, items });
+const paymentOf = (...items: ReturnType<typeof line>[]) => ({ _id: PAYMENT_ID, items });
 
 test("a perpetual SKU produces one never-expiring row tagged with its payment", () => {
   const { perpetual, extensions } = rowsFor(paymentOf(line(SET)), [], NOW);
   assert.equal(extensions.length, 0);
   assert.equal(perpetual.length, 1);
-  assert.equal(perpetual[0].sku, SET);
-  assert.equal(perpetual[0].expiresAt, null);
-  assert.equal(perpetual[0].source, "purchase");
+  assert.equal(perpetual[0]!.sku, SET);
+  assert.equal(perpetual[0]!.expiresAt, null);
+  assert.equal(perpetual[0]!.source, "purchase");
   // paymentId is what makes the $push idempotent — not decoration.
-  assert.equal(perpetual[0].paymentId, PAYMENT_ID);
+  assert.equal(perpetual[0]!.paymentId, PAYMENT_ID);
 });
 
 test("a dated line expires exactly its duration from now", () => {
   const { extensions, perpetual } = rowsFor(paymentOf(line(STORY, 30)), [], NOW);
   assert.equal(perpetual.length, 0);
-  assert.equal(extensions[0].hadRow, false);
-  assert.equal(+extensions[0].expiresAt, NOW + 30 * DAY);
+  assert.equal(extensions[0]!.hadRow, false);
+  assert.equal(+extensions[0]!.expiresAt, NOW + 30 * DAY);
 });
 
 test("renewing an ACTIVE dated row adds to it rather than resetting it", () => {
   const remaining = 10 * DAY;
   const existing = [{ sku: STORY, expiresAt: new Date(NOW + remaining) }];
   const { extensions } = rowsFor(paymentOf(line(STORY, 30)), existing, NOW);
-  assert.equal(extensions[0].hadRow, true);
-  assert.equal(+extensions[0].expiresAt, NOW + remaining + 30 * DAY);
+  assert.equal(extensions[0]!.hadRow, true);
+  assert.equal(+extensions[0]!.expiresAt, NOW + remaining + 30 * DAY);
 });
 
 test("re-buying an EXPIRED dated row starts from now, not from the old expiry", () => {
   const existing = [{ sku: STORY, expiresAt: new Date(NOW - 60 * DAY) }];
   const { extensions } = rowsFor(paymentOf(line(STORY, 30)), existing, NOW);
-  assert.equal(+extensions[0].expiresAt, NOW + 30 * DAY);
+  assert.equal(+extensions[0]!.expiresAt, NOW + 30 * DAY);
 });
 
 test("a row expiring exactly now is treated as expired", () => {
   const existing = [{ sku: STORY, expiresAt: new Date(NOW) }];
   const { extensions } = rowsFor(paymentOf(line(STORY, 30)), existing, NOW);
-  assert.equal(+extensions[0].expiresAt, NOW + 30 * DAY);
+  assert.equal(+extensions[0]!.expiresAt, NOW + 30 * DAY);
 });
 
 test("a mixed payment splits into perpetual pushes and dated extensions", () => {

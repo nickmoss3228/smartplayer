@@ -1,4 +1,4 @@
-// services/payments/driverContract.js
+// services/payments/driverContract.ts
 //
 // The contract, as executable assertions.
 //
@@ -10,7 +10,7 @@
 // acquirer's shape, and the swap is finished when the suite is green.
 //
 // What it deliberately does NOT test: anything requiring a database or a live
-// acquirer. This repo's convention (see helpers/settlePayment.test.js, which
+// acquirer. This repo's convention (see helpers/settlePayment.test.ts, which
 // tests rowsFor and stops) is that the pure surface is unit-tested and the rest
 // is covered by the walkthrough in docs/payments-explained.md. The parts that
 // matter most here — authentication, money translation, status translation —
@@ -37,16 +37,36 @@ import assert from "node:assert/strict";
 
 import { assertDriverShape, STATUSES } from "./index.js";
 import { CallbackRejected, CallbackUnparseable } from "./errors.js";
+import type { CallbackInput, PaymentDriver } from "./types.js";
 
-export function runDriverContract(driver, harness) {
+/** What makeCallback is asked to build. `status` is in the acquirer's words. */
+export interface CallbackSpec {
+  orderId: string;
+  amountMinor: number;
+  currency: string;
+  status: string;
+}
+
+/** The harness described above, typed by the acquirer's own callback shape. */
+export interface ContractHarness<C extends CallbackInput> {
+  label?: string;
+  makeCallback(spec: CallbackSpec): C;
+  tamper(callback: C): C;
+  foreignOrderId: string;
+}
+
+export function runDriverContract<C extends CallbackInput>(
+  driver: PaymentDriver,
+  harness: ContractHarness<C>,
+): void {
   const { label = driver.name, makeCallback, tamper, foreignOrderId } = harness;
-  const at = (what) => `[${label}] ${what}`;
+  const at = (what: string) => `[${label}] ${what}`;
 
   const ORDER_ID = "64b7f1c2e4a1d2f3a4b5c6d7";
   const AMOUNT_MINOR = 129000; // the real all-access price, in kopecks
   const CURRENCY = "RUB";
 
-  const genuine = (over = {}) =>
+  const genuine = (over: Partial<CallbackSpec> = {}) =>
     makeCallback({
       orderId: ORDER_ID,
       amountMinor: AMOUNT_MINOR,
@@ -147,7 +167,7 @@ export function runDriverContract(driver, harness) {
     // "A stub that lies is worse than nothing": the reconciler feature-detects
     // with typeof === "function", so a truthy non-function would be detected as
     // available and then throw in the middle of a sweep.
-    for (const method of ["getPayment", "refund"]) {
+    for (const method of ["getPayment", "refund"] as const) {
       if (driver[method] === undefined) continue;
       assert.equal(typeof driver[method], "function", `${method} is present but not callable`);
     }

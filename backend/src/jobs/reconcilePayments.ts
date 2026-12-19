@@ -1,4 +1,4 @@
-// jobs/reconcilePayments.js
+// jobs/reconcilePayments.ts
 //
 // Webhooks get lost. Acquirers have outages, containers restart mid-delivery, a
 // proxy rule 404s a notification for a week before anyone notices. Without this
@@ -50,20 +50,29 @@ const MAX_AGE_MS = 3 * 24 * 60 * MINUTE;
 /** Bounded so one sweep cannot spend minutes hammering the acquirer's API. */
 const BATCH = 50;
 
-export async function reconcileOnce({ now = Date.now() } = {}) {
-  const stats = { checked: 0, settled: 0, repaired: 0, retired: 0, errors: 0 };
+export interface ReconcileStats {
+  checked: number;
+  settled: number;
+  repaired: number;
+  retired: number;
+  errors: number;
+}
+
+export async function reconcileOnce({ now = Date.now() }: { now?: number } = {}): Promise<ReconcileStats> {
+  const stats: ReconcileStats = { checked: 0, settled: 0, repaired: 0, retired: 0, errors: 0 };
 
   const provider = getProvider();
   const canAsk = typeof provider.getPayment === "function";
 
   // ── Sweep 1: ask the acquirer ────────────────────────────────────────────
-  if (canAsk) {
+  if (canAsk && provider.getPayment) {
     const pending = await paymentsRepo.findPendingForReconcile(MIN_AGE_MS, MAX_AGE_MS, BATCH, now);
 
     for (const row of pending) {
       stats.checked += 1;
       try {
-        const confirmed = await provider.getPayment(row.providerPaymentId);
+        // Never null here: findPendingForReconcile selects only rows that have one.
+        const confirmed = await provider.getPayment(row.providerPaymentId as string);
         const result = await settlePayment(row.providerPaymentId, confirmed);
         if (result.outcome === "granted") {
           stats.settled += 1;
@@ -71,7 +80,7 @@ export async function reconcileOnce({ now = Date.now() } = {}) {
         }
       } catch (error) {
         stats.errors += 1;
-        console.error(`[reconcile] ${row.providerPaymentId} failed:`, error.message);
+        console.error(`[reconcile] ${row.providerPaymentId} failed:`, (error as Error).message);
       }
     }
   }
@@ -94,7 +103,7 @@ export async function reconcileOnce({ now = Date.now() } = {}) {
       console.warn(`[reconcile] repaired missing entitlements for payment ${payment.id}`);
     } catch (error) {
       stats.errors += 1;
-      console.error(`[reconcile] repair of ${payment.id} failed:`, error.message);
+      console.error(`[reconcile] repair of ${payment.id} failed:`, (error as Error).message);
     }
   }
 
@@ -130,7 +139,7 @@ export async function reconcileOnce({ now = Date.now() } = {}) {
  * that a second replica would double-run this and it would still be CORRECT —
  * every write it performs is conditional — merely wasteful.
  */
-export function startReconciliation() {
+export function startReconciliation(): ReturnType<typeof setInterval> | null {
   if (!config.payments.enabled) {
     console.log("[reconcile] payments disabled — reconciliation not started");
     return null;
@@ -140,7 +149,7 @@ export function startReconciliation() {
   try {
     canAsk = typeof getProvider().getPayment === "function";
   } catch (error) {
-    console.error("[reconcile] not started — no usable driver:", error.message);
+    console.error("[reconcile] not started — no usable driver:", (error as Error).message);
     return null;
   }
 
@@ -154,7 +163,7 @@ export function startReconciliation() {
 
   const timer = setInterval(() => {
     reconcileOnce().catch((error) =>
-      console.error("[reconcile] sweep failed:", error.message)
+      console.error("[reconcile] sweep failed:", (error as Error).message)
     );
   }, RECONCILE_INTERVAL_MS);
 
