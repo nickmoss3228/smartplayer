@@ -1,6 +1,8 @@
-// middleware/cors.js
-export const corsMiddleware = (req, res, next) => {
-  const allowedOrigins = [
+// middleware/cors.ts
+import type { NextFunction, Request, Response } from 'express';
+
+export const corsMiddleware = (req: Request, res: Response, next: NextFunction) => {
+  const allowedOrigins: (string | undefined)[] = [
     // малако.рф, in punycode. A browser sends the A-label form in the Origin
     // header even though the user sees Cyrillic in the address bar, so the
     // literal 'https://малако.рф' would never match anything.
@@ -38,7 +40,7 @@ export const corsMiddleware = (req, res, next) => {
   const origin = req.headers.origin;
 
   if (allowedOrigins.includes(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Origin', origin as string);
   }
 
   // The ACAO header above depends on the request's Origin, so any shared cache

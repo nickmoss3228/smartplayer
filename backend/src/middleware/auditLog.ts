@@ -1,4 +1,4 @@
-// middleware/auditLog.js
+// middleware/auditLog.ts
 // Records every mutating admin action from a res.on("finish") listener rather
 // than from inside the 14 controllers that perform them. Three reasons, and
 // the first is the decisive one:
@@ -14,25 +14,35 @@
 // Known gap: "finish" does not fire if the client aborts mid-flight, so an
 // aborted mutation goes unlogged even if the DB write landed. Accepted for now.
 
+import type { NextFunction, Request, Response } from "express";
 import { audit } from "../db/index.js";
 
-const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+/** A row of the route table below. */
+interface AuditRoute {
+  m: string;
+  re: RegExp;
+  action: string;
+  target?: (match: RegExpMatchArray, body: Record<string, unknown> | undefined) => { type: string; id: unknown };
+}
+
+type MutatingMethod = "POST" | "PUT" | "PATCH" | "DELETE";
+const MUTATING = new Set<string>(["POST", "PUT", "PATCH", "DELETE"]);
 
 // adminAuth may record token issue time as a JWT `iat` (seconds) or as a Date.
 // Mongoose cast either silently; a timestamptz column needs a real Date, and a
 // seconds value read as milliseconds would land in January 1970.
-function toIssuedAt(value) {
+function toIssuedAt(value: unknown): Date | null {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) return value;
   if (typeof value === "number") return new Date(value < 1e12 ? value * 1000 : value);
-  const parsed = new Date(value);
+  const parsed = new Date(value as string);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 const REDACT_KEY = /code|password|token|secret|authorization/i;
 const MAX_STRING = 200;
 const MAX_SERIALIZED_BYTES = 2048;
 
-function redactValue(value, depth = 0) {
+function redactValue(value: unknown, depth = 0): unknown {
   if (value === null || value === undefined) return value;
   if (Buffer.isBuffer(value)) return "[binary]";
   if (Array.isArray(value)) return { _array: value.length }; // vocab/quiz payloads can be huge
@@ -41,7 +51,7 @@ function redactValue(value, depth = 0) {
   }
   if (typeof value === "object") {
     if (depth >= 2) return "[object]";
-    const out = {};
+    const out: Record<string, unknown> = {};
     for (const [key, nested] of Object.entries(value)) {
       out[key] = REDACT_KEY.test(key) ? "[redacted]" : redactValue(nested, depth + 1);
     }
@@ -50,7 +60,7 @@ function redactValue(value, depth = 0) {
   return value; // number | boolean
 }
 
-export function summarizeBody(body) {
+export function summarizeBody(body: unknown): unknown {
   if (!body || typeof body !== "object") return null;
   const redacted = redactValue(body);
   try {
@@ -66,7 +76,7 @@ export function summarizeBody(body) {
 // Route table — regexes run against originalUrl with the query string stripped.
 // Adding a route here is optional: an unmatched mutating admin request still
 // gets logged, just under the generic "admin.unknown" label.
-const ROUTES = [
+const ROUTES: AuditRoute[] = [
   { m: "POST",   re: /^\/api\/admin\/login$/,                                        action: "admin.login" },
   { m: "POST",   re: /^\/api\/admin\/grant-currency$/,                               action: "player.grantCurrency", target: (_m, b) => ({ type: "User", id: b?.userId ?? b?.email ?? null }) },
   { m: "PATCH",  re: /^\/api\/admin\/players\/([^/]+)\/ban$/,                        action: "player.setBanned",       target: (m) => ({ type: "User", id: m[1] }) },
@@ -99,12 +109,16 @@ const ROUTES = [
   { m: "DELETE", re: /^\/api\/feedback\/([^/]+)$/,                                   action: "feedback.delete",        target: (m) => ({ type: "Feedback", id: m[1] }) },
 ];
 
-function describe(method, path, body) {
+function describe(
+  method: string,
+  path: string,
+  body: Record<string, unknown> | undefined,
+): { action: string; targetType: string | null; targetId: string | null } {
   for (const route of ROUTES) {
     if (route.m !== method) continue;
     const match = path.match(route.re);
     if (!match) continue;
-    const target = route.target?.(match, body) ?? {};
+    const target: { type?: string; id?: unknown } = route.target?.(match, body) ?? {};
     return {
       action: route.action,
       targetType: target.type ?? null,
@@ -116,7 +130,7 @@ function describe(method, path, body) {
   return { action: "admin.unknown", targetType: null, targetId: null };
 }
 
-export function auditAdminAction(req, res, next) {
+export function auditAdminAction(req: Request, res: Response, next: NextFunction) {
   if (!MUTATING.has(req.method)) return next();
   if (req._auditAttached) return next(); // guard against a double mount
   req._auditAttached = true;
@@ -128,7 +142,7 @@ export function auditAdminAction(req, res, next) {
   const bodySnapshot = summarizeBody(req.body);
 
   res.on("finish", () => {
-    const path = req.originalUrl.split("?")[0];
+    const path = req.originalUrl.split("?")[0] as string; // split always yields one element
     const isAdminLogin = req.method === "POST" && path === "/api/admin/login";
 
     // req.admin is set by adminAuth. Its absence is exactly how the PUBLIC
@@ -169,7 +183,7 @@ export function auditAdminAction(req, res, next) {
       ip: req.ip,
       userAgent: req.headers["user-agent"]?.slice(0, 200) ?? null,
       action,
-      method: req.method,
+      method: req.method as MutatingMethod, // MUTATING.has() let it through
       path,
       targetType,
       targetId,
@@ -180,7 +194,7 @@ export function auditAdminAction(req, res, next) {
     }).catch((error) => {
       // Never surface an audit failure to the client — the response was sent
       // before this ran, so there is nothing left to fail into.
-      console.error("auditAdminAction: failed to write audit row:", error.message);
+      console.error("auditAdminAction: failed to write audit row:", (error as Error).message);
     });
   });
 

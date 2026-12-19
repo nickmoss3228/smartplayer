@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { authed } from "../helpers/authed.js";
 import { authenticateToken } from "../middleware/auth.js";
 import { evictLimiter } from "../middleware/rateLimit.js";
 import { asyncHandler } from "../helpers/asyncHandler.js";
@@ -20,11 +21,11 @@ const router = Router();
 // one route in this file an anonymous caller can reach at all.
 router.post("/evict", evictLimiter, asyncHandler(evictSession));
 
-router.get("/", authenticateToken, asyncHandler(listSessions));
-router.post("/revoke-others", authenticateToken, asyncHandler(revokeOtherSessions));
+router.get("/", authenticateToken, asyncHandler(authed(listSessions)));
+router.post("/revoke-others", authenticateToken, asyncHandler(authed(revokeOtherSessions)));
 // The wildcard is scoped to DELETE, so it cannot swallow the POST routes
 // above. Keep it last anyway — if a literal DELETE path is ever added here,
 // declaring it after this line would silently make it unreachable.
-router.delete("/:deviceId", authenticateToken, asyncHandler(revokeSession));
+router.delete("/:deviceId", authenticateToken, asyncHandler(authed(revokeSession)));
 
 export default router;
