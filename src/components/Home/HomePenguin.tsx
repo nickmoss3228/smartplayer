@@ -3,12 +3,15 @@
 // The penguin on the hub's house card, alive and never still for long. He
 // greets the learner by name when they arrive (by the time of day, or "I
 // missed you" after a few days away, or "I'm hungry" when the fridge is
-// empty), then puts on a show that goes round and round (penguinGreeting.ts
-// has the routines):
+// empty), then puts on a show for how he feels (penguinGreeting.ts has the
+// moods and their routines):
+// - treat (an ice cream today): over the moon, the craziest dances and cheers;
 // - happy: a party: a groove, clapping, a crazy dance, jumps for joy;
-// - sad (hungry, or the milk about to run out): he sits down and cries, or
-//   waddles right up to the glass and pleads with big eyes, then goes back.
-// A tap on him gets a reaction and a line.
+// - low (the milk about to run out): worried, he frets and comes up to plead;
+// - hungry: he sits down and cries, or waddles right up to the glass and
+//   pleads with big eyes, then goes back;
+// - calm (his house didn't load): smiling, a wave now and then.
+// He stands in the middle of the card. A tap on him gets a reaction and a line.
 //
 // He sits above the card's stretched link, so tapping him does not open the
 // house; tapping anywhere else on the card still does.
@@ -18,16 +21,17 @@ import { useTranslation } from 'react-i18next';
 import Mascot, { type MascotAction } from '../Mascot/Mascot';
 import { usePenguin } from '../../context/PenguinContext';
 import {
-  HAPPY_ROUTINES,
-  SAD_ROUTINES,
+  ROUTINES,
   TAP_LINES,
   TAP_MOVES,
-  breath,
+  breathFor,
   greetingMove,
+  isSad,
   nextMove,
   nextRoutine,
   pickGreeting,
   type Beat,
+  type Mood,
   type Routine,
   type Spot,
 } from './penguinGreeting';
@@ -58,10 +62,15 @@ function writeSeen(userId?: string) {
 
 const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boolean; sad: boolean; name?: string; userId?: string }) {
+/** His size where he stands: at most 118px wide, less on a short card (his box is 9/7 as tall as it is wide). */
+const SIZE = 'min(118px, 46cqh)';
+
+export default function HomePenguin({ mood, lifted = false, name, userId }: { mood: Mood; lifted?: boolean; name?: string; userId?: string }) {
   const { t } = useTranslation();
   const { look } = usePenguin();
-  const [beat, setBeat] = useState<Beat>(() => breath(sad));
+  const hungry = mood === 'hungry';
+  const sad = isSad(mood);
+  const [beat, setBeat] = useState<Beat>(() => breathFor(mood));
   const [replay, setReplay] = useState(0);
   const [spot, setSpot] = useState<{ at: Spot; ms: number }>({ at: 'home', ms: 0 });
   const [bubble, setBubble] = useState<string | null>(null);
@@ -74,6 +83,8 @@ export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boo
   const nextRef = useRef<() => void>(() => {});
   const sadRef = useRef(sad);
   sadRef.current = sad;
+  const moodRef = useRef(mood);
+  moodRef.current = mood;
 
   const say = useCallback((text: string, ms = BUBBLE_MS) => {
     setBubble(text);
@@ -94,9 +105,9 @@ export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boo
 
   const next = useCallback(() => {
     if (!queue.current.length) {
-      const routine = nextRoutine(sadRef.current ? SAD_ROUTINES : HAPPY_ROUTINES, lastRoutine.current);
+      const routine = nextRoutine(ROUTINES[moodRef.current], lastRoutine.current);
       lastRoutine.current = routine;
-      queue.current = [...routine, breath(sadRef.current)];
+      queue.current = [...routine, breathFor(moodRef.current)];
     }
     play(queue.current.shift()!);
   }, [play]);
@@ -107,7 +118,7 @@ export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boo
     queue.current = [];
     lastRoutine.current = null;
     setSpot({ at: 'home', ms: 900 });
-  }, [sad]);
+  }, [mood]);
 
   // arriving: he recognises them and says hello, then the show starts
   useEffect(() => {
@@ -142,7 +153,7 @@ export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boo
       queue.current = [
         { action: 'plead', expression: 'pleading', ms: 3600, spot: 'close' },
         { action: 'walk', expression: 'sad', ms: 1900, spot: 'home' },
-        breath(true),
+        breathFor(moodRef.current),
       ];
       play({ action: 'walk', expression: 'sad', ms: 1200, spot: 'close' });
       return;
@@ -156,6 +167,8 @@ export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boo
 
   const close = spot.at === 'close';
   const ease = `${spot.ms}ms ease-in-out`;
+  // where his feet are: on the floor, or a little higher when the card's button sits under them
+  const floor = lifted ? '52px' : '5cqh';
   return (
     // a size container: up close he is sized by the card's height (cqh), whatever the card's shape
     <div
@@ -167,12 +180,12 @@ export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boo
       <div
         className="absolute"
         style={{
-          // home: small, standing on the floor right of the middle; close: right up at the glass,
+          // home: standing on the floor in the middle of the card; close: right up at the glass,
           // big and sharp (the canvas really grows), his eyes in the middle of the card, the rest
           // of him below its edge
-          width: close ? '108cqh' : 'min(118px, 46cqh)',
-          left: close ? '50%' : '60%',
-          bottom: close ? '-58cqh' : '5cqh',
+          width: close ? '108cqh' : SIZE,
+          left: '50%',
+          bottom: close ? '-58cqh' : floor,
           transform: 'translateX(-50%)',
           transition: `width ${ease}, left ${ease}, bottom ${ease}`,
         }}
@@ -189,8 +202,8 @@ export default function HomePenguin({ hungry, sad, name, userId }: { hungry: boo
       <div
         aria-hidden="true"
         // just over his head where he stands (his box is 9/7 as tall as it is wide)
-        style={{ bottom: 'calc(5cqh + min(118px, 46cqh) * 9 / 7 - 6px)' }}
-        className={`absolute left-[60%] w-max max-w-[180px] -translate-x-1/2 rounded-[16px] rounded-bl-[5px] border border-line bg-white px-3 py-2
+        style={{ bottom: `calc(${floor} + ${SIZE} * 9 / 7 - 6px)` }}
+        className={`absolute left-1/2 w-max max-w-[180px] -translate-x-1/2 rounded-[16px] rounded-bl-[5px] border border-line bg-white px-3 py-2
           text-[13px] font-semibold leading-snug text-ink shadow-sm transition-all duration-300
           ${bubble && !close ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'}`}
       >

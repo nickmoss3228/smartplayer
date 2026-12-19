@@ -97,11 +97,35 @@ export async function getTestItem(req, res) {
   if (row) res.json({ item: await full(row) });
 }
 
+/** How much the generator may record about itself and its checks, as JSON. */
+const MAX_GENERATED_JSON = 20000;
+
+const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * The generator job's extras on a new item: `source: "generated"` with its
+ * `generator` and `checks` records. Set only when the item is created; a save
+ * never changes them. Null when the body is a hand-made item.
+ */
+function readGenerated(body) {
+  if (body?.source === undefined || body.source === "manual") return { ok: true, fields: null };
+  if (body.source !== "generated") return { ok: false, error: "source must be manual or generated." };
+  for (const field of ["generator", "checks"]) {
+    if (!isPlainObject(body[field])) return { ok: false, error: `${field} must be an object.` };
+    if (JSON.stringify(body[field]).length > MAX_GENERATED_JSON) {
+      return { ok: false, error: `${field} is longer than ${MAX_GENERATED_JSON} characters as JSON.` };
+    }
+  }
+  return { ok: true, fields: { source: "generated", generator: body.generator, checks: body.checks } };
+}
+
 export async function createTestItem(req, res) {
   const read = readItemPatch(req.body);
   if (!read.ok) return res.status(400).json({ error: read.error });
   if (!read.patch.level) return res.status(400).json({ error: "level is required." });
-  const row = await testItems.create(read.patch);
+  const generated = readGenerated(req.body);
+  if (!generated.ok) return res.status(400).json({ error: generated.error });
+  const row = await testItems.create({ ...read.patch, ...(generated.fields ?? {}) });
   res.status(201).json({ item: await full(row) });
 }
 

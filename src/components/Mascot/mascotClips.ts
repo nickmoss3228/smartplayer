@@ -11,7 +11,7 @@ import * as THREE from 'three';
 export const EXPRESSIONS = ['neutral', 'excited', 'crazy', 'surprised', 'mischievous', 'happy', 'smiling', 'sad', 'talking', 'pleading', 'crying'] as const;
 export type MascotExpression = (typeof EXPRESSIONS)[number];
 
-export const ACTIONS = ['idle', 'cheer', 'dance', 'happy', 'curious', 'swim', 'dive', 'wave', 'sad', 'sit', 'sitDown', 'standUp', 'walk', 'jump', 'listen', 'phone', 'reach', 'drink', 'patBelly', 'sleep', 'warm', 'stretch', 'clap', 'groove', 'cry', 'plead', 'lounge', 'pickUp', 'carry', 'toss'] as const;
+export const ACTIONS = ['idle', 'cheer', 'dance', 'happy', 'curious', 'swim', 'dive', 'wave', 'sad', 'sit', 'sitDown', 'standUp', 'walk', 'jump', 'listen', 'phone', 'reach', 'drink', 'patBelly', 'sleep', 'warm', 'stretch', 'clap', 'groove', 'cry', 'plead', 'lounge', 'pickUp', 'carry', 'toss', 'point', 'present', 'explain'] as const;
 
 /** Props the model carries, hidden unless a scene wears them (Blender objects named prop_<name>_*). */
 export const PROPS = ['headphones', 'phone', 'glass'] as const;
@@ -19,7 +19,7 @@ export type MascotProp = (typeof PROPS)[number];
 export type MascotAction = (typeof ACTIONS)[number];
 
 /** Played once; the others loop. */
-export const ONE_SHOT: ReadonlySet<MascotAction> = new Set(['cheer', 'curious', 'dive', 'wave', 'sitDown', 'standUp', 'jump', 'drink', 'patBelly', 'stretch', 'pickUp', 'toss']);
+export const ONE_SHOT: ReadonlySet<MascotAction> = new Set(['cheer', 'curious', 'dive', 'wave', 'sitDown', 'standUp', 'jump', 'drink', 'patBelly', 'stretch', 'pickUp', 'toss', 'present']);
 /** After a one-shot ends: back to idle, or hold the last pose (the dive holds its streamlined pose until the swim takes over). */
 export const HOLDS_LAST_POSE: ReadonlySet<MascotAction> = new Set(['curious', 'dive', 'sitDown', 'drink']);
 /** Expressions whose eyes are open enough to blink over. */

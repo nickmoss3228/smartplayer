@@ -682,6 +682,52 @@ def make_actions(arm, info):
     clip(poser, "wave", B, [(0, {}), (8, hello(138, -20)), (15, hello(168, 28)), (22, hello(132, -28)),
                             (29, hello(168, 28)), (36, hello(138, -20)), (48, {})])
 
+    # ---- the guide's gestures: the penguin who shows the learner round the app.
+    # point: "look, up here". The left flipper raised up and out, held straight, the
+    # body leaning a touch towards it and the head turned up to look where it points;
+    # two little jabs of emphasis, then the point is held. 1.6 s loop, so it can hold
+    # for as long as the card is shown.
+    def pointing(jab, look):
+        return merge({"hips": {"rot": (0, 0, 4)}, "chest": {"rot": (-3, 7, 3)},
+                      "head": {"rot": (-14 - 3 * look, 0, 12 + 3 * look)},
+                      "hand_L": {"rot": (0, 6 * jab, 0)}, "tail": {"rot": (0, 0, -6)}},
+                     {"flipper_L": {"rot": flap(1, 152 + 10 * jab, 8)},
+                      "flipper_R": {"rot": flap(-1, 14, 4)}})
+    clip(poser, "point", B, [
+        (0, pointing(0, 0)), (6, pointing(1, 0.5)), (10, pointing(0, 1)), (15, pointing(1, 1)),
+        (20, pointing(0, 0.6)), (34, pointing(0.15, 0.2)), (48, pointing(0, 0)),
+    ], loop=True)
+
+    # present: "ta-da, here it is". A little crouch, then both flippers sweep open and
+    # out towards the camera as he rises onto his toes with his head up, a held beat,
+    # and back down. One shot, 1.4 s.
+    def opened(k, up):
+        return merge({"root": {"loc": (0, 0, 0.06 * up)},
+                      "hips": {"scl": (1 + 0.04 * (1 - up) - 0.02 * up, 1 + 0.04 * (1 - up) - 0.02 * up,
+                                       1 - 0.06 * (1 - up) + 0.04 * up)},
+                      "chest": {"rot": (-5 * up, 0, 0)}, "head": {"rot": (-10 * up, 0, 4 * up)},
+                      "foot_L": {"rot": (10 * up, 0, 0)}, "foot_R": {"rot": (10 * up, 0, 0)},
+                      "hand_L": {"rot": (0, -16 * k, 0)}, "hand_R": {"rot": (0, -16 * k, 0)}},
+                     fl(12 + 108 * k, 12 + 108 * k, 22 * k))
+    clip(poser, "present", B, [
+        (0, {}), (6, opened(0.1, 0)), (13, opened(1.05, 1)), (18, opened(1, 0.9)),
+        (30, opened(0.95, 0.8)), (42, {}),
+    ])
+
+    # explain: talking with his flipper, the way people make a point. The right flipper
+    # comes up in front of his chest and beats the words out, the head nods along and
+    # the weight shifts a little. 2 s loop; the app pairs it with the talking face.
+    def telling(beat, nod, shift):
+        return merge({"hips": {"rot": (0, 0, 2 * shift)}, "chest": {"rot": (2 * nod, -4, -2 * shift)},
+                      "head": {"rot": (6 * nod - 2, -6, 4 * shift)},
+                      "hand_R": {"rot": (0, -22 * beat, 0)}},
+                     {"flipper_R": {"rot": flap(-1, 88 + 26 * beat, 26 + 8 * beat)},
+                      "flipper_L": {"rot": flap(1, 10, 6)}})
+    clip(poser, "explain", B, [
+        (0, telling(0, 0, 0)), (7, telling(1, 1, 0.5)), (14, telling(0.2, 0, 1)), (22, telling(1, 1, 0.4)),
+        (30, telling(0, -0.4, -0.5)), (38, telling(0.8, 0.8, -0.8)), (48, telling(0.1, 0, -0.3)), (60, telling(0, 0, 0)),
+    ], loop=True)
+
     # sad: the hungry penguin on the dashboard. Slumped, flippers hanging limp in
     # front, a slow sigh (breathe in, lift, let it all out) and a little shake of the head. 2.4 s loop.
     def slump(chest, head, shake, breath, droop):
@@ -1419,7 +1465,8 @@ def action_sheet(arm, out, scale):
                          ("listen", (0, 18, 36, 54)), ("phone", (0, 18, 36, 54)), ("reach", (0, 12, 24, 36)), ("drink", (62, 74, 86, 93)),
                          ("patBelly", (8, 13, 23, 36)), ("sleep", (0, 24, 48, 72)), ("warm", (0, 15, 30, 45)),
                          ("stretch", (8, 20, 28, 49)), ("pickUp", (0, 18, 30, 42)),
-                         ("carry", (0, 6, 12, 18)), ("toss", (0, 9, 13, 28))):
+                         ("carry", (0, 6, 12, 18)), ("toss", (0, 9, 13, 28)),
+                         ("point", (0, 6, 15, 34)), ("present", (6, 13, 30, 42)), ("explain", (0, 7, 22, 38))):
         if only and name not in only:
             continue
         for f in frames:

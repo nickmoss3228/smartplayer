@@ -59,6 +59,9 @@ import { fetchQuizQuestions } from "../services/quizServices";
 import { preloadAudio } from "../services/preload";
 import { QuizQuestion } from "../types/Quiz";
 import { formatPartList, skippedParts } from "../modules/hub/remainingParts";
+import { useGuide } from "../components/PenguinGuide/useGuide";
+import GuideButton from "../components/PenguinGuide/GuideButton";
+import PlayerGuide from "../components/PenguinGuide/PlayerGuide";
 
 // Whether a track's «Практика» button (the quiz and the practice games) stays
 // unlocked persists across visits (not just the current session) once the
@@ -737,6 +740,11 @@ const Player = React.memo(() => {
     [difficulty, resolvedStorySlug, level],
   );
 
+  // The penguin's tour of the player opens only from its button: the first
+  // visit already gets GuidedTour (three steps, then one-time hints), and two
+  // overlays at once would bury the player.
+  const guide = useGuide("player", false);
+
   return dbStoryLoading ? (
     <div className="flex justify-center items-center h-dvh">
       <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white/70" />
@@ -862,7 +870,7 @@ const Player = React.memo(() => {
               </p>
               <h1
                 className={`text-lg text-black font-bold truncate md:px-0 md:text-[22px] md:font-extrabold md:leading-tight md:tracking-tight ${
-                  canRepeat && playerVisible ? "px-[5.5rem]" : "px-10"
+                  playerVisible ? (canRepeat ? "px-[8rem]" : "px-[5.5rem]") : "px-10"
                 }`}
               >
                 {audioTrack.title}
@@ -894,6 +902,14 @@ const Player = React.memo(() => {
                     <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-signal ring-2 ring-ink" aria-hidden="true" />
                   )}
                 </button>
+              )}
+              {playerVisible && (
+                // Smaller than on the other pages: the header is a toolbar here.
+                <span className="grid h-10 w-10 place-items-center">
+                  <span className="scale-[0.8]">
+                    <GuideButton onClick={guide.show} label={t("guide.player.again")} />
+                  </span>
+                </span>
               )}
               <button
                 onClick={handleOpenFeedback}
@@ -1109,6 +1125,7 @@ const Player = React.memo(() => {
           )}
         </div>
       </div>
+      {guide.open && playerVisible && <PlayerGuide onClose={guide.close} />}
       {showFeedback && <FeedbackModal onClose={handleCloseFeedback} />}
       {showFinishedWall && !user && (
         <SignupWallSheet variant="finished" returnTo={backPath} onClose={() => setShowFinishedWall(false)} />

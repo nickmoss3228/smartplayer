@@ -1,17 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { IoBookmark } from "react-icons/io5";
-import { useAuth } from "../../context/AuthContext";
-import { useVocabProgress } from "../../components/Player/hooks/useVocabProgress";
-import { useVocabBookmarks } from "../../modules/vocab/vocabBookmarks";
 import { JarDrawing } from "../../modules/vocab/JarIcon";
-import { lookupVocabPlaces, type VocabPlace } from "../../services/vocabProgressServices";
+import { useKopilkaSummary } from "./useKopilkaSummary";
 import { buttonPrimary, buttonSecondary } from "../../components/ui/buttonStyles";
-
-const CHIPS = 4;
-// Only the newest learned keys are looked up: the card shows four chips.
-const LOOKUP_KEYS = 40;
 
 /** The Dashboard's копилка card: the count, a few recent words, and the way in. */
 /**
@@ -20,47 +13,8 @@ const LOOKUP_KEYS = 40;
  */
 const KopilkaCard: React.FC<{ quiet?: boolean }> = ({ quiet = false }) => {
   const { t } = useTranslation();
-  const { user } = useAuth();
   const navigate = useNavigate();
-  const { learnedWords } = useVocabProgress(!!user);
-  const bookmarks = useVocabBookmarks();
-  const [places, setPlaces] = useState<VocabPlace[]>([]);
-
-  // Newest last in the set, so the chips come from its tail, newest first.
-  const recentKeys = useMemo(() => Array.from(learnedWords).slice(-LOOKUP_KEYS).reverse(), [learnedWords]);
-
-  useEffect(() => {
-    if (recentKeys.length === 0) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const found = await lookupVocabPlaces(recentKeys, localStorage.getItem("token"));
-        if (!cancelled) setPlaces(found);
-      } catch {
-        // The chips are decoration; the card still works without them.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [recentKeys]);
-
-  const chips = useMemo(() => {
-    const seen = new Set<string>();
-    const out: VocabPlace[] = [];
-    for (const key of recentKeys) {
-      const p = places.find((x) => x.key === key);
-      if (p && !seen.has(p.key)) {
-        seen.add(p.key);
-        out.push(p);
-      }
-    }
-    return out.slice(0, CHIPS);
-  }, [places, recentKeys]);
-
-  const count = learnedWords.size;
-  const rest = Math.max(0, count - chips.length);
-  const markCount = bookmarks.keys.length;
+  const { count, chips, rest, markCount } = useKopilkaSummary();
 
   return (
     <div className="bg-white rounded-card border border-line p-4 sm:p-6">

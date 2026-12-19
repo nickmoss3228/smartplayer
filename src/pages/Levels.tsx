@@ -7,6 +7,9 @@ import MilkGlass from '../components/Levels/MilkGlass';
 import { themes } from '../modules/levelprogress/themes.levelprogress';
 import { saveShelfBack } from '../services/shelfBack';
 import { firstPartPath, isTryIt, PLAYER_FROM_TRY_IT_STATE } from '../components/IcebergLanding/tryIt';
+import { useGuide } from '../components/PenguinGuide/useGuide';
+import GuideButton from '../components/PenguinGuide/GuideButton';
+import LevelsGuide from '../components/PenguinGuide/LevelsGuide';
 
 const MotionLink = motion.create(Link);
 
@@ -56,6 +59,8 @@ const Levels = () => {
   // Arrived from the landing's «Попробуй сам»: a glass opens the level's first
   // story in the player instead of its shelf (components/IcebergLanding/tryIt.ts).
   const tryIt = isTryIt(useLocation().state);
+  // The penguin's tour, once per device. The page is static, so it is ready at once.
+  const guide = useGuide('levels');
 
   const choose = (id: string) => {
     setSelectedLevel(id);
@@ -91,9 +96,12 @@ const Levels = () => {
           <p className="font-mono text-[10px] tracking-[0.16em] uppercase text-gray-400 mb-2">
             {t('levels.fatLabel')}
           </p>
-          <h1 className="text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-black">
-            {t('levels.selectProficiency')}
-          </h1>
+          <div className="flex items-center justify-center gap-3">
+            <h1 className="text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-black">
+              {t('levels.selectProficiency')}
+            </h1>
+            <GuideButton onClick={guide.show} label={t('guide.levels.again')} />
+          </div>
           {tryIt && <p className="mt-2 text-[15px] text-dim">{t('levels.tryItHint')}</p>}
         </motion.div>
 
@@ -101,13 +109,14 @@ const Levels = () => {
               Three columns at every width. Glasses are tall and narrow, so
               even a 360px phone fits all three side by side — which is the
               whole point, since comparing fill levels is the interaction. */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-6 w-full max-w-md sm:max-w-xl">
+        <div data-guide="shelf" className="grid grid-cols-3 gap-2 sm:gap-6 w-full max-w-md sm:max-w-xl">
           {levels.map((level, index) => {
             const isSelected = selectedLevel === level.id;
 
             return (
               <MotionLink
                 key={level.id}
+                data-guide={level.id}
                 to={tryIt ? firstPartPath(level.id) : `/levels/${level.id}`}
                 state={tryIt ? PLAYER_FROM_TRY_IT_STATE : undefined}
                 onClick={() => choose(level.id)}
@@ -171,6 +180,7 @@ const Levels = () => {
         </div>
 
       </div>
+      {guide.open && <LevelsGuide onClose={guide.close} />}
     </div>
   );
 };

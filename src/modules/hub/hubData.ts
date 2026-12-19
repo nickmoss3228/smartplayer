@@ -271,3 +271,22 @@ export function startOfWeek(now: Date): number {
 export function partsCompletedSince(detailed: DetailedProgressMap | null, sinceMs: number): number {
   return flattenResults(detailed).filter((r) => r.completed && r.at !== null && r.at >= sinceMs).length;
 }
+
+/**
+ * Completed parts per local day, `days` days from the midnight `sinceMs`
+ * (startOfWeek's). Days are counted by calendar date, not by 24-hour steps,
+ * so a clock change inside the week does not move a part to the wrong day.
+ */
+export function partsPerDaySince(detailed: DetailedProgressMap | null, sinceMs: number, days = 7): number[] {
+  const out = new Array<number>(days).fill(0);
+  const start = new Date(sinceMs);
+  for (const r of flattenResults(detailed)) {
+    if (!r.completed || r.at === null || r.at < sinceMs) continue;
+    const d = new Date(r.at);
+    const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const startMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const i = Math.round((midnight.getTime() - startMidnight.getTime()) / 86_400_000);
+    if (i >= 0 && i < days) out[i] += 1;
+  }
+  return out;
+}

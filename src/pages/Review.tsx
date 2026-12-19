@@ -15,6 +15,9 @@ import {
 } from "../services/vocabProgressServices";
 import { buttonPrimary, buttonSecondary } from "../components/ui/buttonStyles";
 import { buildOptions, cardsFromPlaces, type ReviewCard, type ReviewResult } from "../modules/vocab/reviewSession";
+import { useGuide } from "../components/PenguinGuide/useGuide";
+import GuideButton from "../components/PenguinGuide/GuideButton";
+import ReviewGuide from "../components/PenguinGuide/ReviewGuide";
 
 type Phase =
   | { name: "loading" }
@@ -35,6 +38,8 @@ const Review: React.FC = () => {
   const { setWalletDirect } = useWallet();
   const { playVocabWord } = useVocabAudio("review");
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
+  // The penguin's tour, once per device, when there is a word to point at.
+  const guide = useGuide("review", phase.name === "session");
 
   useEffect(() => {
     let alive = true;
@@ -106,6 +111,11 @@ const Review: React.FC = () => {
         <IoChevronBack size={22} />
       </button>
       <h1 className="m-0 text-2xl font-extrabold text-ink">{t("review.title")}</h1>
+      {phase.name === "session" && (
+        <span className="ml-auto">
+          <GuideButton onClick={guide.show} label={t("guide.review.again")} />
+        </span>
+      )}
     </div>
   );
 
@@ -198,6 +208,7 @@ const Review: React.FC = () => {
           <div className={panel}>{body}</div>
         )}
       </div>
+      {guide.open && phase.name === "session" && <ReviewGuide onClose={guide.close} />}
     </div>
   );
 };

@@ -1,5 +1,6 @@
 // controllers/user.controller.ts
 import type { Response } from "express";
+import bcrypt from "bcrypt";
 import { penguin, userDocs, users as usersRepo } from "../db/index.js";
 import { publicLook } from "./penguin.controller.js";
 import { recordActivity } from "../helpers/activityDay.js";
@@ -261,6 +262,39 @@ export async function getEntitlements(req: AuthedRequest, res: Response) {
     });
   } catch (error) {
     console.error("Get entitlements error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+
+// DELETE /user/account — Settings → «Удалить аккаунт». Takes the current
+// password, like a password change does, because a signed-in session is
+// exactly what a borrowed phone hands over. Every table that belongs to the
+// learner goes with the users row (ON DELETE CASCADE). The payment ledger is
+// RESTRICT on purpose (schema.ts): an account that has paid is not deleted
+// from here, the learner is told to write to support instead.
+export async function deleteAccount(req: AuthedRequest, res: Response) {
+  try {
+    const { password } = (req.body ?? {}) as { password?: unknown };
+    if (typeof password !== "string" || !password) {
+      return res.status(400).json({ message: "Password is required", code: "PASSWORD_REQUIRED" });
+    }
+    const user = await usersRepo.findByIdWithPassword(req.user._id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    // 400, not 401: a 401 would make the frontend sign the user out for a typo.
+    if (!(await bcrypt.compare(password, user.password))) {
+      return res.status(400).json({ message: "Password is incorrect", code: "WRONG_PASSWORD" });
+    }
+    try {
+      await userDocs.deleteUser(user.id);
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23503" || (error as { cause?: { code?: string } })?.cause?.code === "23503") {
+        return res.status(409).json({ message: "Account has payments", code: "HAS_PAYMENTS" });
+      }
+      throw error;
+    }
+    res.json({ deleted: true });
+  } catch (error) {
+    console.error("Delete account error:", error);
     res.status(500).json({ message: "Server error" });
   }
 }

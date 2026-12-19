@@ -2,8 +2,11 @@
 //
 // The hub's way into the penguin's house: his living room fills the card (a
 // picture of the 3D room of /house, fire and tree, taken from the room itself),
-// the live penguin in it, and a tag that says how he feels (HomePenguin: he greets the learner and keeps busy), and the glasses of milk left in the fridge. A tap anywhere opens /house. When the fridge is
-// empty he is sad and the card says so, with one way to a story to earn milk.
+// the live penguin in the middle of it, and a tag that says how he feels
+// (HomePenguin: he greets the learner and puts on a show for his mood), and the
+// glasses of milk left in the fridge. A tap anywhere opens /house. When the
+// milk runs low or out he is sad, and a button under his feet leads to a story
+// to earn milk.
 //
 // A card with a link inside a link is invalid HTML, so the card is a box with
 // two links: one stretched over the whole card (to /house) and the CTA above
@@ -12,8 +15,9 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IoChevronForward, IoHeadsetOutline } from 'react-icons/io5';
-import { LuFrown, LuLaugh } from 'react-icons/lu';
+import { LuFrown, LuIceCreamCone, LuLaugh } from 'react-icons/lu';
 import HomePenguin from './HomePenguin';
+import { isSad, moodOf } from './penguinGreeting';
 import { useAuth } from '../../context/AuthContext';
 import { useProfile } from '../../context/ProfileContext';
 import { MilkIcon } from '../ui/MilkIcon';
@@ -26,11 +30,11 @@ const PenguinHouseCard = () => {
   const { user } = useAuth();
   const { profile } = useProfile();
   const hungry = Boolean(house?.hungry);
-  const running = Boolean(house) && !hungry && house!.daysOfMilk <= 2;
-  // hungry, or about to be: he is sad, and his show asks you to come and feed him
-  const sad = hungry || running;
-  const mood = hungry ? 'hungry' : running ? 'low' : 'happy';
-  const MoodIcon = sad ? LuFrown : LuLaugh;
+  // how he feels: hungry or about to be (sad: his show asks you to come and feed him), happy, or
+  // over the moon after an ice cream; calm while nothing is known
+  const mood = moodOf(house ?? null);
+  const sad = isSad(mood);
+  const MoodIcon = sad ? LuFrown : mood === 'treat' ? LuIceCreamCone : LuLaugh;
 
   return (
     <div className="group relative flex h-full min-h-[270px] flex-col overflow-hidden rounded-card border border-line bg-[#1d120c]">
@@ -55,7 +59,9 @@ const PenguinHouseCard = () => {
       />
 
       {/* He greets the learner by name and never stops for long; above the stretched link, so a tap on him is his. */}
-      {house && !failed && <HomePenguin hungry={hungry} sad={sad} name={profile?.nickname?.trim() || undefined} userId={user?.id} />}
+      {(house || failed) && (
+        <HomePenguin mood={mood} lifted={sad} name={profile?.nickname?.trim() || undefined} userId={user?.id} />
+      )}
 
       <div className="pointer-events-none relative z-20 flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="min-w-0">
@@ -88,12 +94,12 @@ const PenguinHouseCard = () => {
           )}
         </div>
 
+        {/* under his feet, in the middle: he says he's hungry himself (his greeting and a tap) */}
         {sad && (
-          <div className="max-w-[60%]">
-            {hungry && <p className="m-0 text-[13px] leading-snug text-white/90 [text-shadow:0_1px_4px_rgba(0,0,0,0.6)]">{t('house.card.hungry')}</p>}
+          <div className="flex justify-center">
             <Link
               to="/levels"
-              className="pointer-events-auto relative z-30 mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-ink no-underline shadow-sm transition-colors hover:bg-white/85
+              className="pointer-events-auto relative z-30 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[13px] font-semibold text-ink no-underline shadow-sm transition-colors hover:bg-white/85
                 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
             >
               <IoHeadsetOutline size={16} aria-hidden="true" />

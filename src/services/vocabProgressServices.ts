@@ -90,6 +90,25 @@ export const submitVocabReview = async (
   return { ...res.data, wallet: res.data.wallet ?? null };
 };
 
+/** One learned word's place in the spaced review (GET /progress/vocab-stages). */
+export interface VocabStage {
+  /** Lowercased English key, the same as the копилка's. */
+  word: string;
+  /** 0 learned, 1..2 passed that many reviews, 3 mastered. */
+  stage: number;
+  learnedAt: string;
+  nextReviewAt: string | null;
+  due: boolean;
+}
+
+/** Every learned word with its review stage, newest first. Signed-in only. */
+export const fetchVocabStages = async (token: string): Promise<VocabStage[]> => {
+  const res = await axios.get(`${API_BASE}/api/progress/vocab-stages`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.data.words ?? [];
+};
+
 // ── Where words come from ───────────────────────────────────────────────────
 
 /** One place a word appears — a row of the копилка. Mirrors VocabPlace in the backend's stories repo. */

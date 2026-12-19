@@ -8,7 +8,7 @@
 // but NOT during a storage swap. Two changes at once means a post-cutover bug
 // could be either, and separating them afterwards is expensive.
 
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { db } from "../client.js";
 import { newId } from "../ids.js";
@@ -411,6 +411,27 @@ export async function dueReviewWords(
     .where(and(eq(userLearnedWord.userId, userId), sql`${userLearnedWord.nextReviewAt} <= ${now}`))
     .orderBy(userLearnedWord.nextReviewAt, userLearnedWord.word)
     .limit(limit);
+}
+
+export interface WordStage {
+  word: string;
+  stage: number;
+  learnedAt: Date;
+  nextReviewAt: Date | null;
+}
+
+/** Every learned word with its review stage, newest first. */
+export async function allWordStages(userId: string, tx: Tx = db()): Promise<WordStage[]> {
+  return tx
+    .select({
+      word: userLearnedWord.word,
+      stage: userLearnedWord.reviewStage,
+      learnedAt: userLearnedWord.learnedAt,
+      nextReviewAt: userLearnedWord.nextReviewAt,
+    })
+    .from(userLearnedWord)
+    .where(eq(userLearnedWord.userId, userId))
+    .orderBy(desc(userLearnedWord.learnedAt), userLearnedWord.word);
 }
 
 /** How many are due now, when the next one is due, and how many are mastered. */

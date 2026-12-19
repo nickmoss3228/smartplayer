@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { getPrefs } from '../modules/settings/preferences';
 
 interface Subtitle {
   startTime: number;
@@ -31,7 +32,9 @@ const initialState: PlayerState = {
   isPlaying: false,
   volume: 1,
   isMuted: false,
-  playbackRate: 1.0,
+  // The device's saved default speed (Settings). Read once at start; the
+  // Settings page also dispatches setPlaybackRate when it changes it.
+  playbackRate: getPrefs().playbackRate,
   subtitlesVisible: false,
   isPlayMode: false,
   currentTime: "0:00",

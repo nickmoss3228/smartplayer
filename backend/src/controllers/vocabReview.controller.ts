@@ -42,6 +42,26 @@ export async function getVocabReview(req: AuthedRequest, res: Response) {
   }
 }
 
+// GET /progress/vocab-stages → { words: [{ word, stage, learnedAt, nextReviewAt, due }] }, newest first
+export async function getVocabStages(req: AuthedRequest, res: Response) {
+  try {
+    const now = Date.now();
+    const rows = await progressRepo.allWordStages(req.user._id);
+    res.json({
+      words: rows.map((r) => ({
+        word: r.word,
+        stage: r.stage,
+        learnedAt: r.learnedAt.toISOString(),
+        nextReviewAt: r.nextReviewAt ? r.nextReviewAt.toISOString() : null,
+        due: r.nextReviewAt !== null && r.nextReviewAt.getTime() <= now,
+      })),
+    });
+  } catch (error) {
+    console.error("Get vocab stages error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+
 const MAX_RESULTS = REVIEW_SESSION_SIZE * 2;
 
 // POST /progress/vocab-review  { results: [{ word, correct }] }

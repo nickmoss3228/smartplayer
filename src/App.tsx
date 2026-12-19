@@ -1,5 +1,6 @@
 import './i18n';
-import { ReactNode, Suspense, lazy } from 'react';
+import { ReactNode, Suspense, lazy, useEffect } from 'react';
+import { usePrefs } from './modules/settings/preferences';
 import { MotionConfig } from 'framer-motion';
 import {
   BrowserRouter as Router,
@@ -41,6 +42,9 @@ const LandingDemo = lazy(() => import("./components/IcebergLanding/IcebergLandin
 const Login = lazy(() => import("./auth/Login/Login"));
 const SignUp = lazy(() => import("./auth/SignUp/SignUp"));
 const Dashboard = lazy(() => import("./auth/Dashboard/Dashboard"));
+const Settings = lazy(() => import("./pages/Settings"));
+// The "new badge" window: lazy, because it brings the 3D penguin along.
+const BadgePop = lazy(() => import("./components/BadgePop/BadgePop"));
 const ForgotPassword = lazy(() => import("./auth/ForgetPassword/ForgetPassword"));
 const List = lazy(() => import('./pages/List'));
 const DifficultyDetail = lazy(() => import('./modules/levelprogress/DifficultyDetail'));
@@ -103,7 +107,18 @@ const LandingOrHub = () => {
   return <Homepage />;
 };
 
-
+/**
+ * Settings → «Меньше движения»: mirrors the saved choice onto <html> (see
+ * App.css) and turns framer-motion's movement off too. Without the setting,
+ * framer-motion follows the phone's own "reduce motion".
+ */
+const MotionPrefs = ({ children }: { children: ReactNode }) => {
+  const { reduceMotion } = usePrefs();
+  useEffect(() => {
+    document.documentElement.classList.toggle("reduce-motion", reduceMotion);
+  }, [reduceMotion]);
+  return <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>{children}</MotionConfig>;
+};
 
 function App() {
   return (
@@ -122,7 +137,8 @@ function App() {
                   with the phone's "reduce motion" on, movement is dropped
                   and only fades remain. The CSS side is handled by the
                   prefers-reduced-motion rule in App.css. */}
-              <MotionConfig reducedMotion="user">
+              <MotionPrefs>
+              <Suspense fallback={null}><BadgePop /></Suspense>
               <Layout>
               {/* <Navbar /> */}
               <Suspense fallback={<PageLoader />}>
@@ -201,6 +217,10 @@ function App() {
                   element={<ProtectedRoute><Dashboard /></ProtectedRoute>}
                 />
                 <Route
+                  path="/settings"
+                  element={<ProtectedRoute><Settings /></ProtectedRoute>}
+                />
+                <Route
                   path="/house"
                   element={<ProtectedRoute><PenguinHouse /></ProtectedRoute>}
                 />
@@ -262,7 +282,7 @@ function App() {
                 </Routes>
               </Suspense>
                 </Layout>
-              </MotionConfig>
+              </MotionPrefs>
             </Router>
           </Provider>
         </ProgressProvider>
