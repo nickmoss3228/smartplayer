@@ -83,22 +83,32 @@ def ball(name, r, loc, mat, coll):
 
 # ── hats: sit on the crown of the head ─────────────────────────────────────
 
-# v2: the eyes sit on top of the head, so a hat can't sit on the crown any more.
-# Each hat is still modelled round a rim at `base` (sized for the v1 head), then
-# the whole hat is moved onto the back of the head, scaled to the narrower top and
-# tipped back, so the eyes stand in front of it.
-HAT_ANCHOR = (0.0, 0.16, 1.74)   # where the rim's centre lands (behind the eyes)
-HAT_TILT = 24                    # degrees the hat tips back
-HAT_SCALE = 0.78
+# v2: the eyes sit on top of the head, and there is no room on it behind them:
+# a hat seated back there slid off the back of his head and hid behind the eyes
+# (seen from the front, it didn't show). So a hat perches ON his eyes, like a
+# cartoon frog's: each is still modelled round a rim at `base` (sized for the v1
+# head), then moved to sit over the eyes' tops, scaled and tipped back a little.
+# The rim's centre is HAT_Y back of the crown's middle, at the head's surface
+# there raised by -HAT_SINK (a negative sink lifts it clear, onto the eyes).
+# PENGUIN_HAT="y,sink,tilt,scale" overrides these, for trying a seat.
+HAT_Y = -0.02         # how far back of the crown's middle (+y is his back)
+HAT_SINK = -0.26      # below the head's surface there (negative: above it, on the eyes)
+HAT_TILT = 8          # degrees the hat tips back
+HAT_SCALE = 0.92
+_env = __import__("os").environ.get("PENGUIN_HAT")
+if _env:
+    HAT_Y, HAT_SINK, HAT_TILT, HAT_SCALE = (float(v) for v in _env.split(","))
 
 
-def head_top(cast):
-    hit, _n = cast((0.0, 0.16, 5.0), (0, 0, -1))
+def head_top(cast, y=HAT_Y):
+    hit, _n = cast((0.0, y, 5.0), (0, 0, -1))
     return hit
 
 
-def seat_hat(obs, base):
-    m = (Matrix.Translation(Vector(HAT_ANCHOR)) @ Matrix.Rotation(math.radians(-HAT_TILT), 4, "X")
+def seat_hat(obs, base, cast):
+    top = head_top(cast)
+    anchor = Vector((0.0, HAT_Y, top.z - HAT_SINK))
+    m = (Matrix.Translation(anchor) @ Matrix.Rotation(math.radians(-HAT_TILT), 4, "X")
          @ Matrix.Scale(HAT_SCALE, 4) @ Matrix.Translation(-base))
     for ob in obs:
         ob.matrix_basis = m @ ob.matrix_basis
@@ -178,7 +188,7 @@ def build_hats(coll, cast):
         axis = Vector((side * math.sin(a), 0, math.cos(a)))
         out.append(cone(f"wear_viking_horn_{tag}", 0.085, 0.015, 0.36, root + axis * 0.18, horn, coll,
                         rot=(0, side * a, 0), verts=16))
-    return seat_hat(out, base)
+    return seat_hat(out, base, cast)
 
 
 # ── shoes: built round each foot, in the foot's own frame ─────────────────
