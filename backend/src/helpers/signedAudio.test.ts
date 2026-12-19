@@ -1,4 +1,4 @@
-// helpers/signedAudio.test.js
+// helpers/signedAudio.test.ts
 //
 // Covers the parts that decide WHETHER a URL is signed and WHICH object it
 // names. The signature itself is the AWS SDK's job and is not re-tested here.

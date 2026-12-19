@@ -1,8 +1,8 @@
-// config/entitlements.test.js
+// config/entitlements.test.ts
 //
 // Only the pure decision logic is covered here. That is the point of keeping
-// config/entitlements.js free of Mongoose and env — the same argument
-// sessions.test.js makes for config/sessions.js.
+// config/entitlements.ts free of Mongoose and env — the same argument
+// sessions.test.ts makes for config/sessions.ts.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -34,17 +34,17 @@ import {
 const { stories: CATALOG_STORIES, getProduct } = BUILT_IN_CATALOG;
 
 const NOW = Date.UTC(2026, 8, 5, 12, 0, 0);
-const perpetual = (sku) => ({ sku, grantedAt: new Date(NOW), expiresAt: null });
-const until = (sku, ms) => ({ sku, grantedAt: new Date(NOW), expiresAt: new Date(ms) });
+const perpetual = (sku: string) => ({ sku, grantedAt: new Date(NOW), expiresAt: null });
+const until = (sku: string, ms: number) => ({ sku, grantedAt: new Date(NOW), expiresAt: new Date(ms) });
 
 const AUTHED = { authenticated: true, now: NOW };
 const GUEST = { authenticated: false, now: NOW };
 
-const split = (key) => key.split("/");
-const LONG = CATALOG_STORIES.find((s) => s.parts >= LONG_STORY_MIN_PARTS).key;
-const SHORT = CATALOG_STORIES.find((s) => s.parts < LONG_STORY_MIN_PARTS).key;
-const LEO_SET = getProduct(setSku("leo")).storyKeys;
-const NEWS = CATALOG_STORIES.find((s) => s.category === "news").key;
+const split = (key: string) => key.split("/") as [string, string];
+const LONG = CATALOG_STORIES.find((s) => s.parts >= LONG_STORY_MIN_PARTS)!.key;
+const SHORT = CATALOG_STORIES.find((s) => s.parts < LONG_STORY_MIN_PARTS)!.key;
+const LEO_SET = getProduct(setSku("leo"))!.storyKeys;
+const NEWS = CATALOG_STORIES.find((s) => s.category === "news")!.key;
 
 test("isActive: a perpetual row never expires", () => {
   assert.equal(isActive(perpetual(storySku(LONG)), NOW), true);
@@ -95,7 +95,9 @@ test("a row naming a SKU that has left the catalog grants nothing and does not t
 });
 
 test("missing or malformed entitlements are treated as owning nothing", () => {
-  for (const ents of [[], null, undefined, "nonsense", [null], [{}]]) {
+  // "nonsense" is not a type the signature allows; the guard is what is under test.
+  const junk = [[], null, undefined, "nonsense", [null], [{}]] as unknown as Parameters<typeof accessFor>[0][];
+  for (const ents of junk) {
     assert.doesNotThrow(() => accessFor(ents, ...split(LONG), AUTHED));
     assert.equal(accessFor(ents, ...split(LONG), AUTHED).owned, false);
   }
@@ -173,7 +175,7 @@ test("a row may override the length-derived price and free allowance", () => {
   const catalog = buildCatalog([
     { key: "easy/custom", character: "leo", parts: 10, priceMinor: 9900, freeParts: 1 },
   ]);
-  assert.equal(catalog.getProduct(storySku("easy/custom")).amountMinor, 9900);
+  assert.equal(catalog.getProduct(storySku("easy/custom"))!.amountMinor, 9900);
   const access = accessFor([], "easy", "custom", { ...GUEST, catalog });
   assert.equal(access.freeParts, 1, "1, not the 3 a 10-part story would derive");
   assert.equal(isPartVisible(access, 1), true);

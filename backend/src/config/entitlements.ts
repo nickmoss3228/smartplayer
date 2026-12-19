@@ -1,4 +1,4 @@
-// config/entitlements.js
+// config/entitlements.ts
 //
 // Who may hear what. This is the decision layer of the paywall and it is
 // deliberately PURE — no drizzle, no JWT, no env, no clock of its own, and no
@@ -11,7 +11,7 @@
 // Every gated path in the app calls accessFor(). There is exactly one copy of
 // this rule and it lives on the server.
 
-import { BUILT_IN_CATALOG, freeAllowanceFor, storyKey } from "./priceCatalog.js";
+import { BUILT_IN_CATALOG, freeAllowanceFor, storyKey, type Catalog } from "./priceCatalog.js";
 
 export { storyKey };
 
@@ -22,7 +22,33 @@ export { storyKey };
  * table, and every request path threads its catalog through explicitly. This
  * default exists so unit tests and scripts do not have to.
  */
-const defaultCatalog = () => BUILT_IN_CATALOG;
+const defaultCatalog = (): Catalog => BUILT_IN_CATALOG;
+
+/** The part of an entitlement row the gate reads. */
+export interface EntitlementLike {
+  sku?: unknown;
+  expiresAt?: Date | string | null;
+}
+
+export type AccessReason = "unlisted" | "free" | "paywall-off" | "register-wall" | "purchased" | "paywall" | "guest";
+
+/** What accessFor() decides for one story. */
+export interface Access {
+  owned: boolean;
+  freeParts: number;
+  previewSeconds: number | null;
+  reason: AccessReason;
+}
+
+export interface AccessOptions {
+  authenticated?: boolean;
+  now?: number;
+  catalog?: Catalog;
+  paywallEnabled?: boolean;
+  signupWallEnabled?: boolean;
+}
+
+type Entitlements = readonly (EntitlementLike | null | undefined)[] | null | undefined;
 
 /**
  * A story the catalog has never heard of is REFUSED, not given away.
@@ -37,9 +63,9 @@ const defaultCatalog = () => BUILT_IN_CATALOG;
  *
  * `paid: false` is how a story becomes free now — a deliberate row, not a gap.
  */
-export const isPaidStory = (key, catalog = defaultCatalog()) => catalog.isPaidStory(key);
+export const isPaidStory = (key: string, catalog: Catalog = defaultCatalog()): boolean => catalog.isPaidStory(key);
 
-export const isFreeStory = (key, catalog = defaultCatalog()) =>
+export const isFreeStory = (key: string, catalog: Catalog = defaultCatalog()): boolean =>
   catalog.hasStory(key) && !catalog.isPaidStory(key);
 
 /**
@@ -49,7 +75,10 @@ export const isFreeStory = (key, catalog = defaultCatalog()) =>
  * still carry `days`, so the boundary stays pinned: AT expiresAt a row is
  * expired.
  */
-export function isActive(row, now = Date.now()) {
+export function isActive(
+  row: EntitlementLike | null | undefined,
+  now: number = Date.now(),
+): row is EntitlementLike & { sku: string } {
   if (!row || typeof row.sku !== "string") return false;
   if (row.expiresAt === null || row.expiresAt === undefined) return true;
   const ends = row.expiresAt instanceof Date ? row.expiresAt.getTime() : Date.parse(row.expiresAt);
@@ -58,8 +87,12 @@ export function isActive(row, now = Date.now()) {
 }
 
 /** Collapses a user's rows into the set of story keys they can reach now. */
-export function resolveAccess(entitlements, now = Date.now(), catalog = defaultCatalog()) {
-  const stories = new Set();
+export function resolveAccess(
+  entitlements: Entitlements,
+  now: number = Date.now(),
+  catalog: Catalog = defaultCatalog(),
+): { stories: Set<string> } {
+  const stories = new Set<string>();
 
   for (const row of Array.isArray(entitlements) ? entitlements : []) {
     if (!isActive(row, now)) continue;
@@ -83,17 +116,17 @@ export function resolveAccess(entitlements, now = Date.now(), catalog = defaultC
  * must never show you less, and signing out must never show you more.
  */
 export function accessFor(
-  entitlements,
-  difficulty,
-  storyId,
+  entitlements: Entitlements,
+  difficulty: string,
+  storyId: string,
   {
     authenticated = false,
     now = Date.now(),
     catalog = defaultCatalog(),
     paywallEnabled = true,
     signupWallEnabled = true,
-  } = {},
-) {
+  }: AccessOptions = {},
+): Access {
   const key = storyKey(difficulty, storyId);
   const story = catalog.getCatalogStory(key);
 
@@ -153,7 +186,7 @@ export function accessFor(
  * A part that plays only as a timed preview: audible, but not the whole thing.
  * The quiz stays closed on it — nobody has heard enough to be tested.
  */
-export const isPreviewPart = (access, partNumber) =>
+export const isPreviewPart = (access: Access, partNumber: unknown): boolean =>
   !access.owned &&
   access.previewSeconds !== null &&
   access.previewSeconds !== undefined &&
@@ -161,11 +194,15 @@ export const isPreviewPart = (access, partNumber) =>
   Number(partNumber) > access.freeParts;
 
 /** May this part's audio be handed out at all (in full or as a preview)? */
-export const isPartVisible = (access, partNumber) =>
+export const isPartVisible = (access: Access, partNumber: unknown): boolean =>
   access.owned || Number(partNumber) <= access.freeParts || isPreviewPart(access, partNumber);
 
 /** Every paid story this account owns, for GET /api/user/entitlements. */
-export function ownedStoryKeys(entitlements, now = Date.now(), catalog = defaultCatalog()) {
+export function ownedStoryKeys(
+  entitlements: Entitlements,
+  now: number = Date.now(),
+  catalog: Catalog = defaultCatalog(),
+): string[] {
   return [...resolveAccess(entitlements, now, catalog).stories];
 }
 

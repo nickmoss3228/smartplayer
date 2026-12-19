@@ -1,4 +1,4 @@
-// helpers/signedAudio.js
+// helpers/signedAudio.ts
 //
 // Turns a stored bucket URL into a short-lived signed one, for paid audio.
 //
@@ -32,18 +32,18 @@ export const SIGNED_URL_TTL_SECONDS = 3 * 60 * 60;
  */
 const SIGNING_WINDOW_MS = 60 * 60 * 1000;
 
-export const isSigningEnabled = () => process.env.PAID_AUDIO_SIGNING === "on";
+export const isSigningEnabled = (): boolean => process.env.PAID_AUDIO_SIGNING === "on";
 
 /**
  * The object key for a URL in THIS environment's bucket, or null if the URL is
  * somewhere else (a frontend asset, another bucket, a placeholder).
  */
-export function bucketKeyFor(url, baseUrl = config.yandex.baseUrl) {
+export function bucketKeyFor(url: unknown, baseUrl: string | undefined = config.yandex.baseUrl): string | null {
   if (typeof url !== "string" || !baseUrl) return null;
   const prefix = `${baseUrl.replace(/\/$/, "")}/`;
   if (!url.startsWith(prefix)) return null;
   // Drop the ?v= cache-buster uploadToStorage adds; S3 keys never contain it.
-  const encoded = url.slice(prefix.length).split("?")[0];
+  const encoded = url.slice(prefix.length).split("?")[0] as string; // split always yields one element
   try {
     return decodeURIComponent(encoded);
   } catch {
@@ -57,7 +57,7 @@ export function bucketKeyFor(url, baseUrl = config.yandex.baseUrl) {
  * URL, because a paying customer with a working (if unsigned) track is better
  * than one with a broken player.
  */
-export async function signAudioUrl(url, now = Date.now()) {
+export async function signAudioUrl<T>(url: T, now: number = Date.now()): Promise<T | string> {
   if (!isSigningEnabled()) return url;
   const key = bucketKeyFor(url);
   if (!key) return url;
@@ -71,7 +71,7 @@ export async function signAudioUrl(url, now = Date.now()) {
       },
     );
   } catch (error) {
-    console.error("[signedAudio] could not sign, serving stored URL:", error.message);
+    console.error("[signedAudio] could not sign, serving stored URL:", (error as Error).message);
     return url;
   }
 }
@@ -81,7 +81,7 @@ export async function signAudioUrl(url, now = Date.now()) {
  * behind PAID_AUDIO_SIGNING: a private object has no other way to be played.
  * Throws if signing fails, since there is no public URL to fall back to.
  */
-export async function signPrivateKey(key, expiresIn) {
+export async function signPrivateKey(key: string, expiresIn: number): Promise<string> {
   return getSignedUrl(getClient(), new GetObjectCommand({ Bucket: config.yandex.bucket, Key: key }), {
     expiresIn,
   });
