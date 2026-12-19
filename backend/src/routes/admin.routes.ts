@@ -14,13 +14,11 @@ import {
 } from "../controllers/admin.controller.js";
 import { adminAuth } from "../middleware/adminAuth.js";
 import { adminLoginLimiter } from "../middleware/rateLimit.js";
-import { asyncHandler } from "../helpers/asyncHandler.js";
 
 const router = Router();
 
-// asyncHandler on every handler below: unlike the story/feedback controllers,
-// these have no internal try/catch, and Express 4 turns an async throw into a
-// hung request rather than a 500.
+// These handlers have no internal try/catch: Express 5 passes an async throw
+// to the error handler in app.ts, which answers 500.
 // adminLoginLimiter is back on. It had been removed on request, which left one
 // shared code word guessable at roughly 4000 attempts/hour/IP — the global
 // apiLimiter (1000 per 15 min) was the only ceiling, and a hit grants the Story
@@ -31,15 +29,15 @@ const router = Router();
 // thing that burns quota is a wrong code, so 10 absorbs a run of typos while
 // still leaving brute force nowhere to go.
 router.post("/login", adminLoginLimiter, adminLogin);
-router.post("/grant-currency", adminAuth, asyncHandler(grantCurrency));
-router.post("/grant-entitlement", adminAuth, asyncHandler(grantEntitlement));
-router.delete("/entitlement", adminAuth, asyncHandler(revokeEntitlement));
-router.get("/players", adminAuth, asyncHandler(listPlayers));
-router.get("/stats", adminAuth, asyncHandler(getLearnerStats));
-router.patch("/players/:userId/ban", adminAuth, asyncHandler(setPlayerBanned));
-router.post("/players/:userId/logout-all", adminAuth, asyncHandler(logoutAllPlayerSessions));
-router.get("/players/:userId/progress", adminAuth, asyncHandler(getPlayerProgress));
-router.post("/players/:userId/reset-onboarding", adminAuth, asyncHandler(resetPlayerOnboarding));
-router.get("/audit", adminAuth, asyncHandler(listAuditLog));
+router.post("/grant-currency", adminAuth, grantCurrency);
+router.post("/grant-entitlement", adminAuth, grantEntitlement);
+router.delete("/entitlement", adminAuth, revokeEntitlement);
+router.get("/players", adminAuth, listPlayers);
+router.get("/stats", adminAuth, getLearnerStats);
+router.patch("/players/:userId/ban", adminAuth, setPlayerBanned);
+router.post("/players/:userId/logout-all", adminAuth, logoutAllPlayerSessions);
+router.get("/players/:userId/progress", adminAuth, getPlayerProgress);
+router.post("/players/:userId/reset-onboarding", adminAuth, resetPlayerOnboarding);
+router.get("/audit", adminAuth, listAuditLog);
 
 export default router;

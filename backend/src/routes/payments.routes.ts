@@ -14,7 +14,6 @@ import { Router } from "express";
 import { authed } from "../helpers/authed.js";
 import { authenticateToken } from "../middleware/auth.js";
 import { orderLimiter } from "../middleware/rateLimit.js";
-import { asyncHandler } from "../helpers/asyncHandler.js";
 import {
   createOrder,
   getOrder,
@@ -28,11 +27,11 @@ import {
 const router = Router();
 
 // Public: the shop needs to know whether checkout is live before anyone logs in.
-router.get("/config", asyncHandler(getPaymentConfig));
+router.get("/config", getPaymentConfig);
 
-router.post("/orders", authenticateToken, orderLimiter, asyncHandler(authed(createOrder)));
-router.get("/orders", authenticateToken, asyncHandler(authed(listOrders)));
-router.get("/orders/:id", authenticateToken, asyncHandler(authed(getOrder)));
+router.post("/orders", authenticateToken, orderLimiter, authed(createOrder));
+router.get("/orders", authenticateToken, authed(listOrders));
+router.get("/orders/:id", authenticateToken, authed(getOrder));
 
 // The fake acquirer's hosted page, and its buttons.
 //
@@ -41,11 +40,11 @@ router.get("/orders/:id", authenticateToken, asyncHandler(authed(getOrder)));
 // make the fake behave unlike the thing it is imitating, which is the one thing
 // it must not do. The controller 404s both unless a driver that moves no money
 // is selected.
-router.get("/fake/:id", asyncHandler(fakeDescribe));
-router.post("/fake/:id/act", asyncHandler(fakeAct));
+router.get("/fake/:id", fakeDescribe);
+router.post("/fake/:id/act", fakeAct);
 
 // mergeParams so :driver from the mount path in app.js reaches the handler.
 const webhookRouter = Router({ mergeParams: true });
-webhookRouter.post("/", asyncHandler(paymentWebhook));
+webhookRouter.post("/", paymentWebhook);
 
 export { router as paymentsRoutes, webhookRouter as webhookRoutes };

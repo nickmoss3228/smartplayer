@@ -2,7 +2,6 @@ import express, { Router } from "express";
 import { createShare, getShare, getShareAudio } from "../controllers/voiceShare.controller.js";
 import { optionalAuth } from "../middleware/auth.js";
 import { voiceShareLimiter } from "../middleware/rateLimit.js";
-import { asyncHandler } from "../helpers/asyncHandler.js";
 
 const router = Router();
 
@@ -15,9 +14,9 @@ router.post(
   voiceShareLimiter,
   optionalAuth,
   express.raw({ type: "audio/wav", limit: "30mb" }),
-  asyncHandler(createShare),
+  createShare,
 );
-router.get("/:id", asyncHandler(getShare));
-router.get("/:id/audio", asyncHandler(getShareAudio));
+router.get("/:id", getShare);
+router.get("/:id/audio", getShareAudio);
 
 export default router;

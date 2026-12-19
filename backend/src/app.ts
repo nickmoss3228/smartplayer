@@ -19,6 +19,21 @@ const app = express();
 // time. (express-rate-limit v7 also refuses to start with `true`.)
 app.set("trust proxy", 2);
 
+// Express 5 switched the default to the "simple" parser (node:querystring).
+// "extended" (qs) is what Express 4 used, so ?a[b]=1 keeps parsing as it did.
+// Nothing here sends nested query strings today; this keeps it that way by
+// decision rather than by default.
+app.set("query parser", "extended");
+
+// Express 4's body parsers set req.body to {} up front, so a GET, a DELETE or a
+// POST without a JSON body still had one. Express 5's leave it undefined, and
+// every `const { x } = req.body` in the controllers would throw. Restoring the
+// old default here, after the parsers, keeps those handlers as they were.
+const bodyAlwaysObject = (req: Request, _res: Response, next: NextFunction) => {
+  if (req.body === undefined) req.body = {};
+  next();
+};
+
 // Logging middleware comes 1st to log all requests.
 // ip/xff are logged on purpose: if the trust-proxy hop count above is ever
 // wrong, every user collapses into one rate-limit bucket. Seeing a real
@@ -92,6 +107,7 @@ app.use(corsMiddleware);
 app.use(
   "/api/payments/:driver/webhook",
   express.raw({ type: "*/*", limit: "64kb" }),
+  bodyAlwaysObject,
   webhookRoutes
 );
 
@@ -106,6 +122,7 @@ app.use("/api", apiLimiter);
 // silent inheritance.
 app.use(express.json({ limit: "100kb" })); // parses JSON request bodies
 app.use(express.urlencoded({ extended: true, limit: "100kb" })); // URL-encoded
+app.use(bodyAlwaysObject);
 
 // Add this root route handler
 app.get('/', (req, res) => {
