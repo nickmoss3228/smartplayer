@@ -106,9 +106,72 @@ export const SAD_ROUTINES: readonly Routine[] = [
   [{ action: 'wave', expression: 'sad', ms: 1600, once: true }, { action: 'sad', expression: 'sad', ms: 2400 }],
 ];
 
-/** The breath between routines. */
-export const breath = (sad: boolean): Beat =>
-  sad ? { action: 'sad', expression: 'sad', ms: 900 } : { action: 'idle', expression: 'smiling', ms: 700 };
+/**
+ * How he feels, from his house (the fridge and the treats), and so which show he puts on:
+ * - treat: he had an ice cream today, over the moon;
+ * - happy: milk for a few days, a party;
+ * - low: milk for two days or less, worried (not crying yet): he frets and pleads now and then;
+ * - hungry: the fridge is empty, sad: he cries or pleads;
+ * - calm: his house hasn't loaded (or couldn't), so nothing is known: smiling, waving now and then.
+ */
+export type Mood = 'treat' | 'happy' | 'low' | 'hungry' | 'calm';
+
+/** His mood from the house's state (null: not loaded, or it failed). */
+export function moodOf(house: { hungry: boolean; daysOfMilk: number; treat?: boolean } | null): Mood {
+  if (!house) return 'calm';
+  if (house.hungry) return 'hungry';
+  if (house.daysOfMilk <= 2) return 'low';
+  return house.treat ? 'treat' : 'happy';
+}
+
+/** The sad moods: he asks to be fed, and the card points at a story. */
+export const isSad = (mood: Mood) => mood === 'hungry' || mood === 'low';
+
+/** An ice cream today: everything is wonderful, the craziest dances and cheering. */
+export const TREAT_ROUTINES: readonly Routine[] = [
+  [{ action: 'dance', expression: 'crazy', ms: 3800 }, { action: 'jump', expression: 'excited', ms: 1400, once: true }],
+  [{ action: 'cheer', expression: 'excited', ms: 1400, once: true }, { action: 'groove', expression: 'crazy', ms: 3400 }],
+  [{ action: 'patBelly', expression: 'happy', ms: 2600, once: true }, { action: 'cheer', expression: 'happy', ms: 1400, once: true }],
+  [{ action: 'clap', expression: 'excited', ms: 2400 }, { action: 'jump', expression: 'happy', ms: 1400, once: true }],
+];
+
+/** The milk is running out: worried, not crying yet. He looks round, pleads now and then, waves sadly. */
+export const LOW_ROUTINES: readonly Routine[] = [
+  [{ action: 'curious', expression: 'pleading', ms: 2200, once: true }, { action: 'idle', expression: 'sad', ms: 2000 }],
+  [
+    { action: 'walk', expression: 'pleading', ms: 1900, spot: 'close' },
+    { action: 'plead', expression: 'pleading', ms: 4200, spot: 'close' },
+    { action: 'walk', expression: 'sad', ms: 1900, spot: 'home' },
+  ],
+  [{ action: 'wave', expression: 'sad', ms: 1600, once: true }, { action: 'patBelly', expression: 'pleading', ms: 2400, once: true }],
+];
+
+/** Nothing known about his house: calm and friendly, a wave or a look round now and then. */
+export const CALM_ROUTINES: readonly Routine[] = [
+  [{ action: 'idle', expression: 'smiling', ms: 3200 }, { action: 'wave', expression: 'smiling', ms: 1600, once: true }],
+  [{ action: 'curious', expression: 'mischievous', ms: 2200, once: true }, { action: 'idle', expression: 'neutral', ms: 2400 }],
+  [{ action: 'happy', expression: 'smiling', ms: 2600 }],
+];
+
+/** The show for each mood. */
+export const ROUTINES: Record<Mood, readonly Routine[]> = {
+  treat: TREAT_ROUTINES,
+  happy: HAPPY_ROUTINES,
+  low: LOW_ROUTINES,
+  hungry: SAD_ROUTINES,
+  calm: CALM_ROUTINES,
+};
+
+/** The breath between routines: how he stands when he is between things. */
+export const breathFor = (mood: Mood): Beat => {
+  if (mood === 'hungry') return { action: 'sad', expression: 'sad', ms: 900 };
+  if (mood === 'low') return { action: 'idle', expression: 'sad', ms: 900 };
+  if (mood === 'treat') return { action: 'idle', expression: 'happy', ms: 600 };
+  if (mood === 'calm') return { action: 'idle', expression: 'neutral', ms: 900 };
+  return { action: 'idle', expression: 'smiling', ms: 700 };
+};
+/** (sad: the hungry breath; happy otherwise) */
+export const breath = (sad: boolean): Beat => breathFor(sad ? 'hungry' : 'happy');
 
 /** The next routine, never the one just played. `rand` is Math.random, injectable for tests. */
 export function nextRoutine(routines: readonly Routine[], last: Routine | null, rand: () => number = Math.random): Routine {

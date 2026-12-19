@@ -39,6 +39,34 @@ async function stages(userId) {
   return Object.fromEntries(rows.map((r) => [r.word, r.stage]));
 }
 
+describe("GET /api/progress/vocab-stages", () => {
+  it("lists every learned word with its stage, and flags due ones", async () => {
+    const u = await learner();
+    const res = await api("GET", "/api/progress/vocab-stages", { token: u.token });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.deepEqual(res.body.words.map((w) => w.word).sort(), [...WORDS].sort());
+    for (const w of res.body.words) {
+      assert.equal(w.stage, 0);
+      assert.equal(w.due, false);
+      assert.ok(!Number.isNaN(Date.parse(w.learnedAt)), "learnedAt is an ISO date");
+      assert.ok(w.nextReviewAt, "the next review is scheduled");
+    }
+
+    await makeDue(u.id);
+    const due = await api("GET", "/api/progress/vocab-stages", { token: u.token });
+    assert.equal(due.body.words.length, WORDS.length);
+    assert.ok(due.body.words.every((w) => w.due === true));
+  });
+
+  it("is empty for a user with no words and needs a login", async () => {
+    const u = await registerUser();
+    const res = await api("GET", "/api/progress/vocab-stages", { token: u.token });
+    assert.equal(res.status, 200);
+    assert.deepEqual(res.body, { words: [] });
+    assert.equal((await api("GET", "/api/progress/vocab-stages")).status, 401);
+  });
+});
+
 describe("vocabulary spaced repetition", () => {
   it("a word just learned is not due; it is due a day later", async () => {
     const u = await learner();

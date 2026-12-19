@@ -5,21 +5,20 @@
 // profile page. Only the Continue card gets the filled button: one primary
 // action per screen (design manifest §5).
 
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IoChevronForward, IoPlay } from 'react-icons/io5';
 import MilkGlass from '../Levels/MilkGlass';
 import { themes } from '../../modules/levelprogress/themes.levelprogress';
 import { buttonPrimary, buttonSecondary } from '../ui/buttonStyles';
-import { CURRENCIES } from '../../config/currencies';
-import { useWallet } from '../../context/WalletContext';
 import { saveLastLevel, type LevelId } from '../../services/lastLevel';
 import { saveShelfBack } from '../../services/shelfBack';
 import type { ContinueTarget, StartedStory } from '../../modules/hub/hubData';
 import type { OverviewData } from '../../types/Dashboard';
 import { formatPartList } from '../../modules/hub/remainingParts';
 import { useContinueComic, usePartTitles } from './useHubData';
+import { CHARACTER_COVER } from '../../types/storyGroups';
+import { ComicBackdrop } from './ComicBackdrop';
 
 const card = 'bg-white rounded-card border border-line';
 const eyebrow = 'm-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim';
@@ -241,135 +240,63 @@ export const ReviewDueCard = ({ due }: { due: number }) => {
   );
 };
 
-// ── This week ────────────────────────────────────────────────────────────────
-
-export const WeekCard = ({ parts }: { parts: number }) => {
-  const { t } = useTranslation();
-  const { wallet } = useWallet();
-  // The coin whose explanation is open after a tap. Hover shows it with a
-  // mouse; a phone has no hover, and iOS does not focus a tapped button, so
-  // focus alone never opened it there. A tap toggles it; a tap anywhere else
-  // or Escape closes it.
-  const [open, setOpen] = useState<string | null>(null);
-  const coinsRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointer = (e: PointerEvent) => {
-      if (!coinsRef.current?.contains(e.target as Node)) setOpen(null);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(null);
-    };
-    document.addEventListener('pointerdown', onPointer);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', onPointer);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    // Two small cards side by side at every width: on a desktop they sit
-    // above the levels beside the Continue card and only take their own height.
-    <div className="grid grid-cols-2 gap-3">
-      <div className={`${card} px-4 py-3.5`}>
-        <p className={eyebrow}>{t('hub.week.title')}</p>
-        <p className="m-0 mt-1 text-2xl font-extrabold text-ink tabular-nums">{t('hub.week.parts', { count: parts })}</p>
-      </div>
-      {/* The balance, kept compact. Each coin says where it comes from on
-          hover, on keyboard focus, and on a tap. */}
-      <div className={`${card} px-3 py-2.5`}>
-        <p className={eyebrow}>{t('hub.week.earned')}</p>
-        <div ref={coinsRef} className="mt-1 flex flex-wrap gap-x-1 gap-y-0.5 -ml-1.5">
-          {CURRENCIES.map(({ key, labelKey, icon: Icon, textClasses }, i) => {
-            const label = t(labelKey);
-            const from = t(`hub.week.from.${key}`);
-            const value = wallet ? wallet[key] : '–';
-            const isOpen = open === key;
-            const tipId = `hub-coin-${key}`;
-            const align =
-              i === 0 ? 'left-0' : i === CURRENCIES.length - 1 ? 'right-0' : 'left-1/2 -translate-x-1/2';
-            return (
-              <span key={key} className="group relative">
-                <button
-                  type="button"
-                  onClick={() => setOpen(isOpen ? null : key)}
-                  aria-expanded={isOpen}
-                  aria-describedby={tipId}
-                  aria-label={`${label}: ${value}`}
-                  className={`flex cursor-help items-center gap-1 rounded-chip px-1.5 py-0.5 text-[13px] font-bold text-ink tabular-nums
-                    transition-colors hover:bg-room focus-visible:outline-2 focus-visible:outline-signal ${isOpen ? 'bg-room' : ''}`}
-                >
-                  <Icon size={13} className={textClasses} aria-hidden="true" />
-                  {value}
-                </button>
-                <span
-                  id={tipId}
-                  role="tooltip"
-                  className={`pointer-events-none absolute bottom-full z-20 mb-1.5 w-max max-w-[210px] rounded-tile bg-ink px-2.5 py-1.5
-                    text-[12px] font-medium leading-snug text-white shadow-lg transition-opacity duration-150
-                    group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 ${isOpen ? 'opacity-100' : 'opacity-0'} ${align}`}
-                >
-                  <span className="block font-bold">{label}</span>
-                  {from}
-                </span>
-              </span>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // ── Levels ───────────────────────────────────────────────────────────────────
 
 export const LevelsCard = ({ overview, current }: { overview: OverviewData | null; current: LevelId | null }) => {
   const { t } = useTranslation();
 
   return (
-    <div className={`${card} p-4 sm:p-6 h-full`}>
-      {/* No "all levels" link: the three levels ARE all of them, and the
-          full-screen picker is the «Уровни» tab. */}
-      <p className={eyebrow}>{t('hub.levels.title')}</p>
-      <ul className="m-0 mt-3 p-0 list-none grid grid-cols-3 gap-2">
-        {LEVELS.map((level) => {
-          const info = overview?.[level.id];
-          const on = current === level.id;
-          return (
-            <li key={level.id}>
-              <Link
-                to={`/levels/${level.id}`}
-                onClick={() => {
-                  saveLastLevel(level.id);
-                  saveShelfBack('/home');
-                }}
-                className="flex flex-col items-center rounded-tile py-2 hover:bg-room transition-colors
-                  focus-visible:outline-2 focus-visible:outline-signal"
-              >
-                <MilkGlass
-                  fill={level.fill}
-                  selected={on}
-                  className="w-12 sm:w-14 h-auto"
-                  style={{ color: themes[level.id].accent }}
-                />
-                <span className={`mt-1.5 text-[15px] font-extrabold tabular-nums ${on ? 'text-ink' : 'text-dim'}`}>
-                  {t(level.fatKey)}
+    // Three tiles, one per level, each on its story's cover in greyscale under a
+    // comic dot screen (ComicBackdrop): the milk glass in a frosted chip at the
+    // top, the fat and the progress at the bottom. The level last used wears
+    // its accent as a ring. No "all levels" link: the three levels ARE all of
+    // them, and the full-screen picker is the «Уровни» tab.
+    <ul aria-label={t('hub.levels.title')} className="m-0 grid h-full list-none grid-cols-3 gap-2 p-0 sm:gap-3">
+      {LEVELS.map((level) => {
+        const info = overview?.[level.id];
+        const on = current === level.id;
+        const accent = themes[level.id].accent;
+        const share = info && info.total > 0 ? Math.min(1, info.completed / info.total) : 0;
+        return (
+          <li key={level.id} className="h-full">
+            <Link
+              to={`/levels/${level.id}`}
+              onClick={() => {
+                saveLastLevel(level.id);
+                saveShelfBack('/home');
+              }}
+              aria-current={on ? 'true' : undefined}
+              className="group relative flex h-full min-h-[190px] flex-col overflow-hidden rounded-card bg-ink text-white no-underline
+                transition-transform duration-200 active:scale-[0.98]
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+              style={on ? { boxShadow: `0 0 0 2px ${accent}, 0 8px 24px -8px ${accent}` } : undefined}
+            >
+              <ComicBackdrop src={CHARACTER_COVER[level.id]} position="50% 25%" fade="both" />
+              <span className="relative p-2">
+                <span className="hub-chip-glass inline-flex h-11 w-9 items-center justify-center rounded-tile">
+                  <MilkGlass fill={level.fill} selected={on} className="h-auto w-6" style={{ color: accent }} />
                 </span>
-                <span className="text-[12px] text-dim tabular-nums">
+              </span>
+
+              <span className="relative mt-auto p-2.5 sm:p-3">
+                <span className="block text-[18px] font-extrabold leading-none tabular-nums">{t(level.fatKey)}</span>
+                <span className="mt-1 block truncate text-[12px] font-semibold text-white/85">{t(`levels.${level.id}`)}</span>
+                <span className="mt-2 block h-1 overflow-hidden rounded-full bg-white/25" aria-hidden="true">
+                  <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: accent }} />
+                </span>
+                <span className="mt-1 block min-h-[1lh] truncate text-[11px] text-white/75 tabular-nums">
                   {!info
-                    ? ' '
+                    ? ''
                     : info.completed === 0
                       ? t('hub.levels.notStarted')
                       : t('hub.levels.partsOf', { done: info.completed, total: info.total })}
                 </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
   );
 };
 

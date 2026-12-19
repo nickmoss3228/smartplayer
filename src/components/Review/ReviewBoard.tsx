@@ -87,6 +87,7 @@ export const ReviewBoard: React.FC<ReviewBoardProps> = ({ cards, onPlay, onFinis
       <div className="mt-4 flex items-center gap-3.5">
         <button
           type="button"
+          data-guide="play"
           onClick={() => say(current.audioUrl)}
           disabled={!current.audioUrl}
           aria-label={t("review.replay")}
@@ -100,7 +101,7 @@ export const ReviewBoard: React.FC<ReviewBoardProps> = ({ cards, onPlay, onFinis
         </div>
       </div>
 
-      <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
+      <ul data-guide="options" className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
         {options.map((meaning) => {
           const isRight = meaning === current.meaning;
           const isPicked = meaning === picked;
@@ -150,6 +151,7 @@ export const ReviewBoard: React.FC<ReviewBoardProps> = ({ cards, onPlay, onFinis
         </button>
         <button
           type="button"
+          data-guide="stop"
           onClick={() => finish(answers)}
           className={`min-h-11 self-center px-4 text-sm font-semibold text-panel-dim hover:text-panel-text ${focus}`}
         >

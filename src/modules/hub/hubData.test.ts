@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DetailedProgressMap, Difficulty, OverviewData } from '../../types/Dashboard';
 import type { LastPlayed } from '../../services/lastPlayed';
-import { partsCompletedSince, pickContinue, startedStories, startOfWeek } from './hubData';
+import { partsCompletedSince, partsPerDaySince, pickContinue, startedStories, startOfWeek } from './hubData';
 
 type S = [id: string, total: number, done: number[]];
 
@@ -349,6 +349,21 @@ describe('partsCompletedSince', () => {
     expect(partsCompletedSince(detailed, T2)).toBe(2);
     expect(partsCompletedSince(detailed, T1)).toBe(3);
     expect(partsCompletedSince(detailed, T3 + 1)).toBe(0);
+  });
+
+  it('splits the same entries by local day for the week chart', () => {
+    const monday = new Date(2026, 11, 14).getTime();
+    const days = mkDetailed({
+      easy: {
+        'a:1': new Date(2026, 11, 14, 9).toISOString(),
+        'a:2': new Date(2026, 11, 14, 23, 30).toISOString(),
+        'a:3': new Date(2026, 11, 16, 0, 10).toISOString(),
+        'a:4': new Date(2026, 11, 13, 22).toISOString(),
+      },
+      hard: { 'b:1': new Date(2026, 11, 20, 12).toISOString() },
+    });
+    expect(partsPerDaySince(days, monday)).toEqual([2, 0, 1, 0, 0, 0, 1]);
+    expect(partsPerDaySince(null, monday)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   });
 
   it('is 0 for null or missing results', () => {

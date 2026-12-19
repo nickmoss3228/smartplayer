@@ -13,6 +13,8 @@
  * ambience and the penguin each have a switch and a volume, and fade when changed.
  */
 
+import { getPrefs } from '../../modules/settings/preferences';
+
 /** Each channel's loudness at full volume (the slider's 0-1 is squared: it feels even). */
 const FULL: Record<SoundChannel, number> = { music: 0.33, ambience: 2.2, penguin: 0.9 };
 
@@ -525,6 +527,7 @@ export class RoomSound {
   /** Play one of the penguin's (or the room's) sounds now; pan -1 (left) to 1 (right). */
   play(kind: Sfx, pan = 0) {
     const ctx = this.ctx;
+    if (!getPrefs().penguinSounds) return; // Settings: «Звуки пингвина»
     if (!ctx || ctx.state !== 'running' || !this.penguin || !this.mix.penguin.on) return;
     const out = ctx.createStereoPanner();
     out.pan.value = Math.max(-0.85, Math.min(0.85, pan));

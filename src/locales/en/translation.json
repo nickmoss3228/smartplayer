@@ -2205,6 +2205,16 @@
     "loading": "Loading your word jar…",
     "error": "Couldn't load your word jar. Check your connection and reload the page.",
     "guestNote": "Your word jar lives in this browser until you sign up.",
+    "hero": {"jar":"The jar is {{percent}}% full","goal":"{{left}} more to the {{goal}} jar","full":"The {{goal}} jar is full","collected":"collected","mastered":"mastered","dueToday":"due today"},
+    "today": {"eyebrow":"Today","due_one":"{{count}} word is waiting for review","due_other":"{{count}} words are waiting for review","dueHint":"Review them today and get milk for each one.","none":"Nothing to review today","next":"The next review is {{when}}.","noneHint":"Words come up for review a day after they land in the jar.","review":"Review now","game":"Words game","dictation":"Dictation","set":{"due":"Or practise the words due today another way:","marks":"Practise your bookmarks:","newest":"Practise your newest words:"}},
+    "search": {"label":"Search words","placeholder":"A word in English or Russian","clear":"Clear search"},
+    "sort": {"label":"Order","newest":"Newest","az":"A–Z","story":"By story"},
+    "filter": {"label":"Which words to show","all":"All","new":"New","reviewing":"Reviewing","mastered":"Mastered"},
+    "stage": {"new":"new","reviewing":"review {{n}}/3","mastered":"mastered"},
+    "shelf": {"mastered_one":"{{count}} mastered","mastered_other":"{{count}} mastered"},
+    "sheet": {"eyebrow":"From your word jar","listen":"Listen","slow":"Slow · 0.75×","next":"next review {{when}}","masteredNote":"passed all three reviews","step1":"after a day","step2":"after 3 days","step3":"after a week","where":"Where you hear it","inStory":"Listen in the story"},
+    "noResults": "No words match your search.",
+    "noneHere": "No words here yet.",
     "back": "Back",
     "close": "Close"
   },
@@ -2774,7 +2784,8 @@
       "mood": {
         "happy": "Happy",
         "low": "Milk running out",
-        "hungry": "Hungry"
+        "hungry": "Hungry",
+        "treat": "Had an ice cream"
       },
       "pet": "Pet the penguin",
       "say": {
@@ -2964,6 +2975,9 @@
     }
   },
   "hub": {
+    "close": "Close",
+    "coins": { "title": "Milk and cream", "stale_one": "Goes stale after {{count}} day", "stale_other": "Goes stale after {{count}} days", "iceCreamNow": "Never saved up: the penguin eats it at once" },
+    "testing": { "pick": "Pick a level to see its rules" },
     "greeting": "Hi, {{name}}",
     "greetingPlain": "Hi",
     "continue": {
@@ -2977,6 +2991,9 @@
       "chooseLevel": "Choose a level"
     },
     "week": {
+      "today": "today",
+      "empty": "No parts yet this week. One part a day keeps the penguin fed.",
+      "allStats": "All statistics",
       "title": "This week",
       "parts_one": "{{count}} part",
       "parts_other": "{{count}} parts",
@@ -3182,6 +3199,331 @@
       "title": "Listening certificate",
       "body": "From A1 to C1. Every attempt brings new recordings and tasks.",
       "open": "Learn more"
+    }
+  },
+  "settings": {
+    "delete": {
+      "title": "Delete your account?",
+      "body": "All progress, Kopilka words, badges, and the penguin with his house, wardrobe and wallet will be deleted. This cannot be undone. Enter your password to confirm.",
+      "password": "Password",
+      "cancel": "Cancel",
+      "submit": "Delete for good",
+      "busy": "Deleting…",
+      "close": "Close",
+      "errors": {
+        "wrongPassword": "That password is not right.",
+        "required": "Enter your password.",
+        "hasPayments": "This account has payments, so it can only be deleted through support. Write to us and we will help.",
+        "tooMany": "Too many attempts. Try again in {{minutes}} min.",
+        "generic": "Something went wrong. Please try again."
+      }
+    },
+    "title": "Settings",
+    "back": "Back to profile",
+    "goal": {
+      "title": "Goal and habit",
+      "daily": "Daily goal",
+      "dailyHint": "How many parts a day count towards your streak",
+      "parts_one": "{{count}} part",
+      "parts_other": "{{count}} parts"
+    },
+    "player": {
+      "title": "Player",
+      "speed": "Default speed",
+      "repeat": "Sentence repeat",
+      "repeatHint": "How many times a phrase plays when repeating"
+    },
+    "app": {
+      "title": "App",
+      "language": "Language",
+      "sounds": "Penguin sounds",
+      "guides": "Penguin hints",
+      "guidesHint": "Show all penguin tours again",
+      "guidesButton": "Show again",
+      "guidesDone": "Done: the tours will show again",
+      "motion": "Reduce motion",
+      "motionHint": "No animations"
+    },
+    "account": {
+      "title": "Account",
+      "name": "Name",
+      "email": "Email",
+      "password": "Password",
+      "intro": "Take the intro again",
+      "introError": "That did not work. Please try again.",
+      "signOut": "Sign out",
+      "delete": "Delete account"
+    }
+  },
+  "guide": {
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "done": "Got it!",
+    "step": "Step {{n}} of {{total}}",
+    "levels": {
+      "again": "Let the penguin explain the levels",
+      "start": "Show me",
+      "later": "I'll look around myself",
+      "hello": {
+        "title": "Hi! Let's pick a level.",
+        "body": "I'll show you how the levels differ; it takes half a minute."
+      },
+      "shelf": {
+        "title": "Three glasses of milk",
+        "body": "The fuller the glass and the fatter the milk, the harder the English. Tap a glass to open its stories."
+      },
+      "easy": {
+        "title": "Not sure where to start?",
+        "body": "Take Easy, 1%: it's the simplest English. If it doesn't fit, come back and pick another."
+      },
+      "hard": {
+        "title": "For the bravest",
+        "body": "Hard, 6%, is the toughest English. Come when the easier stories make sense almost entirely."
+      }
+    },
+    "player": {
+      "again": "Let the penguin show how to listen",
+      "start": "Show me",
+      "later": "I'll look around myself",
+      "hello": {
+        "title": "Hi! Let's listen.",
+        "body": "I'll show you the buttons that help you catch every word. It takes a minute."
+      },
+      "controls": {
+        "title": "Sentence by sentence",
+        "body": "The arrows switch sentences. Tap a mark on the waveform and that sentence plays again."
+      },
+      "speed": {
+        "title": "Slower, and again",
+        "body": "In \"Phrase by phrase\" mode, choose the speed and how many times each sentence repeats. Start with 0.65, where every word is easy to catch."
+      },
+      "sos": {
+        "title": "Missed it? SOS",
+        "body": "SOS plays the sentence as a separate clip. You can flip through the sentences and listen again."
+      },
+      "words": {
+        "title": "Words of this part",
+        "body": "Tap a word to hear it. How many words you already know is shown right there."
+      },
+      "practice": {
+        "title": "Practice after the part",
+        "body": "Listen to the end and the listening quiz and the word games open up. Pass the quiz and I'll pour you some milk."
+      }
+    },
+    "review": {
+      "again": "Let the penguin explain the review",
+      "start": "Show me",
+      "later": "I'll look around myself",
+      "hello": {
+        "title": "Hi! Let's review words.",
+        "body": "Words from your jar come back so they stick. Let me show you how it works."
+      },
+      "play": {
+        "title": "Listen to the word",
+        "body": "Tap the button and I'll say the word. You can hear it again."
+      },
+      "options": {
+        "title": "Pick the meaning",
+        "body": "Choose what the word means from the options. I'll show the right answer straight away."
+      },
+      "stop": {
+        "title": "Enough for today?",
+        "body": "You can finish at any moment. Whatever you've already answered counts."
+      }
+    },
+    "testing": {
+      "again": "Let the penguin explain the test",
+      "start": "Show me",
+      "later": "I'll look around myself",
+      "hello": {
+        "title": "Hi! A listening test.",
+        "body": "Here you can earn a certificate for your level. Let me show you how it works."
+      },
+      "rules": {
+        "title": "Three rules of the test",
+        "body": "Ears only: no slowing down and no text, and every test is new. Reach the pass mark and you get a certificate."
+      },
+      "levels": {
+        "title": "Pick your level",
+        "body": "Tap a level from A1 to C1 to see its rules and the start button. Begin when you're ready."
+      }
+    },
+    "home": {
+      "again": "Let the penguin show you round",
+      "start": "Show me",
+      "later": "I'll look around myself",
+      "hello": {
+        "title": "Hi! I'm the malako penguin.",
+        "body": "This is where you learn to understand English by ear. Let me show you where everything is; it takes a minute."
+      },
+      "continue": {
+        "title": "Your story",
+        "body": "This is the story you're listening to. Tap it to carry on from the part where you stopped."
+      },
+      "house": {
+        "title": "And this is me",
+        "body": "My house. The milk you earn is my food, and it's also how you furnish my house."
+      },
+      "levels": {
+        "title": "Levels",
+        "body": "Three levels, three heroes. The creamier the milk, the harder the English. Start where you understand almost everything."
+      },
+      "week": {
+        "title": "Your week and your milk",
+        "body": "How many parts you listened to this week and how much milk you earned. Tap a card and I'll show you more."
+      },
+      "kopilka": {
+        "title": "Word jar",
+        "body": "Every word you recognise by ear in the «Words» game lands here. After a day, three days and a week I'll remind you to review it, and pour you some milk."
+      },
+      "testing": {
+        "title": "Certificate",
+        "body": "When you're ready, test your listening level and get a certificate with your name on it."
+      }
+    },
+    "kopilka": {
+      "title": "How the word jar works",
+      "intro": "Your words live here. The more there are, the fuller the jar, and the more milk for me.",
+      "ok": "Got it",
+      "hear": {
+        "title": "Hear a word in a story.",
+        "body": "After a part, play «Words»: recognise a word by ear and it drops into the jar, spelling included."
+      },
+      "review": {
+        "title": "Review when I call.",
+        "body": "After a day, three days and a week the word comes back for review. Each one earns milk."
+      },
+      "master": {
+        "title": "Three reviews and it's mastered.",
+        "body": "The circle next to a word fills up: empty is new, half is reviewing, full is mastered."
+      },
+      "tap": {
+        "title": "Tap a word",
+        "body": "to hear it slowly, bookmark it, or go back to the part of the story where you heard it."
+      }
+    }
+  },
+  "profile": {
+    "title": "Profile",
+    "hero": {
+      "level": "Level",
+      "xpOf": "{{xp}} / {{span}} XP",
+      "toNext": "{{xp}} more to {{level}}",
+      "total": "{{xp}} XP in all. Tap to see where it comes from."
+    },
+    "titles": {
+      "chick": "Chick",
+      "listener": "Listener",
+      "connoisseur": "Connoisseur",
+      "master": "Master listener",
+      "legend": "Ice floe legend"
+    },
+    "xp": {
+      "title": "Where XP comes from",
+      "levelLine": "Level {{level}}, {{xp}} XP in all",
+      "rules": {
+        "listeningMinute": "A minute of listening",
+        "answer": "A quiz answer",
+        "word": "A word mastered in Kopilka",
+        "story": "A new story"
+      },
+      "earned": "Yours: {{xp}} XP",
+      "neverDrops": "Your level never goes down, even when new stories come out."
+    },
+    "streak": {
+      "days_one": "{{count}} day in a row",
+      "days_other": "{{count}} days in a row",
+      "none": "Start a streak today",
+      "goalDone": "Daily goal done: {{done}} of {{count}}.",
+      "goalLeft": "Daily goal: {{done}} of {{count}}.",
+      "best_one": "Best: {{count}} day.",
+      "best_other": "Best: {{count}} days.",
+      "cream": "A week without a gap earns the penguin cream. A day counts once you pass at least one part.",
+      "dayOn": "{{day}}: studied",
+      "dayOff": "{{day}}: no study",
+      "weekdays": {
+        "0": "Mo",
+        "1": "Tu",
+        "2": "We",
+        "3": "Th",
+        "4": "Fr",
+        "5": "Sa",
+        "6": "Su"
+      }
+    },
+    "badges": {
+      "title": "Badges",
+      "all": "All: {{count}} of {{total}}",
+      "empty": "Your first badge is close: listen to a story or answer a quiz.",
+      "nextAria": "Next badge: {{percent}}% of the way",
+      "tiers": {
+        "bronze": "I",
+        "silver": "II",
+        "gold": "III",
+        "platinum": "IV",
+        "crown": "V"
+      },
+      "names": {
+        "listeningTime": "Listener {{tier}}",
+        "questionsAnswered": "Answerer {{tier}}",
+        "studyStreak": "Streak {{tier}}",
+        "storiesListened": "Story lover {{tier}}",
+        "wordsLearned": "Word hoard {{tier}}"
+      }
+    },
+    "badgePop": {
+      "eyebrow": "New badge",
+      "body": "You earned it! The penguin is proud. All your badges live in your profile.",
+      "next": "Next: {{name}}",
+      "all": "All badges",
+      "ok": "Hooray"
+    },
+    "wardrobe": {
+      "title": "The penguin's wardrobe",
+      "text": "Colours, hats, shoes and clothes. Try on for free, buy with milk or cream.",
+      "open": "Open the wardrobe"
+    },
+    "stats": {
+      "hoursValue_one": "{{count}} h",
+      "hoursValue_other": "{{count}} h",
+      "hours": "listened",
+      "answers": "answers",
+      "stories": "stories"
+    },
+    "links": {
+      "label": "Settings and account",
+      "settings": "Settings",
+      "settingsHint": "Language, player, daily goal, sounds",
+      "account": "Account",
+      "accountHint": "Name, email, password, sign out"
+    },
+    "guide": {
+      "again": "The penguin explains your profile",
+      "hello": {
+        "title": "Hi! This is your profile.",
+        "body": "This is where you see yourself grow. Let me show you round."
+      },
+      "level": {
+        "title": "My level",
+        "body": "Listening, answers, words and stories earn XP. Your level goes up and never down."
+      },
+      "streak": {
+        "title": "Day streak",
+        "body": "Pass at least one part a day and the streak grows. A week without a gap brings cream."
+      },
+      "badges": {
+        "title": "Badges",
+        "body": "There are 25. When you earn a new one, I'll hand it to you right away."
+      },
+      "wardrobe": {
+        "title": "My wardrobe",
+        "body": "Dress me up! Trying on is free; buying costs milk and cream."
+      },
+      "settings": {
+        "title": "Settings",
+        "body": "Language, player speed, your daily goal and your account."
+      }
     }
   }
 }

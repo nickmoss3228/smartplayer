@@ -1,460 +1,213 @@
-// components/Dashboard/Dashboard.tsx
+// auth/Dashboard/Dashboard.tsx
 //
-// Four headed sections, in the order people use them: «Учёба» (words, levels,
-// weeks), «Награды» (rank, achievements, currency), «Персонаж» and «Аккаунт».
-// Every option is a row that says what it is and what it does. Nothing here
-// is shown as a percentage: progress is counted in parts.
-import React, { useState, useEffect, useMemo } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+// The Profile page (/dashboard). Growth first: the penguin with his level and
+// XP, the study streak with this week's days, the badge shelf, then the
+// wardrobe and the way out to settings. What the home hub already shows
+// (Kopilka, the wallet, story levels, weeks) is not repeated here.
+//
+// XP, the level and the badges are worked out from the achievement stats and
+// the per-part progress the app already loads (modules/profile/profileModel),
+// so nothing here needs a table of its own.
+import React, { useEffect, useMemo, useState } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import {
-  IoBarChartOutline,
-  IoChevronForward,
-  IoCreateOutline,
-  IoKeyOutline,
-  IoLogOutOutline,
-  IoRefreshOutline,
-} from "react-icons/io5";
 import { useAuth } from "../../context/AuthContext";
 import { usePenguin } from "../../context/PenguinContext";
-import PenguinPortrait from "../../components/Penguin/PenguinPortrait";
-import { restartOnboarding } from "../../services/onboardingServices";
-import { fetchAllDashboardData } from "../../services/dashboardServices";
-import {
-  getOverallProgress,
-  getRank,
-  getProgressPercentage,
-  getDifficultyTheme,
-  getTotalCompleted,
-  getTotalLevels,
-  RANKS,
-} from "./dashboardModule";
-import { OverviewData, DetailedProgressMap } from "../../types/Dashboard";
-import ProfileHeader from "./ProfileHeader";
-import DifficultyModal from "./DifficultyModal";
-import RankModal from "./RankModal";
-import ChangePasswordModal from "./ChangePasswordModal";
-import NicknameModal from "./NicknameModal";
-import AchievementsRow from "./AchievementsRow";
-import WalletRow from "./WalletRow";
-import KopilkaCard from "./KopilkaCard";
-import WeeklyActivityChart from "./charts/WeeklyActivityChart";
-import { buildWeeklySeries } from "./charts/progressChartData";
-import { DashboardSection, ListRow, RowCard } from "./SectionKit";
 import { useProfile } from "../../context/ProfileContext";
-import { buttonBase, buttonTone } from "../../components/ui/buttonStyles";
+import { fetchAllDashboardData } from "../../services/dashboardServices";
+import { fetchAchievements, type AchievementsResponse } from "../../services/achievementServices";
+import { getTotalListeningSeconds } from "../../hooks/useListeningTimer";
+import { useListeningTimeSync } from "../../hooks/useListeningTimeSync";
+import type { DetailedProgressMap } from "../../types/Dashboard";
+import {
+  earnedBadges,
+  levelFor,
+  nextBadge,
+  partsByDay,
+  weekRow,
+  xpFrom,
+} from "../../modules/profile/profileModel";
+import { usePrefs } from "../../modules/settings/preferences";
+import Sheet from "../../components/Sheet/Sheet";
+import AchievementsRow from "./AchievementsRow";
+import WardrobeDialog from "./WardrobeDialog";
+import {
+  BadgeShelf,
+  ProfileHero,
+  QuickStats,
+  SettingsLinks,
+  StreakCard,
+  WardrobeCard,
+  XpSheet,
+} from "./ProfileCards";
+import { useGuide } from "../../components/PenguinGuide/useGuide";
+import GuideButton from "../../components/PenguinGuide/GuideButton";
+import ProfileGuide from "../../components/PenguinGuide/ProfileGuide";
 
-const DIFFICULTIES = ["easy", "medium", "hard"] as const;
-
-// Section ids double as the jump buttons' targets, in page order.
-const SECTIONS = [
-  { id: "learn", key: "learn" },
-  { id: "rewards", key: "rewards" },
-  { id: "me", key: "character" },
-  { id: "account", key: "account" },
-] as const;
-
-/** Which section the reader is in: the last one whose top has passed the jump bar. */
-const useCurrentSection = (): string => {
-  const [current, setCurrent] = useState<string>(SECTIONS[0].id);
-  useEffect(() => {
-    const onScroll = () => {
-      let found: string = SECTIONS[0].id;
-      for (const { id } of SECTIONS) {
-        const el = document.getElementById(id);
-        if (el && el.getBoundingClientRect().top <= 140) found = id;
-      }
-      // At the very bottom the last, short section may never reach the bar.
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) {
-        found = SECTIONS[SECTIONS.length - 1].id;
-      }
-      setCurrent(found);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-  return current;
+const readCached = (): DetailedProgressMap | null => {
+  try {
+    const raw = sessionStorage.getItem("dashboardData");
+    return raw ? (JSON.parse(raw).detailedProgress as DetailedProgressMap) : null;
+  } catch {
+    return null;
+  }
 };
 
 const Dashboard: React.FC = () => {
-  const { t, i18n } = useTranslation();
-  const { user, signOut, loading, updateUser } = useAuth();
+  const { t } = useTranslation();
+  const { user, loading } = useAuth();
   const { look } = usePenguin();
-  const navigate = useNavigate();
+  const { profile } = useProfile();
+  const { dailyGoalParts } = usePrefs();
+  const location = useLocation();
 
-  const [overviewData, setOverviewData] = useState<OverviewData | null>(null);
-  const [detailedProgress, setDetailedProgress] =
-    useState<DetailedProgressMap>({});
-  const [progressLoading, setProgressLoading] = useState<boolean>(true);
-
-  // Modal state — clicking a level row opens the window for that difficulty
-  const [selectedDifficulty, setSelectedDifficulty] = useState<string | null>(
-    null
+  const [progress, setProgress] = useState<DetailedProgressMap | null>(readCached);
+  const [achievements, setAchievements] = useState<AchievementsResponse | null>(null);
+  const [statsLoading, setStatsLoading] = useState(true);
+  const [xpOpen, setXpOpen] = useState(false);
+  const [badgesOpen, setBadgesOpen] = useState(false);
+  // /dashboard#character (old links) and #wardrobe open the wardrobe at once.
+  const [wardrobeOpen, setWardrobeOpen] = useState(
+    () => location.hash === "#wardrobe" || location.hash === "#character",
   );
-  const [rankModalOpen, setRankModalOpen] = useState(false);
-  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
-  const [nicknameModalOpen, setNicknameModalOpen] = useState(false);
-  const [weeksOpen, setWeeksOpen] = useState(false);
-  const [introRestarting, setIntroRestarting] = useState(false);
-  const [introError, setIntroError] = useState(false);
-  const currentSection = useCurrentSection();
 
-  // "Take the intro again": the server forgets the answers and the finish, and
-  // /welcome runs from the first question. Finishing it lands on the level the
-  // new answer suggests, exactly as the first time (returnTo /levels — see
-  // modules/onboarding/destination.ts).
-  const handleRestartIntro = async () => {
-    setIntroRestarting(true);
-    setIntroError(false);
-    try {
-      await restartOnboarding();
-      updateUser({ onboardedAt: null, englishLevel: null, listeningExperience: null });
-      navigate("/welcome", { state: { returnTo: "/levels" } });
-    } catch {
-      setIntroError(true);
-      setIntroRestarting(false);
-    }
-  };
+  useListeningTimeSync(true);
 
-  // Load dashboard data
   useEffect(() => {
-    const loadDashboardData = async () => {
-      if (!user) return;
-
-      const cachedData = sessionStorage.getItem("dashboardData");
-      if (cachedData) {
-        const { overviewData, detailedProgress } = JSON.parse(cachedData);
-        setOverviewData(overviewData);
-        setDetailedProgress(detailedProgress);
-        setProgressLoading(false);
+    if (!user) return;
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setStatsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    const load = async () => {
+      const [dash, ach] = await Promise.allSettled([fetchAllDashboardData(token), fetchAchievements(token)]);
+      if (cancelled) return;
+      if (dash.status === "fulfilled") {
+        setProgress(dash.value.detailedProgress);
+        try {
+          sessionStorage.setItem("dashboardData", JSON.stringify(dash.value));
+        } catch {
+          // a full session store only costs the next visit its instant paint
+        }
       }
-
-      try {
-        const token = localStorage.getItem("token");
-        if (!token) return;
-
-        const { overviewData, detailedProgress } =
-          await fetchAllDashboardData(token);
-        setOverviewData(overviewData);
-        setDetailedProgress(detailedProgress);
-        sessionStorage.setItem(
-          "dashboardData",
-          JSON.stringify({ overviewData, detailedProgress })
-        );
-      } catch (error) {
-        console.error("Failed to load dashboard data:", error);
-      } finally {
-        setProgressLoading(false);
-      }
+      if (ach.status === "fulfilled") setAchievements(ach.value);
+      setStatsLoading(false);
     };
-
-    loadDashboardData();
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
 
-  const { profile, profileLoading, setProfileDirect } = useProfile();
+  const stats = achievements?.stats;
+  // Listening time: whichever is further on, this device's timer or the server.
+  const listeningSeconds = Math.max(getTotalListeningSeconds(), stats?.listeningSeconds ?? 0);
 
-  // Built entirely from data the dashboard already fetches: every graded part in
-  // detailedProgress carries a completedAt, so the weekly series needs no new
-  // endpoint.
-  const weeklySeries = useMemo(
-    () => buildWeeklySeries(detailedProgress, { locale: i18n.language }),
-    [detailedProgress, i18n.language]
+  const xp = useMemo(
+    () =>
+      xpFrom({
+        listeningSeconds,
+        questionsAnswered: stats?.questionsAnswered ?? 0,
+        wordsLearned: stats?.wordsLearned ?? 0,
+        uniqueStoriesCount: stats?.uniqueStoriesCount ?? 0,
+      }),
+    [listeningSeconds, stats],
   );
+  const level = levelFor(xp.total);
 
-  // Close windows on Escape
+  const badgeValues = {
+    listeningTime: listeningSeconds,
+    questionsAnswered: stats?.questionsAnswered ?? 0,
+    studyStreak: stats?.longestStreak ?? 0,
+    storiesListened: stats?.uniqueStoriesCount ?? 0,
+    wordsLearned: stats?.wordsLearned ?? 0,
+  };
+  const earned = earnedBadges(badgeValues);
+  const next = nextBadge(badgeValues);
+
+  const week = useMemo(() => weekRow(partsByDay(progress)), [progress]);
+
+  const guide = useGuide("profile", !statsLoading);
+
+  // Escape closes the sheets (Sheet itself only closes by tap or drag); the
+  // wardrobe listens for Escape on its own.
   useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setSelectedDifficulty(null);
-        setRankModalOpen(false);
-        setPasswordModalOpen(false);
-        setNicknameModalOpen(false);
-      }
+    if (!xpOpen && !badgesOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setXpOpen(false);
+      setBadgesOpen(false);
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, []);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [xpOpen, badgesOpen]);
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-black text-xl">{t("dashboard.loading")}</div>
+      <div className="min-h-screen flex items-center justify-center bg-room">
+        <div className="text-ink text-xl">{t("dashboard.loading")}</div>
       </div>
     );
   }
-
   if (!user) return <Navigate to="/login" replace />;
 
-  const overallProgress = getOverallProgress(overviewData);
-  const rank = getRank(overallProgress);
-  const RankIcon = rank.icon;
-  const nextRank = RANKS[RANKS.findIndex((r) => r.title === rank.title) + 1];
-
-  const jumpTo = (id: string) =>
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const name = profile?.nickname || user.email || "";
 
   return (
-    <div className="min-h-screen bg-room pt-20 pb-12 px-4 sm:px-6">
-      <div className="max-w-6xl mx-auto flex flex-col gap-4">
-
-        {/* ── Who you are ── */}
-        <div className="bg-white rounded-card p-4 sm:p-6 border border-line animate-fade-in">
-          {profileLoading ? (
-            <div className="animate-pulse flex items-center gap-4">
-              <div className="w-16 h-16 rounded-full bg-gray-200" />
-              <div className="space-y-2">
-                <div className="h-4 bg-gray-200 rounded-[3px] w-32" />
-                <div className="h-3 bg-gray-200 rounded-[3px] w-48" />
-              </div>
-            </div>
-          ) : (
-            <ProfileHeader
-              name={profile?.nickname ?? user.email ?? ""}
-              email={profile ? profile.email : null}
-            />
-          )}
+    <div className="min-h-screen bg-room pt-20 pb-28 px-4 sm:px-6">
+      <div className="max-w-5xl mx-auto">
+        <div className="flex items-center justify-between gap-3 animate-fade-in">
+          <h1 className="m-0 text-[28px] sm:text-[32px] font-black tracking-[-0.02em] text-ink">
+            {t("profile.title")}
+          </h1>
+          <GuideButton onClick={guide.show} label={t("profile.guide.again")} />
         </div>
 
-        {/* ── Jump to a section. Phones and tablets: on desktop every
-            section is already on screen side by side. ── */}
-        <nav
-          aria-label={t("dashboard.home.sectionsLabel")}
-          className="lg:hidden sticky top-13 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 bg-room/95"
-        >
-          <ul className="m-0 p-0 list-none flex gap-1.5 overflow-x-auto">
-            {SECTIONS.map(({ id, key }) => {
-              const on = currentSection === id;
-              return (
-                <li key={id} className="flex-shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => jumpTo(id)}
-                    aria-current={on ? "location" : undefined}
-                    className={`h-9 px-3 rounded-chip border text-[13px] font-semibold transition-colors ${
-                      on ? "bg-ink border-ink text-white" : "bg-white border-line text-ink hover:border-line-strong"
-                    }`}
-                  >
-                    {t(`dashboard.home.${key}`)}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-x-6 items-start mt-2">
-
-          {/* ── Учёба ── */}
-          <DashboardSection
-            id="learn"
-            title={t("dashboard.home.learn")}
-            hint={t("dashboard.home.learnHint")}
-            className="lg:row-span-3"
-          >
-            <KopilkaCard />
-
-            <div className="bg-white rounded-card border border-line overflow-hidden">
-              <div className="px-4 pt-3.5 pb-1">
-                <h3 className="m-0 text-[15px] font-bold text-ink">{t("dashboard.home.levelsTitle")}</h3>
-                <p className="m-0 mt-0.5 text-[13px] leading-snug text-dim">{t("dashboard.home.levelsHint")}</p>
-              </div>
-              {progressLoading && !overviewData ? (
-                <div className="px-4 pb-4 pt-2 flex flex-col gap-4 animate-pulse">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i}>
-                      <div className="h-3.5 bg-gray-200 rounded-[3px] w-1/3 mb-2" />
-                      <div className="h-1.5 bg-gray-200 rounded-full" />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <ul className="m-0 p-0 list-none">
-                  {overviewData &&
-                    DIFFICULTIES.map((difficulty) => {
-                      const info = overviewData[difficulty];
-                      const theme = getDifficultyTheme(difficulty);
-                      return (
-                        <li key={difficulty}>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedDifficulty(difficulty)}
-                            aria-haspopup="dialog"
-                            className="w-full min-h-[56px] flex items-center gap-3 px-4 py-3 text-left hover:bg-room/70 active:bg-room transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal"
-                          >
-                            <span className="flex-1 min-w-0">
-                              <span className="flex items-baseline justify-between gap-3">
-                                <span className="text-[14px] font-bold text-ink">
-                                  {t(`dashboard.difficulty.${difficulty}`)}
-                                </span>
-                                <span className="text-[13px] text-dim tabular-nums">
-                                  {info.completed === 0 && info.total > 0
-                                    ? t("dashboard.home.notStarted")
-                                    : t("dashboard.home.partsOf", { completed: info.completed, count: info.total })}
-                                </span>
-                              </span>
-                              <span className="block mt-2 h-1.5 rounded-full overflow-hidden bg-black/[0.06]">
-                                <span
-                                  className={`block h-full ${theme.bg} rounded-full transition-all duration-700 ease-out`}
-                                  style={{ width: `${getProgressPercentage(info.completed, info.total)}%` }}
-                                />
-                              </span>
-                            </span>
-                            <IoChevronForward size={16} aria-hidden="true" className="text-muted flex-shrink-0" />
-                          </button>
-                        </li>
-                      );
-                    })}
-                </ul>
-              )}
-            </div>
-
-            <RowCard>
-              <ListRow
-                icon={IoBarChartOutline}
-                title={t("dashboard.home.weeksTitle")}
-                hint={t("dashboard.home.weeksHint")}
-                expanded={weeksOpen}
-                controls="weeks-chart"
-                onClick={() => setWeeksOpen((v) => !v)}
-              />
-              {weeksOpen && (
-                // The chart brings its own card; inside this one it drops the frame.
-                <div id="weeks-chart" className="[&>div]:border-0 [&>div]:rounded-none">
-                  <WeeklyActivityChart weeks={weeklySeries.weeks} hasData={weeklySeries.hasData} />
-                </div>
-              )}
-            </RowCard>
-          </DashboardSection>
-
-          {/* ── Награды ── */}
-          <DashboardSection
-            id="rewards"
-            title={t("dashboard.home.rewards")}
-            hint={t("dashboard.home.rewardsHint")}
-          >
-            <RowCard>
-              <ListRow
-                icon={RankIcon}
-                iconDark
-                title={t(`dashboard.ranks.${rank.title}`)}
-                hint={
-                  nextRank
-                    ? t("dashboard.home.rankHint", { rank: t(`dashboard.ranks.${nextRank.title}`) })
-                    : t("dashboard.home.rankTop")
-                }
-                hasPopup
-                disabled={progressLoading && !overviewData}
-                onClick={() => setRankModalOpen(true)}
-              />
-              <AchievementsRow collapsible />
-              <div className="px-4 pt-3 pb-4">
-                <p className="m-0 mb-2 text-[14px] font-bold text-ink">{t("dashboard.home.walletTitle")}</p>
-                <WalletRow compact />
-              </div>
-            </RowCard>
-          </DashboardSection>
-
-          {/* ── Пингвин ── (his wardrobe is off until hats and clothes fit the new body) */}
-          <DashboardSection
-            id="me"
-            title={t("dashboard.home.penguin")}
-            hint={t("dashboard.home.penguinHint")}
-          >
-            <div className="bg-white rounded-card border border-line p-4 flex flex-col gap-4">
-              <div className="flex items-center gap-4">
-                <PenguinPortrait look={look} className="w-[76px] h-[76px] !rounded-tile flex-shrink-0" />
-                <div className="min-w-0">
-                  <h3 className="m-0 text-[15px] font-bold text-ink">{t("dashboard.home.penguinTitle")}</h3>
-                  <p className="m-0 mt-0.5 text-[13px] leading-snug text-dim">{t("dashboard.home.penguinText")}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigate("/house")}
-                className={`${buttonBase} h-11 px-4 ${buttonTone.secondary}`}
-              >
-                {t("dashboard.home.openHouse")}
-              </button>
-            </div>
-          </DashboardSection>
-
-          {/* ── Аккаунт ── */}
-          <DashboardSection id="account" title={t("dashboard.home.account")}>
-            <RowCard>
-              {profile && (
-                <ListRow
-                  icon={IoCreateOutline}
-                  title={t("dashboard.home.name")}
-                  hint={profile.nickname}
-                  hasPopup
-                  onClick={() => setNicknameModalOpen(true)}
-                />
-              )}
-              <ListRow
-                icon={IoKeyOutline}
-                title={t("dashboard.home.password")}
-                hint={t("dashboard.home.passwordHint")}
-                hasPopup
-                onClick={() => setPasswordModalOpen(true)}
-              />
-              <ListRow
-                icon={IoRefreshOutline}
-                title={t("dashboard.intro.button")}
-                hint={t("dashboard.home.introHint")}
-                disabled={introRestarting}
-                onClick={handleRestartIntro}
-              />
-              <ListRow
-                icon={IoLogOutOutline}
-                title={t("dashboard.signOut")}
-                danger
-                onClick={signOut}
-              />
-            </RowCard>
-            {introError && (
-              <p role="alert" className="m-0 px-0.5 text-[13px] text-signal-ink">
-                {t("dashboard.intro.error")}
-              </p>
-            )}
-          </DashboardSection>
+        <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start animate-fade-in-delay-1">
+          <div className="flex flex-col gap-3.5">
+            <ProfileHero
+              name={name}
+              look={look}
+              xp={xp}
+              level={level}
+              loading={statsLoading && !achievements}
+              onOpenXp={() => setXpOpen(true)}
+            />
+            <StreakCard
+              current={stats?.currentStreak ?? 0}
+              longest={stats?.longestStreak ?? 0}
+              week={week}
+              goal={dailyGoalParts}
+            />
+          </div>
+          <div className="flex flex-col gap-3.5">
+            <BadgeShelf earned={earned} next={next} onOpenAll={() => setBadgesOpen(true)} />
+            <WardrobeCard look={look} onOpen={() => setWardrobeOpen(true)} />
+            <QuickStats
+              hours={Math.floor(listeningSeconds / 3600)}
+              answers={stats?.questionsAnswered ?? 0}
+              stories={stats?.uniqueStoriesCount ?? 0}
+            />
+            <SettingsLinks />
+          </div>
         </div>
       </div>
 
-      {selectedDifficulty && overviewData && (
-        <DifficultyModal
-          difficulty={selectedDifficulty}
-          overview={overviewData[selectedDifficulty as keyof OverviewData]}
-          onClose={() => setSelectedDifficulty(null)}
-        />
+      {xpOpen && <XpSheet xp={xp} level={level} onClose={() => setXpOpen(false)} />}
+      {badgesOpen && (
+        <Sheet onClose={() => setBadgesOpen(false)} labelledBy="badges-sheet-title" widthClass="sm:max-w-3xl">
+          <div className="p-5 overflow-y-auto">
+            <h2 id="badges-sheet-title" className="m-0 mb-4 text-[19px] font-black text-ink">
+              {t("profile.badges.title")}
+            </h2>
+            <AchievementsRow />
+          </div>
+        </Sheet>
       )}
-
-      {rankModalOpen && (
-        <RankModal
-          completed={getTotalCompleted(overviewData)}
-          total={getTotalLevels(overviewData)}
-          onClose={() => setRankModalOpen(false)}
-        />
-      )}
-
-      {passwordModalOpen && (
-        <ChangePasswordModal
-          passwordChangedAt={profile?.passwordChangedAt}
-          onChanged={(passwordChangedAt) => {
-            if (profile) setProfileDirect({ ...profile, passwordChangedAt });
-          }}
-          onClose={() => setPasswordModalOpen(false)}
-        />
-      )}
-
-      {nicknameModalOpen && profile && (
-        <NicknameModal
-          profile={profile}
-          onSaved={setProfileDirect}
-          onClose={() => setNicknameModalOpen(false)}
-        />
-      )}
-
+      {wardrobeOpen && <WardrobeDialog onClose={() => setWardrobeOpen(false)} />}
+      {guide.open && <ProfileGuide onClose={guide.close} />}
     </div>
   );
 };

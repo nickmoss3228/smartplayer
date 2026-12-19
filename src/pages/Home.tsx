@@ -15,20 +15,24 @@ import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
 import { loadLastPlayed } from '../services/lastPlayed';
 import { readLastLevel } from '../services/lastLevel';
-import { pickContinue, startedStories, partsCompletedSince, startOfWeek } from '../modules/hub/hubData';
+import { pickContinue, startedStories, partsCompletedSince, partsPerDaySince, startOfWeek } from '../modules/hub/hubData';
 import { difficultyForLevel, isEnglishLevel } from '../modules/onboarding/onboardingOptions';
-import KopilkaCard from '../auth/Dashboard/KopilkaCard';
 import { useHubProgress } from '../components/Home/useHubData';
-import { ContinueCard, LevelsCard, ReviewDueCard, StartedCard, WeekCard } from '../components/Home/HubCards';
+import { ContinueCard, LevelsCard, ReviewDueCard, StartedCard } from '../components/Home/HubCards';
+import { KopilkaHubCard, TestingHubCard, WeekCard } from '../components/Home/HubMonoCards';
 import { useVocabDue } from '../modules/vocab/useVocabDue';
 import PenguinHouseCard from '../components/Home/PenguinHouseCard';
-import TestingCard from '../components/Testing/TestingCard';
+import { useGuide } from '../components/PenguinGuide/useGuide';
+import GuideButton from '../components/PenguinGuide/GuideButton';
+import HomeGuide from '../components/PenguinGuide/HomeGuide';
 
 const Home = () => {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { profile } = useProfile();
   const { overview, detailed, loading } = useHubProgress();
+  // The penguin's tour, once per device, when the cards are there to point at.
+  const guide = useGuide('home', !loading);
   const review = useVocabDue(!!user);
   const [lastPlayed] = useState(loadLastPlayed);
   const [lastLevel] = useState(readLastLevel);
@@ -49,16 +53,21 @@ const Home = () => {
       }),
     [overview, detailed, target],
   );
-  const weekParts = useMemo(() => partsCompletedSince(detailed, startOfWeek(new Date())), [detailed]);
+  const weekStart = useMemo(() => startOfWeek(new Date()), []);
+  const weekParts = useMemo(() => partsCompletedSince(detailed, weekStart), [detailed, weekStart]);
+  const weekPerDay = useMemo(() => partsPerDaySince(detailed, weekStart), [detailed, weekStart]);
 
   const name = profile?.nickname?.trim();
 
   return (
     <div className="min-h-dvh bg-room pt-20 pb-12 px-4 sm:px-8 lg:px-14">
       <div className="max-w-6xl mx-auto">
-        <h1 className="m-0 mb-4 text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-ink animate-fade-in">
-          {name ? t('hub.greeting', { name }) : t('hub.greetingPlain')}
-        </h1>
+        <div className="mb-4 flex items-center justify-between gap-3 animate-fade-in">
+          <h1 className="m-0 min-w-0 text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-ink">
+            {name ? t('hub.greeting', { name }) : t('hub.greetingPlain')}
+          </h1>
+          <GuideButton onClick={guide.show} label={t('guide.home.again')} />
+        </div>
 
         {/* The order is the student's: where was I (Continue), the penguin who
             greets them, which level; then the rest: the week, what is
@@ -66,18 +75,18 @@ const Home = () => {
             left with the penguin and the levels stacked beside it. Phones keep
             the source order. */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4 items-stretch">
-          <div className="lg:col-span-2 lg:row-span-2 animate-fade-in-delay-1">
+          <div data-guide="continue" className="lg:col-span-2 lg:row-span-2 animate-fade-in-delay-1">
             <ContinueCard target={target} loading={loading} />
           </div>
-          <div className="animate-fade-in-delay-1">
+          <div data-guide="house" className="animate-fade-in-delay-1">
             <PenguinHouseCard />
           </div>
-          <div className="animate-fade-in-delay-2">
+          <div data-guide="levels" className="animate-fade-in-delay-2">
             <LevelsCard overview={overview} current={target?.difficulty ?? lastLevel} />
           </div>
 
-          <div className="animate-fade-in-delay-2">
-            <WeekCard parts={weekParts} />
+          <div data-guide="week" className="animate-fade-in-delay-2">
+            <WeekCard parts={weekParts} perDay={weekPerDay} weekStart={weekStart} />
           </div>
           {started.length > 0 && (
             <div className="lg:col-span-2 animate-fade-in-delay-3">
@@ -89,14 +98,15 @@ const Home = () => {
               <ReviewDueCard due={review.due} />
             </div>
           )}
-          <div className={`animate-fade-in-delay-3 ${started.length > 0 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
-            <KopilkaCard quiet />
+          <div data-guide="kopilka" className={`animate-fade-in-delay-3 ${started.length > 0 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
+            <KopilkaHubCard />
           </div>
-          <div className="lg:col-span-3 animate-fade-in-delay-3">
-            <TestingCard />
+          <div data-guide="testing" className="lg:col-span-3 animate-fade-in-delay-3">
+            <TestingHubCard />
           </div>
         </div>
       </div>
+      {guide.open && <HomeGuide onClose={guide.close} />}
     </div>
   );
 };

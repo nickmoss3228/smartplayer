@@ -42,7 +42,7 @@ import {
   setSkinTone,
   setCharacterLook,
 } from "../controllers/progress.controller.js";
-import { getVocabReview, submitVocabReview } from "../controllers/vocabReview.controller.js";
+import { getVocabReview, getVocabStages, submitVocabReview } from "../controllers/vocabReview.controller.js";
 import { getGapFill } from "../controllers/gapFill.controller.js";
 
 const router = Router();
@@ -69,6 +69,7 @@ router.post("/progress/vocab-lookup",              optionalAuth, vocabLookupLimi
 router.post("/progress/vocab-complete",            authenticateToken, vocabCompleteLimiter, authed(completeVocabQuiz));
 // Spaced repetition of the копилка (controllers/vocabReview.controller.js).
 router.get("/progress/vocab-review",               authenticateToken, authed(getVocabReview));
+router.get("/progress/vocab-stages",               authenticateToken, authed(getVocabStages));
 router.post("/progress/vocab-review",              authenticateToken, vocabCompleteLimiter, authed(submitVocabReview));
 // Gap-fill of a passed part (controllers/gapFill.controller.js).
 router.get("/progress/gap-fill/:difficulty/:storyId/:partNumber", authenticateToken, authed(getGapFill));

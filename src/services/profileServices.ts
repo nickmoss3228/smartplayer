@@ -74,3 +74,7 @@ export const searchPlayers = async (
   });
   return res.data;
 };
+/** Settings → «Удалить аккаунт». The password is asked for again on purpose (user.controller deleteAccount). */
+export const deleteAccount = async (password: string): Promise<void> => {
+  await api.delete("/api/user/account", { data: { password } });
+};

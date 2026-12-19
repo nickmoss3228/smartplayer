@@ -322,6 +322,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     const practiceButton = (
       <button
         type="button"
+        data-guide="practice-m"
         onClick={onOpenPractice}
         aria-label={
           practicesDone > 0
@@ -370,6 +371,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     const practiceCard = !hasPractices ? null : hasListenedFully ? (
       <button
         type="button"
+        data-guide="practice-d"
         onClick={onOpenPractice}
         className="flex w-full cursor-pointer items-center gap-3.5 rounded-card bg-ink px-4 py-3.5 text-left text-panel-text shadow-lg transition-colors hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
       >
@@ -389,6 +391,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     ) : (
       <div
         aria-disabled="true"
+        data-guide="practice-d"
         className="flex items-center gap-3.5 rounded-card bg-black/15 px-4 py-3.5 text-black/90"
       >
         <IoLockClosedOutline size={18} className="shrink-0" aria-hidden="true" />
@@ -435,7 +438,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
 
             <div className="shrink-0 flex flex-col gap-2">
               {windowWords.length > 0 && (
-                <div className="shrink-0" data-tour="tour-vocabulary">
+                <div className="shrink-0" data-tour="tour-vocabulary" data-guide="words-m">
                   <WordsButton total={windowWords.length} learned={learnedInPart} onOpen={() => {
                     if (!isPreview) reachGoalOnce("vocab_opened", goalKey, goalParams);
                     setWordsOpen(true);
@@ -472,6 +475,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
        flex flex-col
        min-h-[180px]"
             data-tour="tour-controls"
+            data-guide="controls-m"
           >
             <PlayerControls
               isPlaying={isPlaying}
@@ -545,7 +549,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                 />
               </div>
 
-              <div data-tour="tour-controls" className="shrink-0">
+              <div data-tour="tour-controls" data-guide="controls-d" className="shrink-0">
                 <PlayerControls
                   isPlaying={isPlaying}
                   isControlledMode={isControlledMode}
@@ -571,7 +575,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
             </div>
 
             {hasRail && (
-              <aside className="flex min-h-[280px] flex-1 flex-col lg:min-h-0 lg:border-l lg:border-white/25 lg:pl-7">
+              <aside data-guide="words-d" className="flex min-h-[280px] flex-1 flex-col lg:min-h-0 lg:border-l lg:border-white/25 lg:pl-7">
                 <WordRail
                   vocabulary={currentVocabulary}
                   phrasalVerbs={currentPhrasalVerbs}
