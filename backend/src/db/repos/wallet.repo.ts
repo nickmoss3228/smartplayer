@@ -39,13 +39,12 @@ import { db } from "../client.js";
 import { newId } from "../ids.js";
 import { users, walletLot } from "../schema.js";
 import type { Tx } from "../client.js";
+import type { StaleSoon, Wallet } from "../../api/wallet.js";
 
-/** The balances, as every caller expects to receive them. */
-export interface Wallet {
-  /** Milk. */
-  bitAward: number;
-  cream: number;
-}
+// The balances, as every caller expects to receive them, and the next batch to
+// go stale. Both are the API contract's types (api/wallet.ts): what this repo
+// returns is what the wallet endpoints send.
+export type { StaleSoon, Wallet };
 
 export type Currency = keyof Wallet;
 
@@ -158,13 +157,8 @@ export async function get(userId: string, tx?: Tx): Promise<Wallet | null> {
   return row ?? null;
 }
 
-/** When the next milk and the next cream go stale: the soonest Moscow day, and how much goes then. */
-export interface StaleSoon {
-  amount: number;
-  /** The first moment of that batch's staleness, ISO. */
-  expiresAt: string;
-}
-
+// When the next milk and the next cream go stale: the soonest Moscow day, and
+// how much goes then (StaleSoon, from api/wallet.ts).
 export async function nextStale(
   userId: string,
   tx?: Tx,

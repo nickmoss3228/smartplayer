@@ -62,6 +62,7 @@ import type { Access } from "../config/entitlements.js";
 import { getCatalog } from "../helpers/catalogStore.js";
 import { config } from "../config/env.js";
 import { advanceStreak, liveStreak } from "../helpers/moscowDay.js";
+import { PhraseRepeatBody, type PhraseRepeatResponse, type WalletResponse } from "../api/wallet.js";
 
 const difficulties: Difficulty[] = ["easy", "medium", "hard"];
 
@@ -894,12 +895,12 @@ async function goldenWordsAmong(userId: string, keys: string[], tx: Tx) {
 
 export async function recordPhraseRepeat(req: AuthedRequest, res: Response) {
   try {
-    const { repeatCount } = req.body;
-    const userId = req.user._id;
-
-    if (![1, 2, 3].includes(repeatCount)) {
+    const parsed = PhraseRepeatBody.safeParse(req.body);
+    if (!parsed.success) {
       return res.status(400).json({ message: "repeatCount must be 1, 2, or 3" });
     }
+    const { repeatCount } = parsed.data;
+    const userId = req.user._id;
 
     // Capped per Moscow day, so a script posting repeats cannot mint without limit.
     const milk = grantPhraseRepeat(userId, PHRASE_REPEAT_MILK[repeatCount as keyof typeof PHRASE_REPEAT_MILK] ?? 0);
@@ -911,10 +912,10 @@ export async function recordPhraseRepeat(req: AuthedRequest, res: Response) {
     if (bonus) wallet = bonus.wallet;
 
     res.json({
-      wallet,
+      wallet: wallet!,
       milkAwarded: milk,
       bonus: bonus ? { kind: "golden", currency: "bitAward", amount: bonus.amount } : null,
-    });
+    } satisfies PhraseRepeatResponse);
   } catch (error) {
     console.error("Record phrase repeat error:", error);
     res.status(500).json({ message: "Server error" });
@@ -969,7 +970,7 @@ export async function getWallet(req: AuthedRequest, res: Response) {
     if (!wallet) return res.status(404).json({ message: "User not found" });
     // the next milk and cream to go stale: { amount, expiresAt } or null each
     const stale = await walletRepo.nextStale(req.user._id);
-    res.json({ wallet, staleSoon: { milk: stale.bitAward, cream: stale.cream } });
+    res.json({ wallet, staleSoon: { milk: stale.bitAward, cream: stale.cream } } satisfies WalletResponse);
   } catch (error) {
     console.error("Get wallet error:", error);
     res.status(500).json({ message: "Server error" });
