@@ -15,7 +15,6 @@ import adminCertificateRoutes from "./adminCertificates.routes.js";
 import { paymentsRoutes } from "./payments.routes.js";
 import { getCatalogConfig } from "../controllers/catalog.controller.js";
 import { getSitemap } from "../controllers/sitemap.controller.js";
-import { asyncHandler } from "../helpers/asyncHandler.js";
 
 const router = Router();
 
@@ -31,8 +30,8 @@ router.use("/admin/stories", adminStoryRoutes); // -> /api/admin/stories
 router.use("/admin/test-items", testItemRoutes); // -> /api/admin/test-items (the Test Bank)
 router.use("/admin/certificates", adminCertificateRoutes); // -> /api/admin/certificates (revoke)
 // Public: the shop must price itself for visitors who have not signed up.
-router.get("/catalog", asyncHandler(getCatalogConfig)); // -> /api/catalog
-router.get("/sitemap.xml", asyncHandler(getSitemap)); // -> /api/sitemap.xml (nginx serves it at /sitemap.xml)
+router.get("/catalog", getCatalogConfig); // -> /api/catalog
+router.get("/sitemap.xml", getSitemap); // -> /api/sitemap.xml (nginx serves it at /sitemap.xml)
 router.use("/payments", paymentsRoutes);   // -> /api/payments
 router.use("/testing", testingRoutes);     // -> /api/testing (taking a listening test)
 router.use("/certificates", certificateRoutes); // -> /api/certificates (public check, holder name)

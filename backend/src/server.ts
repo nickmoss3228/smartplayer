@@ -20,12 +20,13 @@ const SHUTDOWN_GRACE_MS = 8_000;
 
 // ── Process-level safety nets ───────────────────────────────────────────────
 //
-// Express 4 does not catch a rejected promise from an async handler, and Node
-// 22's default for an unhandled rejection is to crash the process — taking
-// every other student's request with it, for one route's missing try/catch.
-// Logged instead: the request that caused it hangs or times out, the server
-// stays up. A synchronous uncaught exception still exits (state may be
-// corrupt), and Docker's restart policy brings the backend back.
+// Express 5 passes a rejected promise from a route handler to the error
+// handler, but a rejection anywhere else (a timer, a fire-and-forget call)
+// still reaches the process, and Node 22's default for an unhandled rejection
+// is to crash it — taking every other student's request with it.
+// Logged instead, and the server stays up. A synchronous uncaught exception
+// still exits (state may be corrupt), and Docker's restart policy brings the
+// backend back.
 process.on("unhandledRejection", (reason) => {
   console.error("[process] unhandled promise rejection:", reason);
 });
@@ -57,7 +58,11 @@ async function start() {
     console.error("[guests] GUEST_LOGIN=true ignored: NODE_ENV is production");
   }
 
-  const server: Server = app.listen(config.port, async () => {
+  const server: Server = app.listen(config.port, async (error?: Error) => {
+    // Express 5 also calls this when listening fails (the port is taken), with
+    // the error. server.on("error") below reports that and exits; starting the
+    // sweeps on the way out would only add noise.
+    if (error) return;
     console.log(`Server is running on http://localhost:${config.port}`);
     console.log("Starting application...");
     // Background sweeps live here rather than in app.js: app.js builds the
