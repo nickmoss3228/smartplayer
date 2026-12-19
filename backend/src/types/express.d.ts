@@ -2,8 +2,8 @@
 // moves to TypeScript sees these fields typed instead of `any`.
 //
 // Set by:
-//   req.user, req.session  middleware/auth.js (authenticateToken, optionalAuth)
-//   req.admin              middleware/adminAuth.js
+//   req.user, req.session  middleware/auth.ts (authenticateToken, optionalAuth)
+//   req.admin              middleware/adminAuth.ts
 //   req._auditAttached     middleware/auditLog.js (double-mount guard)
 //
 // All are optional on the base Request because most routes never run the
@@ -20,7 +20,7 @@ export type RequestSession = Pick<
   "jti" | "deviceId" | "deviceLabel" | "ipPrefix" | "createdAt" | "lastSeenAt"
 >;
 
-/** Who is acting in the admin panel, from the admin token (middleware/adminAuth.js). */
+/** Who is acting in the admin panel, from the admin token (middleware/adminAuth.ts). */
 export interface AdminIdentity {
   /** The operator's name from ADMIN_CODES; "admin" for legacy tokens. */
   name: string;

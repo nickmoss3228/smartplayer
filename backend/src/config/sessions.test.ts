@@ -1,7 +1,7 @@
-// config/sessions.test.js — `npm test` in backend/ (node --test, Node >= 22).
+// config/sessions.test.ts — `npm test` in backend/ (node --test, Node >= 22).
 //
 // Only the pure decision logic is covered here. That is the point of keeping
-// config/sessions.js free of Mongoose and JWT: the rules that decide whether
+// config/sessions.ts free of Mongoose and JWT: the rules that decide whether
 // someone is locked out or flagged as a sharer are testable without a database,
 // while the document-mutating half lives in helpers/sessionStore.js.
 
@@ -17,10 +17,11 @@ import {
   pruneDeadSessions,
   recordNetwork,
   sharingScore,
+  type NetworkRow,
 } from "./sessions.js";
 
 const NOW = Date.parse("2026-09-05T12:00:00Z");
-const minutesAgo = (n) => new Date(NOW - n * 60 * 1000);
+const minutesAgo = (n: number) => new Date(NOW - n * 60 * 1000);
 
 test("ipPrefix reduces IPv4 to a /24", () => {
   assert.equal(ipPrefix("203.0.113.44"), "203.0.113");
@@ -98,7 +99,7 @@ test("recordNetwork increments a known network instead of duplicating it", () =>
   const first = recordNetwork([], "203.0.113", NOW);
   const second = recordNetwork(first, "203.0.113", NOW + 1000);
   assert.equal(second.length, 1);
-  assert.equal(second[0].count, 2);
+  assert.equal(second[0]?.count, 2);
 });
 
 test("recordNetwork ignores an unknown prefix", () => {
@@ -106,13 +107,13 @@ test("recordNetwork ignores an unknown prefix", () => {
 });
 
 test("recordNetwork caps the history and evicts least-recently-seen", () => {
-  let list = [];
+  let list: NetworkRow[] = [];
   for (let i = 0; i < MAX_TRACKED_NETWORKS + 5; i += 1) {
     list = recordNetwork(list, `10.0.${i}`, NOW + i * 1000);
   }
   assert.equal(list.length, MAX_TRACKED_NETWORKS);
   // Newest first, and the oldest networks are gone.
-  assert.equal(list[0].prefix, `10.0.${MAX_TRACKED_NETWORKS + 4}`);
+  assert.equal(list[0]?.prefix, `10.0.${MAX_TRACKED_NETWORKS + 4}`);
   assert.ok(!list.some((entry) => entry.prefix === "10.0.0"));
 });
 

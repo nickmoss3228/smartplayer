@@ -1,4 +1,4 @@
-// config/sessions.js
+// config/sessions.ts
 //
 // Everything the device-cap / session layer needs to make a decision, kept
 // pure and side-effect-free so it can be unit-tested without a database (see
@@ -53,6 +53,41 @@ export const MAX_TRACKED_NETWORKS = 10;
 // extended forever by editing an env file is not a grace window.
 export const LEGACY_TOKEN_GRACE_UNTIL = Date.parse("2026-09-14T00:00:00Z");
 
+type Instant = Date | string | number;
+
+/** The part of a session row these rules read. */
+export interface SessionLike {
+  jti?: string | null;
+  ipPrefix?: string | null;
+  lastSeenAt?: Instant | null;
+  createdAt?: Instant | null;
+}
+
+/** One entry of loginSignals.recentIpPrefixes. */
+export interface NetworkRow {
+  prefix: string;
+  firstSeenAt: Date | string;
+  lastSeenAt: Date | string;
+  count: number;
+}
+
+/** The part of a user these rules read. */
+export interface SharingInput {
+  sessions?: readonly SessionLike[] | null;
+  loginSignals?: {
+    recentIpPrefixes?: readonly unknown[] | null;
+    blockedLoginCount?: number | null;
+  } | null;
+}
+
+export interface SharingScore {
+  score: number;
+  distinctNetworks: number;
+  activeNow: number;
+  concurrentNetworks: number;
+  blockedLogins: number;
+}
+
 /**
  * Reduce a client IP to the coarsest thing still useful as a "which network"
  * signal: a /24 for IPv4, a /48 for IPv6.
@@ -66,7 +101,7 @@ export const LEGACY_TOKEN_GRACE_UNTIL = Date.parse("2026-09-14T00:00:00Z");
  * "unknown", never as a distinct network — otherwise a stream of malformed
  * values would read as a user roaming across many networks.
  */
-export function ipPrefix(ip) {
+export function ipPrefix(ip: unknown): string | null {
   if (typeof ip !== "string" || !ip) return null;
 
   // Drop an IPv6 zone index ("fe80::1%eth0") before anything else.
@@ -77,13 +112,13 @@ export function ipPrefix(ip) {
   // client reaches a dual-stack socket. Those are IPv4 clients and must bucket
   // identically to the plain form, or the same user looks like two networks.
   const mappedV4 = addr.match(/(?:^|:)((?:\d{1,3}\.){3}\d{1,3})$/);
-  if (mappedV4) return ipv4Prefix(mappedV4[1]);
+  if (mappedV4?.[1]) return ipv4Prefix(mappedV4[1]);
 
   if (addr.includes(":")) return ipv6Prefix(addr);
   return ipv4Prefix(addr);
 }
 
-function ipv4Prefix(addr) {
+function ipv4Prefix(addr: string): string | null {
   const octets = addr.split(".");
   if (octets.length !== 4) return null;
   for (const octet of octets) {
@@ -96,7 +131,7 @@ function ipv4Prefix(addr) {
   return octets.slice(0, 3).join(".");
 }
 
-function ipv6Prefix(addr) {
+function ipv6Prefix(addr: string): string | null {
   // "::" may appear at most once — that is the whole point of the shorthand.
   const halves = addr.split("::");
   if (halves.length > 2) return null;
@@ -104,7 +139,7 @@ function ipv6Prefix(addr) {
   const head = halves[0] ? halves[0].split(":") : [];
   const tail = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
 
-  let groups;
+  let groups: string[];
   if (halves.length === 1) {
     // No compression: the address must be fully spelled out.
     if (head.length !== 8) return null;
@@ -112,7 +147,7 @@ function ipv6Prefix(addr) {
   } else {
     const fill = 8 - head.length - tail.length;
     if (fill < 1) return null; // "::" must stand for at least one zero group
-    groups = [...head, ...Array(fill).fill("0"), ...tail];
+    groups = [...head, ...Array<string>(fill).fill("0"), ...tail];
   }
 
   // Validate every group, not just the three we keep: a malformed tail must
@@ -134,7 +169,7 @@ function ipv6Prefix(addr) {
  * login belongs to. This exists so that a user told to sign a device out can
  * tell their devices apart.
  */
-export function deviceLabel(userAgent) {
+export function deviceLabel(userAgent: unknown): string {
   const ua = typeof userAgent === "string" ? userAgent : "";
 
   // Order is load-bearing. Edge's UA contains "Chrome" AND "Safari"; Chrome's
@@ -171,7 +206,10 @@ export function deviceLabel(userAgent) {
  * rather than createdAt means an actively-used device is never pruned, however
  * long ago it first signed in.
  */
-export function pruneDeadSessions(sessions, now = Date.now()) {
+export function pruneDeadSessions<T extends SessionLike>(
+  sessions: readonly T[] | null | undefined,
+  now: number = Date.now(),
+): T[] {
   if (!Array.isArray(sessions)) return [];
   const cutoff = now - SESSION_TTL_MS;
   return sessions.filter((session) => {
@@ -187,9 +225,13 @@ export function pruneDeadSessions(sessions, now = Date.now()) {
  * Mongoose document, and an in-place splice on a subdocument array is exactly
  * the kind of thing that fails to mark the path dirty.
  */
-export function recordNetwork(existing, prefix, now = Date.now()) {
-  const list = Array.isArray(existing)
-    ? existing.map((entry) => ({
+export function recordNetwork(
+  existing: readonly NetworkRow[] | null | undefined,
+  prefix: string | null | undefined,
+  now: number = Date.now(),
+): NetworkRow[] {
+  const list: NetworkRow[] = Array.isArray(existing)
+    ? existing.map((entry: NetworkRow) => ({
         prefix: entry.prefix,
         firstSeenAt: entry.firstSeenAt,
         lastSeenAt: entry.lastSeenAt,
@@ -238,7 +280,7 @@ export function recordNetwork(existing, prefix, now = Date.now()) {
  * This never acts on its own — it ranks accounts for a human who then decides.
  * Treat it as "worth a look", not as proof.
  */
-export function sharingScore(user, now = Date.now()) {
+export function sharingScore(user: SharingInput | null | undefined, now: number = Date.now()): SharingScore {
   const sessions = pruneDeadSessions(user?.sessions, now);
   const signals = user?.loginSignals ?? {};
 

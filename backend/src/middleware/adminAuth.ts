@@ -1,8 +1,17 @@
 import jwt from "jsonwebtoken";
+import type { NextFunction, Request, Response } from "express";
 import { config } from "../config/env.js";
 import { ADMIN_AUDIENCE, ADMIN_ISSUER } from "../controllers/admin.controller.js";
 
-export const adminAuth = (req, res, next) => {
+/** The claims an admin token carries (admin.controller.js signs them). */
+interface AdminClaims {
+  role?: unknown;
+  admin?: string;
+  sid?: string;
+  iat?: number;
+}
+
+export const adminAuth = (req: Request, res: Response, next: NextFunction) => {
   const header = req.headers.authorization;
 
   if (!header?.startsWith("Bearer ")) {
@@ -12,10 +21,11 @@ export const adminAuth = (req, res, next) => {
   const token = header.split(" ")[1];
 
   try {
-    const payload = jwt.verify(token, config.jwtSecret, {
+    // A bare string payload has no role, so it is refused just below.
+    const payload = jwt.verify(token as string, config.jwtSecret as string, {
       audience: ADMIN_AUDIENCE,
       issuer: ADMIN_ISSUER,
-    });
+    }) as AdminClaims;
     if (payload.role !== "admin") throw new Error("Not admin");
 
     // This used to verify the token and then throw the payload away, which is
