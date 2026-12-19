@@ -1,11 +1,25 @@
 import jwt from "jsonwebtoken";
+import type { NextFunction, Request, Response } from "express";
 import { sessions, userDocs } from "../db/index.js";
+import type { UserDoc } from "../db/index.js";
 import { config } from "../config/env.js";
 import {
   LAST_SEEN_THROTTLE_MS,
   LEGACY_TOKEN_GRACE_UNTIL,
   pruneDeadSessions,
 } from "../config/sessions.js";
+import type { RequestSession } from "../types/express.js";
+
+/** The claims an access token carries (helpers/sessionStore.ts signs them). */
+interface AccessClaims {
+  userId?: string;
+  jti?: string;
+  purpose?: unknown;
+}
+
+type BearerResult =
+  | { ok: true; user: UserDoc; session: RequestSession | null }
+  | { ok: false; status: number; body: { message: string; code?: string } };
 
 /**
  * Resolves a Bearer token to a user + session, or an explicit refusal.
@@ -15,10 +29,8 @@ import {
  * or the session-revocation check below, a banned or signed-out user would
  * keep their purchases working on exactly the endpoint that matters. One copy
  * of the rules, two ways of reacting to them.
- *
- * @returns {{ok: true, user, session}|{ok: false, status: number, body: object}}
  */
-async function resolveBearer(req) {
+async function resolveBearer(req: Request): Promise<BearerResult> {
   const authHeader = req.headers["authorization"];
   const token = authHeader && authHeader.split(" ")[1];
 
@@ -27,9 +39,11 @@ async function resolveBearer(req) {
   }
 
   try {
-    const decoded = jwt.verify(token, config.jwtSecret);
+    // verify() can also return a bare string payload. Read as claims it has
+    // no userId, so loadUser finds nobody and the token is refused below.
+    const decoded = jwt.verify(token, config.jwtSecret as string) as AccessClaims;
 
-    // Device tickets (helpers/sessionStore.js) are signed with this same
+    // Device tickets (helpers/sessionStore.ts) are signed with this same
     // secret, so without this check one would verify here and a scoped,
     // five-minute, one-action credential would become a full session. Any
     // token carrying a `purpose` belongs to some other flow, not this one.
@@ -67,7 +81,7 @@ async function resolveBearer(req) {
 
     const now = Date.now();
     const session = decoded.jti
-      ? pruneDeadSessions(user.sessions, now).find((row) => row.jti === decoded.jti)
+      ? pruneDeadSessions<RequestSession>(user.sessions, now).find((row) => row.jti === decoded.jti)
       : null;
 
     if (decoded.jti && !session) {
@@ -110,7 +124,7 @@ async function resolveBearer(req) {
       const lastSeen = new Date(session.lastSeenAt ?? 0).getTime();
       if (!Number.isFinite(lastSeen) || now - lastSeen > LAST_SEEN_THROTTLE_MS) {
         sessions
-          .touch(decoded.jti, now)
+          .touch(decoded.jti as string, now) // set: a session was found by it
           .catch((error) => console.error("Session lastSeenAt bump failed:", error));
       }
     }
@@ -129,7 +143,7 @@ async function resolveBearer(req) {
   }
 }
 
-export async function authenticateToken(req, res, next) {
+export async function authenticateToken(req: Request, res: Response, next: NextFunction) {
   const result = await resolveBearer(req);
   if (!result.ok) return res.status(result.status).json(result.body);
 
@@ -150,10 +164,10 @@ export async function authenticateToken(req, res, next) {
  * needs the user when there is one and must not 401 when there is not.
  *
  * Downstream handlers MUST therefore treat `req.user` as possibly null. They
- * decide access through config/entitlements.js, which takes `authenticated` as
+ * decide access through config/entitlements.ts, which takes `authenticated` as
  * an explicit argument for exactly this reason.
  */
-export async function optionalAuth(req, res, next) {
+export async function optionalAuth(req: Request, res: Response, next: NextFunction) {
   const result = await resolveBearer(req);
   req.user = result.ok ? result.user : null;
   req.session = result.ok ? result.session : null;

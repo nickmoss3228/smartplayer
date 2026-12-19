@@ -1,12 +1,13 @@
-// helpers/sessionStore.js
+// helpers/sessionStore.ts
 //
 // The document-mutating half of the session layer. All the decision logic is
-// pure and lives in config/sessions.js; this file is the part that touches a
+// pure and lives in config/sessions.ts; this file is the part that touches a
 // Mongoose document and mints JWTs, and is kept separate so the interesting
 // rules stay unit-testable without a database.
 
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
+import type { Request } from "express";
 import { config } from "../config/env.js";
 import {
   MAX_DEVICES,
@@ -15,6 +16,33 @@ import {
   pruneDeadSessions,
   recordNetwork,
 } from "../config/sessions.js";
+import type { UserDoc } from "../db/index.js";
+
+/** A session row as attachSession writes it onto user.sessions. */
+export interface SessionEntry {
+  jti: string;
+  deviceId: string;
+  deviceLabel: string | null;
+  ipPrefix: string | null;
+  createdAt: Date;
+  lastSeenAt: Date;
+}
+
+/** What the device picker shows: a session row minus its jti. */
+export interface PublicDevice {
+  deviceId: string;
+  label: string;
+  lastSeenAt: Date;
+  createdAt: Date;
+}
+
+export type AttachResult =
+  | { token: string; jti: string; atCapacity?: undefined }
+  | { atCapacity: true; devices: PublicDevice[]; token?: undefined };
+
+// env.ts only warns when JWT_SECRET is missing; jsonwebtoken itself then
+// throws on sign and fails every verify, which is the refusal we rely on.
+const jwtSecret = (): string => config.jwtSecret as string;
 
 // Access tokens keep the 7-day life they always had. Shortening them to force
 // faster revocation would be pointless work here: authenticateToken re-reads
@@ -30,7 +58,7 @@ const DEVICE_TICKET_TTL = "5m";
 const DEVICE_TICKET_PURPOSE = "device_select";
 
 /** The device this request claims to come from. Absent on old clients. */
-export function readDeviceId(req) {
+export function readDeviceId(req: Request): string | null {
   const raw = req.get("X-Device-Id");
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
@@ -41,7 +69,11 @@ export function readDeviceId(req) {
 }
 
 /** Everything about the caller the session layer records, in one place. */
-export function describeRequest(req) {
+export function describeRequest(req: Request): {
+  deviceId: string | null;
+  deviceLabel: string;
+  ipPrefix: string | null;
+} {
   return {
     deviceId: readDeviceId(req),
     deviceLabel: deviceLabel(req.get("User-Agent")),
@@ -50,7 +82,7 @@ export function describeRequest(req) {
 }
 
 /** Shape a session row for the client. Never leaks jti — that IS the token. */
-export function publicDevice(session) {
+export function publicDevice(session: SessionEntry): PublicDevice {
   return {
     deviceId: session.deviceId,
     label: session.deviceLabel ?? "Unknown device",
@@ -68,7 +100,11 @@ export function publicDevice(session) {
  *
  * Does NOT save. The caller saves, so a single login is one write.
  */
-export function attachSession(user, req, { now = Date.now() } = {}) {
+export function attachSession(
+  user: UserDoc,
+  req: Request,
+  { now = Date.now() }: { now?: number } = {},
+): AttachResult {
   const { deviceId, deviceLabel: label, ipPrefix: prefix } = describeRequest(req);
 
   // Sessions whose token has already expired can't be used by anyone, so they
@@ -81,7 +117,7 @@ export function attachSession(user, req, { now = Date.now() } = {}) {
   // fails to mark the path dirty — the write vanishes and the user is left
   // holding a token with no session row, i.e. signed out. Plain objects are
   // cast cleanly on assignment.
-  const live = pruneDeadSessions(user.sessions, now).map((session) => ({
+  const live: SessionEntry[] = pruneDeadSessions<SessionEntry>(user.sessions, now).map((session) => ({
     jti: session.jti,
     deviceId: session.deviceId,
     deviceLabel: session.deviceLabel,
@@ -141,8 +177,8 @@ export function attachSession(user, req, { now = Date.now() } = {}) {
   return { token: signAccessToken(user._id, jti), jti };
 }
 
-export function signAccessToken(userId, jti) {
-  return jwt.sign({ userId, jti }, config.jwtSecret, { expiresIn: TOKEN_TTL });
+export function signAccessToken(userId: string, jti: string): string {
+  return jwt.sign({ userId, jti }, jwtSecret(), { expiresIn: TOKEN_TTL });
 }
 
 /**
@@ -153,8 +189,8 @@ export function signAccessToken(userId, jti) {
  * for the password they just typed would be absurd. This ticket is scoped to
  * exactly one action and lasts five minutes.
  */
-export function signDeviceTicket(userId) {
-  return jwt.sign({ userId, purpose: DEVICE_TICKET_PURPOSE }, config.jwtSecret, {
+export function signDeviceTicket(userId: string): string {
+  return jwt.sign({ userId, purpose: DEVICE_TICKET_PURPOSE }, jwtSecret(), {
     expiresIn: DEVICE_TICKET_TTL,
   });
 }
@@ -168,9 +204,11 @@ export function signDeviceTicket(userId) {
  * credential into a full session. authenticateToken performs the mirror check
  * and refuses any token carrying a purpose.
  */
-export function verifyDeviceTicket(ticket) {
+export function verifyDeviceTicket(ticket: string): string | null {
   try {
-    const decoded = jwt.verify(ticket, config.jwtSecret);
+    // verify() can also return a bare string payload; reading .purpose off a
+    // string gives undefined, which is refused below just the same.
+    const decoded = jwt.verify(ticket, jwtSecret()) as { purpose?: unknown; userId?: string | null };
     if (decoded?.purpose !== DEVICE_TICKET_PURPOSE) return null;
     return decoded.userId ?? null;
   } catch {
