@@ -1,4 +1,4 @@
-// middleware/rateLimit.js
+// middleware/rateLimit.ts
 // Per-IP throttling for the endpoints an unauthenticated caller can hammer.
 //
 // Keying is by req.ip, which is only trustworthy because app.js sets
@@ -16,7 +16,8 @@
 //
 // Counters reset on deploy. Acceptable: an attacker can't trigger our deploys.
 
-import rateLimit from "express-rate-limit";
+import rateLimit, { type Options } from "express-rate-limit";
+import type { NextFunction, Request, Response } from "express";
 
 const MINUTE = 60 * 1000;
 
@@ -25,7 +26,8 @@ const MINUTE = 60 * 1000;
 // means every existing frontend catch block surfaces the throttle text with
 // no changes, and `code` gives the ones we do update something stable to
 // branch on for a localized message.
-const limitHandler = (label) => (req, res, _next, options) => {
+const limitHandler =
+  (label: string) => (req: Request, res: Response, _next: NextFunction, options: Options) => {
   const retryAfterSeconds = Math.ceil(options.windowMs / 1000);
   const text = "Too many requests. Please try again later.";
 
@@ -45,14 +47,14 @@ const limitHandler = (label) => (req, res, _next, options) => {
 // IGNORED when NODE_ENV=production, so a copied env file cannot switch off
 // brute-force protection on the live site. Read per request rather than at
 // import, so it never depends on the order dotenv and this module load in.
-const limitsDisabled = () =>
+const limitsDisabled = (): boolean =>
   process.env.RATE_LIMITS_DISABLED === "true" && process.env.NODE_ENV !== "production";
 
 if (limitsDisabled()) {
   console.warn("[ratelimit] RATE_LIMITS_DISABLED=true — every rate limiter is OFF");
 }
 
-const make = (label, windowMs, max, extra = {}) =>
+const make = (label: string, windowMs: number, max: number, extra: Partial<Options> = {}) =>
   rateLimit({
     windowMs,
     max,
@@ -108,7 +110,7 @@ export const evictLimiter = make("session-evict", 60 * MINUTE, 10);
 // keyGenerator can safely assume req.user because the limiter is mounted AFTER
 // authenticateToken in progress.routes.js. The req.ip fallback only fires if
 // that order is ever changed, and fails closed rather than throwing.
-const byUser = (req) => (req.user?._id ? `u:${req.user._id}` : `ip:${req.ip}`);
+const byUser = (req: Request): string => (req.user?._id ? `u:${req.user._id}` : `ip:${req.ip}`);
 
 // A repeat cycle is bounded by real audio playback — a segment has to actually
 // play through two or three times before this fires. 200/hour is far above any

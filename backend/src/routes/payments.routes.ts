@@ -1,4 +1,4 @@
-// routes/payments.routes.js
+// routes/payments.routes.ts
 //
 // Two routers, mounted very differently.
 //
@@ -11,6 +11,7 @@
 // handler can read :driver from the mount path.
 
 import { Router } from "express";
+import { authed } from "../helpers/authed.js";
 import { authenticateToken } from "../middleware/auth.js";
 import { orderLimiter } from "../middleware/rateLimit.js";
 import { asyncHandler } from "../helpers/asyncHandler.js";
@@ -29,9 +30,9 @@ const router = Router();
 // Public: the shop needs to know whether checkout is live before anyone logs in.
 router.get("/config", asyncHandler(getPaymentConfig));
 
-router.post("/orders", authenticateToken, orderLimiter, asyncHandler(createOrder));
-router.get("/orders", authenticateToken, asyncHandler(listOrders));
-router.get("/orders/:id", authenticateToken, asyncHandler(getOrder));
+router.post("/orders", authenticateToken, orderLimiter, asyncHandler(authed(createOrder)));
+router.get("/orders", authenticateToken, asyncHandler(authed(listOrders)));
+router.get("/orders/:id", authenticateToken, asyncHandler(authed(getOrder)));
 
 // The fake acquirer's hosted page, and its buttons.
 //

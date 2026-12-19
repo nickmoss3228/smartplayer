@@ -1,4 +1,4 @@
-// routes/story.routes.js
+// routes/story.routes.ts
 import { Router } from "express";
 import { adminAuth } from "../middleware/adminAuth.js";
 import { optionalAuth } from "../middleware/auth.js";

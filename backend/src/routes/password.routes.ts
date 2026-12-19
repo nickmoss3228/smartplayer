@@ -5,6 +5,7 @@ import {
   changePassword,
 } from "../controllers/password.controller.js";
 
+import { authed } from "../helpers/authed.js";
 import { authenticateToken } from "../middleware/auth.js";
 import {
   passwordResetLimiter,
@@ -20,6 +21,6 @@ router.post("/request-reset", passwordResetLimiter, requestPasswordReset);
 // user out of finishing their own reset.
 router.post("/reset", resetPassword);
 // The limiter keys by user, so it must come AFTER authenticateToken.
-router.post("/change-password", authenticateToken, passwordChangeLimiter, changePassword);
+router.post("/change-password", authenticateToken, passwordChangeLimiter, authed(changePassword));
 
 export default router;

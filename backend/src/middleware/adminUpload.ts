@@ -1,4 +1,4 @@
-// middleware/adminUpload.js
+// middleware/adminUpload.ts
 // Single-file multipart upload for the Story Builder admin endpoints. Memory
 // storage — files are audio clips (a few MB), fine to hold as a buffer for
 // the short time it takes to forward to Yandex Object Storage.
