@@ -17,6 +17,19 @@ import {
 } from "../config/onboarding.js";
 import type { AuthedRequest } from "../types/express.js";
 import type { UserEntitlement } from "../db/schema.js";
+import type { OnboardingState } from "../db/repos/users.repo.js";
+import type {
+  DeleteAccountResponse,
+  EntitlementRow,
+  EnglishLevel,
+  EntitlementsResponse,
+  ListeningExperience,
+  HeartbeatResponse,
+  OnboardingResponse,
+  PlayerPenguinLook,
+  ProfileResponse,
+  SearchPlayersResponse,
+} from "../api/user.js";
 
 /** One of req.user.entitlements, as db/userDoc.ts builds it. */
 type HeldEntitlement = Pick<UserEntitlement, "sku" | "grantedAt" | "expiresAt" | "source" | "paymentId">;
@@ -34,8 +47,8 @@ export async function getProfile(req: AuthedRequest, res: Response) {
       username: user.username,
       email: user.email,
       nickname: user.nickname ?? user.username,
-      passwordChangedAt: user.passwordChangedAt ?? null,
-    });
+      passwordChangedAt: (user.passwordChangedAt ?? null) as unknown as string | null,
+    } satisfies ProfileResponse);
   } catch (error) {
     console.error("Get profile error:", error);
     res.status(500).json({ message: "Server error" });
@@ -67,8 +80,8 @@ export async function updateProfile(req: AuthedRequest, res: Response) {
       username: user.username,
       email: user.email ?? undefined,
       nickname: user.nickname ?? user.username,
-      passwordChangedAt: user.passwordChangedAt ?? null,
-    });
+      passwordChangedAt: (user.passwordChangedAt ?? null) as unknown as string | null,
+    } satisfies ProfileResponse);
   } catch (error) {
     console.error("Update profile error:", error);
     res.status(500).json({ message: "Server error" });
@@ -86,15 +99,13 @@ function invalidAnswer(res: Response, field: string, allowed: readonly string[])
   });
 }
 
-const onboardingBody = (state: {
-  englishLevel?: unknown;
-  listeningExperience?: unknown;
-  onboardedAt?: unknown;
-}) => ({
+// The columns are CHECK-constrained to the contract's lists, hence the casts;
+// onboardedAt is a Date that goes out as its ISO string.
+const onboardingBody = (state: OnboardingState) => ({
   onboarding: {
-    englishLevel: state.englishLevel,
-    listeningExperience: state.listeningExperience,
-    onboardedAt: state.onboardedAt,
+    englishLevel: state.englishLevel as EnglishLevel | null,
+    listeningExperience: state.listeningExperience as ListeningExperience | null,
+    onboardedAt: state.onboardedAt as unknown as string | null,
   },
 });
 
@@ -122,7 +133,7 @@ export async function saveOnboarding(req: AuthedRequest, res: Response) {
       listeningExperience,
     });
     if (!state) return res.status(404).json({ message: "User not found" });
-    res.json(onboardingBody(state));
+    res.json(onboardingBody(state) satisfies OnboardingResponse);
   } catch (error) {
     console.error("Save onboarding error:", error);
     res.status(500).json({ message: "Server error" });
@@ -156,7 +167,7 @@ export async function completeOnboarding(req: AuthedRequest, res: Response) {
       listeningExperience,
     });
     if (!state) return res.status(404).json({ message: "User not found" });
-    res.json(onboardingBody(state));
+    res.json(onboardingBody(state) satisfies OnboardingResponse);
   } catch (error) {
     console.error("Complete onboarding error:", error);
     res.status(500).json({ message: "Server error" });
@@ -170,7 +181,7 @@ export async function restartOnboarding(req: AuthedRequest, res: Response) {
   try {
     const state = await usersRepo.restartOnboarding(req.user._id);
     if (!state) return res.status(404).json({ message: "User not found" });
-    res.json(onboardingBody(state));
+    res.json(onboardingBody(state) satisfies OnboardingResponse);
   } catch (error) {
     console.error("Restart onboarding error:", error);
     res.status(500).json({ message: "Server error" });
@@ -186,7 +197,7 @@ export async function heartbeat(req: AuthedRequest, res: Response) {
   try {
     await usersRepo.touchLastActive(req.user._id);
     await recordActivity(req.user._id, { heartbeats: 1 });
-    res.json({ ok: true });
+    res.json({ ok: true } satisfies HeartbeatResponse);
   } catch (error) {
     console.error("Heartbeat error:", error);
     res.status(500).json({ message: "Server error" });
@@ -202,7 +213,7 @@ export async function searchPlayers(req: AuthedRequest, res: Response) {
   try {
     // `?q=a&q=b` arrives as an array, and `?q[x]=1` as an object.
     const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-    if (q.length < SEARCH_MIN_LENGTH) return res.json({ players: [] });
+    if (q.length < SEARCH_MIN_LENGTH) return res.json({ players: [] } satisfies SearchPlayersResponse);
 
     const users = await userDocs.searchUserDocs(q, {
       excludeId: req.user._id,
@@ -218,10 +229,10 @@ export async function searchPlayers(req: AuthedRequest, res: Response) {
         username: user.username,
         nickname: user.nickname ?? user.username,
         character: user.character,
-        penguin: publicLook(wardrobes.get(user._id)),
+        penguin: publicLook(wardrobes.get(user._id)) as PlayerPenguinLook,
         online: now - new Date(user.lastActiveAt).getTime() < ONLINE_THRESHOLD_MS,
       })),
-    });
+    } satisfies SearchPlayersResponse);
   } catch (error) {
     console.error("Search players error:", error);
     res.status(500).json({ message: "Server error" });
@@ -243,9 +254,9 @@ export async function getEntitlements(req: AuthedRequest, res: Response) {
       // The raw rows, for anything that wants to show when a purchase was made.
       entitlements: rows.map((row) => ({
         sku: row.sku,
-        grantedAt: row.grantedAt,
-        expiresAt: row.expiresAt ?? null,
-        source: row.source,
+        grantedAt: row.grantedAt as unknown as string,
+        expiresAt: (row.expiresAt ?? null) as unknown as string | null,
+        source: row.source as EntitlementRow["source"],
       })),
       // The resolved answer — every paid story this account owns, with sets and
       // levels already expanded. This is what the UI actually gates on.
@@ -259,7 +270,7 @@ export async function getEntitlements(req: AuthedRequest, res: Response) {
       purchasableSkus: catalog.products
         .filter((p) => isPurchasable(p.sku, config.payments.purchasableSkus, catalog))
         .map((p) => p.sku),
-    });
+    } satisfies EntitlementsResponse);
   } catch (error) {
     console.error("Get entitlements error:", error);
     res.status(500).json({ message: "Server error" });
@@ -292,7 +303,7 @@ export async function deleteAccount(req: AuthedRequest, res: Response) {
       }
       throw error;
     }
-    res.json({ deleted: true });
+    res.json({ deleted: true } satisfies DeleteAccountResponse);
   } catch (error) {
     console.error("Delete account error:", error);
     res.status(500).json({ message: "Server error" });

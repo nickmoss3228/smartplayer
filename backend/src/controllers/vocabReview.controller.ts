@@ -20,6 +20,7 @@ import {
   creamForMastered,
   reviewOutcome,
 } from "../helpers/vocabReview.js";
+import type { VocabReviewResult, VocabReviewSession, VocabStagesResponse } from "../api/vocab.js";
 
 // GET /progress/vocab-review → { words: [{ word, stage }], due, mastered, nextDueAt }
 export async function getVocabReview(req: AuthedRequest, res: Response) {
@@ -35,7 +36,7 @@ export async function getVocabReview(req: AuthedRequest, res: Response) {
       due: summary.due,
       mastered: summary.mastered,
       nextDueAt: summary.nextDueAt ? summary.nextDueAt.toISOString() : null,
-    });
+    } satisfies VocabReviewSession);
   } catch (error) {
     console.error("Get vocab review error:", error);
     res.status(500).json({ message: "Server error" });
@@ -55,7 +56,7 @@ export async function getVocabStages(req: AuthedRequest, res: Response) {
         nextReviewAt: r.nextReviewAt ? r.nextReviewAt.toISOString() : null,
         due: r.nextReviewAt !== null && r.nextReviewAt.getTime() <= now,
       })),
-    });
+    } satisfies VocabStagesResponse);
   } catch (error) {
     console.error("Get vocab stages error:", error);
     res.status(500).json({ message: "Server error" });
@@ -122,7 +123,7 @@ export async function submitVocabReview(req: AuthedRequest, res: Response) {
       ...out,
       due: summary.due,
       nextDueAt: summary.nextDueAt ? summary.nextDueAt.toISOString() : null,
-    });
+    } satisfies VocabReviewResult);
   } catch (error) {
     console.error("Submit vocab review error:", error);
     res.status(500).json({ message: "Server error" });

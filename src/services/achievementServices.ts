@@ -2,17 +2,9 @@
 import axios from "axios";
 import { API_BASE } from "./apiClient";
 
-export interface AchievementsResponse {
-  achievements: Record<string, string | null>;
-  stats: {
-    listeningSeconds: number;
-    questionsAnswered: number;
-    currentStreak: number;
-    longestStreak: number;
-    uniqueStoriesCount: number;
-    wordsLearned: number;
-  };
-}
+import type { AchievementsResponse } from "@api/progress";
+
+export type { AchievementsResponse };
 
 export const fetchAchievements = async (
   token: string

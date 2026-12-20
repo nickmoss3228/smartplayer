@@ -1,22 +1,9 @@
 import axios from "axios";
+import type { GapFillItem } from "@api/vocab";
 import { API_BASE } from "./apiClient";
 
-/** One phrase of a part with a vocabulary word blanked out. Mirrors the backend's gap-fill items. */
-export interface GapFillItem {
-  n: number;
-  /** Seconds in the part's own audio. */
-  start: number;
-  /** null: to the end of the track. */
-  end: number | null;
-  before: string;
-  /** The missing text, as written in the phrase. */
-  answer: string;
-  after: string;
-  /** Russian translation of the phrase. */
-  meaning: string;
-  /** Four lowercase strings; the right one equals `answer.toLowerCase()`. */
-  options: string[];
-}
+// The item shape is the API contract's (backend/src/api/vocab.ts).
+export type { GapFillItem } from "@api/vocab";
 
 /**
  * The part's gap-fill items. A part that is not passed (403), a missing account

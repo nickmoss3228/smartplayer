@@ -1,7 +1,7 @@
 // services/profileService.ts
 import axios from "axios";
 import { UserProfile } from "../types/Dashboard";
-import type { PenguinLook } from "../config/wardrobeCatalog";
+import type { SearchPlayersResponse } from "@api/user";
 
 
 const authHeaders = (token: string) => ({
@@ -50,17 +50,8 @@ export const sendHeartbeat = async (token: string): Promise<void> => {
   });
 };
 
-export interface PlayerListItem {
-  id: string;
-  username: string;
-  nickname: string;
-  penguin: PenguinLook;
-  online: boolean;
-}
-
-interface SearchPlayersResponse {
-  players: PlayerListItem[];
-}
+// The search result is the API contract's (backend/src/api/user.ts).
+export type { PlayerListItem } from "@api/user";
 
 // Looks up a specific player by username/nickname (partial match) or exact
 // email — there's no endpoint to browse the full user roster.

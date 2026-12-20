@@ -62,7 +62,19 @@ import type { Access } from "../config/entitlements.js";
 import { getCatalog } from "../helpers/catalogStore.js";
 import { config } from "../config/env.js";
 import { advanceStreak, liveStreak } from "../helpers/moscowDay.js";
-import { PhraseRepeatBody, type PhraseRepeatResponse, type WalletResponse } from "../api/wallet.js";
+import { PhraseRepeatBody, type PhraseRepeatResponse, type RewardBonus, type WalletResponse } from "../api/wallet.js";
+import type { LearnedWordsResponse, VocabBookmarksResponse, VocabCompleteResponse, VocabLookupResponse } from "../api/vocab.js";
+import type {
+  AchievementsResponse,
+  CheckAnswerResponse,
+  CompleteLevelResponse,
+  DifficultyProgressResponse,
+  ListeningTimeResponse,
+  MigrateGuestResponse,
+  OverviewResponse,
+  QuizResponse,
+  StoryProgressResponse,
+} from "../api/progress.js";
 
 const difficulties: Difficulty[] = ["easy", "medium", "hard"];
 
@@ -85,15 +97,16 @@ export async function getProgress(req: AuthedRequest, res: Response) {
         currentLevel: 1,
         levelResults: {},
         totalLevels: 0,
-      });
+      } satisfies DifficultyProgressResponse);
     }
 
     res.json({
       completedLevels: progress.completedLevels,
       currentLevel: progress.currentLevel,
-      levelResults: await progressRepo.levelResultsMap(progress.id),
+      // completedAt is a Date here and an ISO string once res.json has run
+      levelResults: (await progressRepo.levelResultsMap(progress.id)) as unknown as DifficultyProgressResponse["levelResults"],
       totalLevels: progress.completedLevels.length,
-    });
+    } satisfies DifficultyProgressResponse);
   } catch (error) {
     console.error("Get progress error:", error);
     res.status(500).json({ message: "Server error" });
@@ -122,7 +135,7 @@ export async function getStoryProgress(req: AuthedRequest, res: Response) {
         completedParts: [],
         currentPart: 1,
         totalParts: storyMeta.totalParts,
-      });
+      } satisfies StoryProgressResponse);
     }
 
     res.json({
@@ -131,7 +144,7 @@ export async function getStoryProgress(req: AuthedRequest, res: Response) {
       completedParts: doc.completedParts,
       currentPart: doc.currentPart,
       totalParts: storyMeta.totalParts,
-    });
+    } satisfies StoryProgressResponse);
   } catch (error) {
     console.error("Get story progress error:", error);
     res.status(500).json({ message: "Server error" });
@@ -229,7 +242,7 @@ export async function getQuiz(req: Request, res: Response) {
     if (!questions)
       return res.status(404).json({ message: "No quiz available for this part" });
 
-    res.json({ questions });
+    res.json({ questions } satisfies QuizResponse);
   } catch (error) {
     console.error("Get quiz error:", error);
     res.status(500).json({ message: "Server error" });
@@ -264,7 +277,7 @@ export async function checkQuizAnswer(req: Request, res: Response) {
       return res.status(400).json({ message: "Invalid question for this part" });
 
     const correctOption = answerKey[questionIndex];
-    res.json({ correct: selectedOption === correctOption, correctOption });
+    res.json({ correct: selectedOption === correctOption, correctOption: correctOption! } satisfies CheckAnswerResponse);
   } catch (error) {
     console.error("Check quiz answer error:", error);
     res.status(500).json({ message: "Server error" });
@@ -358,7 +371,7 @@ export async function completeLevel(req: AuthedRequest, res: Response) {
         const milk = firstPass ? QUIZ_PASS_BITAWARD + extraAward : 0;
         const wallet = milk || creamTotal ? await awardCurrency(userId, { bitAward: milk, cream: creamTotal }, tx) : null;
         const bonus = extraAward
-          ? { kind: "surprise", currency: "bitAward", amount: extraAward }
+          ? { kind: "surprise" as const, currency: "bitAward" as const, amount: extraAward }
           : null;
         return { wallet, user, streak, bonus, cream: creamTotal ? cream : null };
       },
@@ -403,7 +416,7 @@ export async function completeLevel(req: AuthedRequest, res: Response) {
       bonus,
       // cream paid by this pass: { storyFinished, streakWeek }, or null
       cream,
-    });
+    } satisfies CompleteLevelResponse);
   } catch (error) {
     console.error("Complete level error:", error);
     res.status(500).json({ message: "Server error" });
@@ -518,7 +531,7 @@ export async function migrateGuestProgress(req: AuthedRequest, res: Response) {
       wordsLearned,
     });
 
-    res.json({ migrated: true });
+    res.json({ migrated: true } satisfies MigrateGuestResponse);
   } catch (error) {
     console.error("Migrate guest progress error:", error);
     res.status(500).json({ message: "Server error" });
@@ -554,7 +567,7 @@ export async function syncListeningTime(req: AuthedRequest, res: Response) {
 
     if (claimed <= (before.totalListeningSeconds ?? 0)) {
       // Nothing to update, but still return current value so frontend is in sync
-      return res.json({ totalListeningSeconds: before.totalListeningSeconds });
+      return res.json({ totalListeningSeconds: before.totalListeningSeconds } satisfies ListeningTimeResponse);
     }
 
     // Only ever increases — enforced inside the UPDATE, not by the check above.
@@ -579,7 +592,7 @@ export async function syncListeningTime(req: AuthedRequest, res: Response) {
       uniqueStoriesCount,
     });
 
-    res.json({ totalListeningSeconds: stored });
+    res.json({ totalListeningSeconds: stored! } satisfies ListeningTimeResponse);
   } catch (error) {
     console.error("Sync listening time error:", error);
     res.status(500).json({ message: "Server error" });
@@ -613,7 +626,7 @@ export async function getAchievements(req: AuthedRequest, res: Response) {
         uniqueStoriesCount,
         wordsLearned,
       },
-    });
+    } satisfies AchievementsResponse);
   } catch (error) {
     console.error("Get achievements error:", error);
     res.status(500).json({ message: "Server error" });
@@ -626,7 +639,7 @@ export async function getAchievements(req: AuthedRequest, res: Response) {
 
 export async function getLearnedWords(req: AuthedRequest, res: Response) {
   try {
-    res.json({ learnedWords: await progressRepo.learnedWords(req.user._id) });
+    res.json({ learnedWords: await progressRepo.learnedWords(req.user._id) } satisfies LearnedWordsResponse);
   } catch (error) {
     console.error("Get learned words error:", error);
     res.status(500).json({ message: "Server error" });
@@ -656,7 +669,7 @@ function normalizeVocabKeys(values: unknown[]): string[] {
 // GET /progress/vocab-bookmarks → { bookmarks: string[] }, newest first
 export async function getVocabBookmarks(req: AuthedRequest, res: Response) {
   try {
-    res.json({ bookmarks: await progressRepo.vocabBookmarks(req.user._id) });
+    res.json({ bookmarks: await progressRepo.vocabBookmarks(req.user._id) } satisfies VocabBookmarksResponse);
   } catch (error) {
     console.error("Get vocab bookmarks error:", error);
     res.status(500).json({ message: "Server error" });
@@ -685,7 +698,7 @@ export async function setVocabBookmark(req: AuthedRequest, res: Response) {
     } else {
       await progressRepo.removeVocabBookmark(userId, word);
     }
-    res.json({ bookmarks: await progressRepo.vocabBookmarks(userId) });
+    res.json({ bookmarks: await progressRepo.vocabBookmarks(userId) } satisfies VocabBookmarksResponse);
   } catch (error) {
     console.error("Set vocab bookmark error:", error);
     res.status(500).json({ message: "Server error" });
@@ -750,7 +763,7 @@ export async function lookupVocab(req: Request, res: Response) {
     const places = await storiesRepo.vocabPlaces(normalizeVocabKeys(keys));
     const visible = await placesOpenTo(places, req.user ?? null);
 
-    res.json({ places: visible });
+    res.json({ places: visible } satisfies VocabLookupResponse);
   } catch (error) {
     console.error("Vocab lookup error:", error);
     res.status(500).json({ message: "Server error" });
@@ -821,7 +834,7 @@ export async function completeVocabQuiz(req: AuthedRequest, res: Response) {
         progressRepo.learnedWords(userId),
         walletRepo.get(userId),
       ]);
-      return res.json({ learnedWords, wallet, bonus: null });
+      return res.json({ learnedWords, wallet, bonus: null } satisfies VocabCompleteResponse);
     }
 
     // The merge and the payout are one transaction, and the payout is sized by
@@ -863,7 +876,7 @@ export async function completeVocabQuiz(req: AuthedRequest, res: Response) {
     const learnedWords = await progressRepo.learnedWords(userId);
     await updateAchievements(userId, { wordsLearned: learnedWords.length });
 
-    res.json({ learnedWords, wallet, bonus });
+    res.json({ learnedWords, wallet, bonus: bonus as RewardBonus | null } satisfies VocabCompleteResponse);
   } catch (error) {
     console.error("Complete vocab quiz error:", error);
     res.status(500).json({ message: "Server error" });
@@ -1282,7 +1295,7 @@ export async function getOverview(req: AuthedRequest, res: Response) {
     // One read for every difficulty, rather than one per difficulty.
     const allStoryDocs = await progressRepo.allStoryProgressFor(userId);
 
-    const overview: Record<string, unknown> = {};
+    const overview = {} as OverviewResponse;
 
     for (const difficulty of difficulties) {
       const stories = await getAllStoryMeta(difficulty);
@@ -1321,7 +1334,7 @@ export async function getOverview(req: AuthedRequest, res: Response) {
       };
     }
 
-    res.json(overview);
+    res.json(overview satisfies OverviewResponse);
   } catch (error) {
     console.error("Get overview error:", error);
     res.status(500).json({ message: "Server error" });

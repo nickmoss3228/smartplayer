@@ -3,15 +3,12 @@
 // The /welcome flow's two endpoints. Through `api`, so the bearer token and the
 // dead-session sign-out are handled the same way as everywhere else.
 import { api } from "./apiClient";
+import type { OnboardingState } from "@api/user";
 import type { OverviewData } from "../types/Dashboard";
 import type { EnglishLevel, ListeningExperience } from "../modules/onboarding/onboardingOptions";
 
-export interface OnboardingState {
-  englishLevel: EnglishLevel | null;
-  listeningExperience: ListeningExperience | null;
-  /** ISO time the flow was finished; null while it is not. */
-  onboardedAt: string | null;
-}
+// The state is the API contract's (backend/src/api/user.ts).
+export type { OnboardingState } from "@api/user";
 
 /** Save whichever answers were given; the flow stays unfinished. */
 export const saveOnboardingAnswers = async (answers: {

@@ -15,9 +15,11 @@ import { db, penguin, wallet as walletRepo } from "../db/index.js";
 import type { Tx } from "../db/index.js";
 import type { UserPenguin } from "../db/schema.js";
 import { DEFAULT_PENGUIN_LOOK, getWardrobeItem, lookProblem, normalizeLook } from "../config/wardrobeCatalog.js";
+import type { PenguinResponse, PenguinState } from "../api/penguin.js";
 
 function serialize(row: Pick<UserPenguin, "look" | "ownedItemIds">) {
-  return { look: normalizeLook(row.look, row.ownedItemIds), ownedItemIds: row.ownedItemIds };
+  // colour is never empty (normalizeLook falls back to the default), though the catalog's type allows null
+  return { look: normalizeLook(row.look, row.ownedItemIds), ownedItemIds: row.ownedItemIds } as PenguinState;
 }
 
 /** The look to show for a learner, from their stored row (or none yet). */
@@ -37,7 +39,7 @@ export async function getPenguin(req: AuthedRequest, res: Response) {
     const out = await db().transaction(async (tx) => {
       const o = await open(req.user._id, tx);
       if (!o) return { status: 404, body: { message: "User not found" } };
-      return { status: 200, body: { penguin: serialize(o.row), wallet: o.wallet } };
+      return { status: 200, body: { penguin: serialize(o.row), wallet: o.wallet } satisfies PenguinResponse };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -64,7 +66,7 @@ export async function buyWardrobeItem(req: AuthedRequest, res: Response) {
       const ownedItemIds = [...o.row.ownedItemIds, item.id];
       const look = wear === false ? normalizeLook(o.row.look, ownedItemIds) : { ...normalizeLook(o.row.look, ownedItemIds), [item.slot]: item.id };
       await penguin.save(userId, { ownedItemIds, look: look as UserPenguin["look"] }, tx);
-      return { status: 200, body: { penguin: serialize({ look: look as UserPenguin["look"], ownedItemIds }), wallet } };
+      return { status: 200, body: { penguin: serialize({ look: look as UserPenguin["look"], ownedItemIds }), wallet } satisfies PenguinResponse };
     });
     res.status(out.status).json(out.body);
   } catch (error) {
@@ -84,7 +86,7 @@ export async function setPenguinLook(req: AuthedRequest, res: Response) {
       const checked = lookProblem(req.body?.look, o.row.ownedItemIds);
       if (typeof checked === "string") return { status: 400, body: { message: checked } };
       await penguin.save(userId, { look: checked.look as UserPenguin["look"] }, tx);
-      return { status: 200, body: { penguin: serialize({ look: checked.look as UserPenguin["look"], ownedItemIds: o.row.ownedItemIds }), wallet: o.wallet } };
+      return { status: 200, body: { penguin: serialize({ look: checked.look as UserPenguin["look"], ownedItemIds: o.row.ownedItemIds }), wallet: o.wallet } satisfies PenguinResponse };
     });
     res.status(out.status).json(out.body);
   } catch (error) {

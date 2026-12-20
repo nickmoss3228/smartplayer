@@ -83,7 +83,10 @@ export function useLeoPart1Loader(): LandingData {
           const key = wordKey(w);
           if (seen.has(key)) continue;
           seen.add(key);
-          words.push({ key, word: w.word, audioKey: w.audioKey, audioUrl: w.audioUrl, phrasal });
+          // The API contract allows a word or a quiz clip without audio (null). The
+          // landing only ever loads Leo's part 1, whose clips are all there, so it
+          // takes them as strings; a story with gaps would need handling here first.
+          words.push({ key, word: w.word, audioKey: w.audioKey, audioUrl: w.audioUrl as string, phrasal });
         }
       }
       // Never shorter than the phrases: the intro's stored length can be stale
@@ -99,7 +102,7 @@ export function useLeoPart1Loader(): LandingData {
         panelQuiz: part.panelQuiz ?? null,
         words,
         shape: part.textShape ?? null,
-        quiz: part.quiz.map((q) => ({ question: q.question, options: q.options, referenceTime: q.referenceTime, audio: q.audio })),
+        quiz: part.quiz.map((q) => ({ question: q.question, options: q.options, referenceTime: q.referenceTime, audio: q.audio as QuizQuestion['audio'] })),
       };
       audio = createLandingAudio(leo.audioUrl, durationGuess);
       // For the scripted browser checks (dev builds only).
