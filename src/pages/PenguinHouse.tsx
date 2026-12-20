@@ -18,7 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { IoArrowBack, IoClose, IoHeadsetOutline } from 'react-icons/io5';
+import { IoArrowBack, IoChevronDown, IoClose, IoHeadsetOutline } from 'react-icons/io5';
 import { MilkIcon } from '../components/ui/MilkIcon';
 import { CHURN_COST, CURRENCIES, ICE_CREAM, ICE_CREAM_META, SHELF_LIFE_DAYS } from '../config/currencies';
 import type { StaleSoon } from '../types/Wallet';
@@ -97,6 +97,8 @@ const PenguinHouse = () => {
   // the kitchen: churn cream, make an ice cream. One request at a time.
   const [busy, setBusy] = useState(false);
   const [kitchenError, setKitchenError] = useState(false);
+  // the kitchen panel is closed until the balances are tapped
+  const [kitchenOpen, setKitchenOpen] = useState(false);
   const runKitchen = useCallback(
     async (call: () => Promise<HouseResponse>, celebrate: boolean) => {
       setBusy(true);
@@ -187,21 +189,33 @@ const PenguinHouse = () => {
         </h1>
         {house && (
           <div className="ml-auto flex flex-col items-end gap-1.5">
-          <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setKitchenOpen((v) => !v)}
+            aria-expanded={kitchenOpen}
+            aria-controls="house-kitchen"
+            title={t('house.kitchen.open')}
+            className="flex cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent p-0"
+          >
             {CURRENCIES.map((c) => (
               <span
                 key={c.key}
-                title={t(c.labelKey)}
                 className="flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1.5 text-[14px] font-semibold text-ink shadow-sm backdrop-blur sm:px-3"
               >
                 {c.key === 'bitAward' ? <MilkIcon size={18} className="text-[#3b82b8]" /> : <c.icon size={18} className={c.textClasses} />}
                 {balances[c.key] ?? 0}
+                <span className="sr-only">{t(c.labelKey)}</span>
               </span>
             ))}
-          </div>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm backdrop-blur" aria-hidden="true">
+              <IoChevronDown size={16} className={`transition-transform ${kitchenOpen ? 'rotate-180' : ''}`} />
+            </span>
+            <span className="sr-only">{t('house.kitchen.open')}</span>
+          </button>
 
-          {/* the kitchen */}
-          <div className="flex w-[min(19rem,calc(100vw-5rem))] flex-col gap-2 rounded-card bg-white/90 p-2.5 text-ink shadow-sm backdrop-blur">
+          {/* the kitchen: opens from the balances */}
+          {kitchenOpen && (
+          <div id="house-kitchen" className="flex w-[min(19rem,calc(100vw-5rem))] flex-col gap-2 rounded-card bg-white/90 p-2.5 text-ink shadow-sm backdrop-blur">
             <div className="flex gap-2">
               <button
                 type="button"
@@ -240,6 +254,7 @@ const PenguinHouse = () => {
               </ul>
             )}
           </div>
+          )}
           </div>
         )}
       </div>

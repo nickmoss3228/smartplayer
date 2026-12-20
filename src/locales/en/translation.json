@@ -2725,7 +2725,12 @@
     }
   },
   "house": {
+    "loading": {
+      "title": "Getting the house ready…",
+      "text": "The penguin is tidying up. Almost there."
+    },
     "kitchen": {
+      "open": "Kitchen: churn cream, make ice cream",
       "churn": "Churn cream",
       "churnHint": "{{milk}} glasses of milk make a bottle of cream, which keeps for {{days}} days",
       "iceCream": "Ice cream",
