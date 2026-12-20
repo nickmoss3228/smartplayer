@@ -2771,6 +2771,10 @@
     "card": {
       "title": "Penguin's house",
       "enter": "Open the penguin's house",
+      "goInside": "Go inside",
+      "dress": "Dress up",
+      "week_one": "Milk for {{count}} day of 7",
+      "week_other": "Milk for {{count}} days of 7",
       "milk_one": "{{count}} glass of milk",
       "milk_other": "{{count}} glasses of milk",
       "days_one": "enough for {{count}} day",

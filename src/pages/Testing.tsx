@@ -94,7 +94,7 @@ const Testing = () => {
       <div className="mx-auto flex max-w-4xl flex-col gap-3.5">
         <div className="flex items-center justify-between gap-3">
           <h1 className="m-0 text-[28px] font-black tracking-[-0.02em] sm:text-[34px]">{t('testing.main.title')}</h1>
-          <GuideButton onClick={guide.show} label={t('guide.testing.again')} />
+          {(!guide.seen || guide.open) && <GuideButton onClick={guide.show} label={t('guide.testing.again')} />}
         </div>
 
         {overview?.openAttempt && (

@@ -11,7 +11,9 @@
 // - hungry: he sits down and cries, or waddles right up to the glass and
 //   pleads with big eyes, then goes back;
 // - calm (his house didn't load): smiling, a wave now and then.
-// He stands in the middle of the card. A tap on him gets a reaction and a line.
+// He stands full height on the hub's stage (PenguinHouseCard), a little left of
+// the middle, with his speech bubble beside his head. A tap on him gets a
+// reaction and a line.
 //
 // He sits above the card's stretched link, so tapping him does not open the
 // house; tapping anywhere else on the card still does.
@@ -62,10 +64,18 @@ function writeSeen(userId?: string) {
 
 const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
-/** His size where he stands: at most 118px wide, less on a short card (his box is 9/7 as tall as it is wide). */
-const SIZE = 'min(118px, 46cqh)';
+/**
+ * His size where he stands: as big as the stage lets him, between the title at
+ * the top and the milk and buttons at the bottom (his box is 9/7 as tall as it
+ * is wide), never wider than 260px or two thirds of the card.
+ */
+const SIZE = 'min(260px, 66cqw, calc((100cqh - 196px) * 7 / 9))';
+/** Where his feet are: just above the milk row and the buttons. */
+const FLOOR = '104px';
+/** Where he stands across the card: a little left, so the bubble fits at his right. */
+const HOME_X = '42%';
 
-export default function HomePenguin({ mood, lifted = false, name, userId }: { mood: Mood; lifted?: boolean; name?: string; userId?: string }) {
+export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?: string; userId?: string }) {
   const { t } = useTranslation();
   const { look } = usePenguin();
   const hungry = mood === 'hungry';
@@ -167,8 +177,6 @@ export default function HomePenguin({ mood, lifted = false, name, userId }: { mo
 
   const close = spot.at === 'close';
   const ease = `${spot.ms}ms ease-in-out`;
-  // where his feet are: on the floor, or a little higher when the card's button sits under them
-  const floor = lifted ? '52px' : '5cqh';
   return (
     // a size container: up close he is sized by the card's height (cqh), whatever the card's shape
     <div
@@ -180,12 +188,11 @@ export default function HomePenguin({ mood, lifted = false, name, userId }: { mo
       <div
         className="absolute"
         style={{
-          // home: standing on the floor in the middle of the card; close: right up at the glass,
-          // big and sharp (the canvas really grows), his eyes in the middle of the card, the rest
-          // of him below its edge
-          width: close ? '108cqh' : SIZE,
-          left: '50%',
-          bottom: close ? '-58cqh' : floor,
+          // home: standing on the stage's floor; close: right up at the glass, big and sharp (the
+          // canvas really grows), his eyes in the middle of the card, the rest of him below its edge
+          width: close ? 'min(108cqh, 150cqw)' : SIZE,
+          left: close ? '50%' : HOME_X,
+          bottom: close ? '-58cqh' : FLOOR,
           transform: 'translateX(-50%)',
           transition: `width ${ease}, left ${ease}, bottom ${ease}`,
         }}
@@ -201,10 +208,10 @@ export default function HomePenguin({ mood, lifted = false, name, userId }: { mo
       </div>
       <div
         aria-hidden="true"
-        // just over his head where he stands (his box is 9/7 as tall as it is wide)
-        style={{ bottom: `calc(${floor} + ${SIZE} * 9 / 7 - 6px)` }}
-        className={`absolute left-1/2 w-max max-w-[180px] -translate-x-1/2 rounded-[16px] rounded-bl-[5px] border border-line bg-white px-3 py-2
-          text-[13px] font-semibold leading-snug text-ink shadow-sm transition-all duration-300
+        // over his right shoulder, clear of his face (his box is 9/7 as tall as it is wide), the tail toward him
+        style={{ bottom: `calc(${FLOOR} + ${SIZE} * 9 / 7 * 0.84)` }}
+        className={`absolute right-3 w-max max-w-[min(180px,46%)] rounded-[18px] rounded-bl-[6px] bg-white px-3.5 py-2.5
+          text-[14px] font-bold leading-snug text-ink shadow-[0_6px_18px_rgba(0,0,0,0.25)] transition-all duration-300
           ${bubble && !close ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'}`}
       >
         {bubble ?? ' '}

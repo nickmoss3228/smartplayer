@@ -7,9 +7,9 @@ import * as THREE from 'three';
  * tree, shadows only from the big things, matte walls with simpler shading,
  * coarser tiny spheres.
  *
- * Switch with `?quality=light` or `?quality=high` on any room page; the
- * choice is remembered on the device, so a phone can be set once and then
- * used on /house. `?fps` (or `?fps=0` to hide) shows a frame-rate meter.
+ * Phones start on "light", other devices on "high". Switch with
+ * `?quality=light` or `?quality=high` on any room page; the choice is
+ * remembered on the device, so a phone can be set once and then used on /house. `?fps` (or `?fps=0` to hide) shows a frame-rate meter.
  */
 
 export type RoomQuality = 'high' | 'light';
@@ -32,7 +32,21 @@ function remembered(name: string, key: string): string | null {
   }
 }
 
-export const QUALITY: RoomQuality = remembered('quality', QUALITY_KEY) === 'light' ? 'light' : 'high';
+/**
+ * A phone: a touch screen whose short side is phone-sized. Phones get "light" unless a quality
+ * was chosen: an iPhone 12 at "high" stuttered and froze, worst on low battery (Low Power Mode
+ * caps the frame rate and the GPU).
+ */
+function isPhone(): boolean {
+  try {
+    return Boolean(window.matchMedia?.('(pointer: coarse)').matches) && Math.min(window.screen.width, window.screen.height) < 600;
+  } catch {
+    return false;
+  }
+}
+
+const chosen = remembered('quality', QUALITY_KEY);
+export const QUALITY: RoomQuality = chosen === 'light' || (chosen !== 'high' && isPhone()) ? 'light' : 'high';
 const HQ = QUALITY === 'high';
 
 /**

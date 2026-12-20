@@ -903,7 +903,7 @@ const Player = React.memo(() => {
                   )}
                 </button>
               )}
-              {playerVisible && (
+              {playerVisible && (!guide.seen || guide.open) && (
                 // Smaller than on the other pages: the header is a toolbar here.
                 <span className="grid h-10 w-10 place-items-center">
                   <span className="scale-[0.8]">
