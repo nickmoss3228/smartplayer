@@ -20,6 +20,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IoArrowBack, IoChevronDown, IoClose, IoHeadsetOutline } from 'react-icons/io5';
 import { MilkIcon } from '../components/ui/MilkIcon';
+import { LuChefHat } from 'react-icons/lu';
 import { CHURN_COST, CURRENCIES, ICE_CREAM, ICE_CREAM_META, SHELF_LIFE_DAYS } from '../config/currencies';
 import type { StaleSoon } from '../types/Wallet';
 import { useWallet } from '../context/WalletContext';
@@ -207,15 +208,21 @@ const PenguinHouse = () => {
                 <span className="sr-only">{t(c.labelKey)}</span>
               </span>
             ))}
-            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm backdrop-blur" aria-hidden="true">
-              <IoChevronDown size={16} className={`transition-transform ${kitchenOpen ? 'rotate-180' : ''}`} />
+            {/* a real, labelled button: the counts alone did not read as one */}
+            <span
+              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-[14px] font-extrabold shadow-sm ${
+                kitchenOpen ? 'bg-white text-ink ring-2 ring-ink' : 'bg-ink text-white'
+              }`}
+            >
+              <LuChefHat size={17} aria-hidden="true" />
+              {t('house.kitchen.button')}
+              <IoChevronDown size={15} aria-hidden="true" className={`transition-transform ${kitchenOpen ? 'rotate-180' : ''}`} />
             </span>
-            <span className="sr-only">{t('house.kitchen.open')}</span>
           </button>
 
           {/* the kitchen: opens from the balances */}
           {kitchenOpen && (
-          <div id="house-kitchen" className="flex w-[min(19rem,calc(100vw-5rem))] flex-col gap-2 rounded-card bg-white/90 p-2.5 text-ink shadow-sm backdrop-blur">
+          <div id="house-kitchen" className="flex w-[min(19rem,calc(100vw-6.5rem))] flex-col gap-2 rounded-card bg-white/90 p-2.5 text-ink shadow-sm backdrop-blur">
             <div className="flex gap-2">
               <button
                 type="button"
