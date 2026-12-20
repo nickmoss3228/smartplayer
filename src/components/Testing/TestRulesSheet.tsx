@@ -21,8 +21,6 @@ import {
   IoRibbonOutline,
 } from 'react-icons/io5';
 import Sheet from '../Sheet/Sheet';
-import { buttonPrimary, buttonSecondary } from '../ui/buttonStyles';
-import { themes } from '../../modules/levelprogress/themes.levelprogress';
 import { saveLastLevel } from '../../services/lastLevel';
 import { TEST_LEVELS, TESTS_OPEN, formatRange, type CefrLevel } from '../../modules/testing/testLevels';
 import { startTestAttempt, TestingRefusal, type LevelStanding } from '../../services/testingServices';
@@ -83,20 +81,6 @@ const TestRulesSheet = ({ level: id, onClose, standing }: TestRulesSheetProps) =
   const note = TESTS_OPEN ? refusalNote() : null;
   const tasks = level.tasks.map((k) => t(`testing.tasks.${k}`)).join(', ');
 
-  const facts: { label: string; value: string }[] = [
-    { label: t('testing.rules.facts.audios'), value: formatRange(level.audios, locale) },
-    { label: t('testing.rules.facts.plays'), value: t('testing.rules.facts.playsValue', { count: level.plays }) },
-    {
-      label: t('testing.rules.facts.audioLength'),
-      value: t('testing.rules.facts.minutes', { range: formatRange(level.audioMinutes, locale) }),
-    },
-    {
-      label: t('testing.rules.facts.total'),
-      value: t('testing.rules.facts.about', { count: level.totalMinutes }),
-    },
-    { label: t('testing.rules.facts.pass'), value: `${level.passPercent}%` },
-  ];
-
   const rules: { Icon: IconType; title: string; body: string }[] = [
     { Icon: IoEarOutline, title: t('testing.rules.ears.title'), body: t('testing.rules.ears.body') },
     {
@@ -113,96 +97,138 @@ const TestRulesSheet = ({ level: id, onClose, standing }: TestRulesSheetProps) =
     },
   ];
 
+  // The four numbers that matter before starting, big.
+  const facts: { value: string; label: string }[] = [
+    { value: t('testing.sheet.minutes', { count: level.totalMinutes }), label: t('testing.sheet.minutesLabel') },
+    {
+      value: formatRange(level.audios, locale),
+      label: t('testing.sheet.audiosLabel', { range: formatRange(level.audioMinutes, locale) }),
+    },
+    { value: t('testing.sheet.plays', { count: level.plays }), label: t('testing.sheet.playsLabel') },
+    { value: `${level.passPercent}%`, label: t('testing.sheet.passLabel') },
+  ];
+
+  // The last try and the best, against the pass mark, as bars.
+  const tries: { key: string; percent: number; label: string; target?: boolean }[] = [];
+  if (TESTS_OPEN && standing?.last) {
+    tries.push({
+      key: 'last',
+      percent: standing.last.percent,
+      label: t('testing.sheet.last', {
+        date: new Date(standing.last.submittedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
+        percent: standing.last.percent,
+      }),
+    });
+  }
+  if (TESTS_OPEN && standing?.bestPercent != null && standing.attempts > 1) {
+    tries.push({ key: 'best', percent: standing.bestPercent, label: t('testing.sheet.best', { percent: standing.bestPercent }) });
+  }
+  if (tries.length) tries.push({ key: 'goal', percent: level.passPercent, label: t('testing.sheet.goal', { percent: level.passPercent }), target: true });
+
   return (
-    <Sheet onClose={onClose} labelledBy="test-rules-title" widthClass="max-w-lg">
-      <div className="p-5 flex items-center justify-between gap-3 flex-shrink-0 border-b border-line">
-        <div className="flex items-center gap-3 min-w-0">
-          <span
-            className="flex-none w-12 h-12 rounded-full bg-white border-2 flex items-center justify-center
-              text-lg font-extrabold text-ink"
-            style={{ borderColor: themes[level.shelf].accent }}
-          >
-            {level.id}
-          </span>
-          <div className="min-w-0">
-            <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">
-              {t('testing.rules.eyebrow')}
-            </p>
-            <h2 id="test-rules-title" className="m-0 text-lg font-bold text-ink truncate">
-              {t('testing.rules.title', { level: level.id, name: t(`testing.levels.${level.id}.name`) })}
-            </h2>
-          </div>
+    <Sheet
+      onClose={onClose}
+      labelledBy="test-rules-title"
+      widthClass="max-w-lg"
+      panelClass="bg-white rounded-t-[24px] sm:rounded-[24px] border-t-[3px] sm:border-[3px] border-ink max-h-[90vh] sm:max-h-[86vh] overflow-hidden"
+    >
+      <div className="relative flex flex-shrink-0 items-center gap-3.5 bg-ink px-4 py-[18px] text-white">
+        <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,.16)_1px,transparent_1.4px)] bg-[length:6px_6px]" aria-hidden="true" />
+        <span className="relative flex h-[72px] w-[72px] flex-none items-center justify-center rounded-[16px] bg-white text-[30px] font-black text-ink">
+          {level.id}
+        </span>
+        <div className="relative min-w-0 flex-1">
+          <h2 id="test-rules-title" className="m-0 text-[22px] font-black leading-tight">
+            {t(`testing.levels.${level.id}.name`)}
+          </h2>
+          <p className="m-0 mt-0.5 text-[13px] leading-snug text-white/80">{t(`testing.levels.${level.id}.about`)}</p>
         </div>
         <button
           type="button"
           onClick={onClose}
           aria-label={t('testing.rules.close')}
-          className="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full bg-black/[0.04]
-            hover:bg-black/10 transition-colors cursor-pointer border-0
-            focus-visible:outline-2 focus-visible:outline-signal"
+          className="relative -mr-2 -mt-2 flex h-11 w-11 flex-none cursor-pointer items-center justify-center self-start rounded-full border-0 bg-transparent text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
         >
-          <IoClose size={18} className="text-dim" />
+          <IoClose size={22} aria-hidden="true" />
         </button>
       </div>
 
-      <div className="overflow-y-auto flex-1 p-5">
-        <p className="m-0 text-[15px] leading-relaxed text-ink">{t(`testing.levels.${level.id}.about`)}</p>
+      <div className="flex-1 overflow-y-auto">
+        <dl className="m-0 grid grid-cols-2 gap-2 p-4">
+          {facts.map((f) => (
+            <div key={f.label} className="rounded-[14px] border-2 border-ink px-3 py-2.5">
+              <dd className="m-0 text-[22px] font-black tabular-nums text-ink">{f.value}</dd>
+              <dt className="text-[12px] text-[#444]">{f.label}</dt>
+            </div>
+          ))}
+        </dl>
+
+        <div className="px-4">
+          <p className="m-0 mb-1.5 text-[13px] font-extrabold text-ink">{t('testing.sheet.tasks')}</p>
+          <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            {level.tasks.map((k) => (
+              <li key={k} className="rounded-full border-2 border-ink px-2.5 py-1.5 text-[13px] font-bold text-ink first-letter:uppercase">
+                {t(`testing.tasks.${k}`)}
+              </li>
+            ))}
+          </ul>
+        </div>
 
         {TESTS_OPEN && standing?.certificate?.valid && (
           <Link
             to={`/certificate/${standing.certificate.code}`}
-            className="mt-3 inline-flex items-center gap-2 text-[15px] font-semibold text-ink underline"
+            className="mx-4 mt-4 flex items-center gap-2 rounded-[14px] bg-ink px-3 py-2.5 text-[14px] font-bold text-white no-underline"
           >
             <IoRibbonOutline size={18} aria-hidden="true" />
             {t('testing.certificate.yours', { percent: standing.certificate.percent })}
           </Link>
         )}
 
-        {TESTS_OPEN && standing && standing.attempts > 0 && (
-          <p className="m-0 mt-3 font-mono text-[11px] uppercase tracking-[0.12em] text-dim">
-            {[
-              t('testing.start.attempts', { count: standing.attempts }),
-              standing.bestPercent !== null ? t('testing.start.best', { percent: standing.bestPercent }) : null,
-              standing.passed ? t('testing.start.passed') : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+        {tries.length > 0 && (
+          <div className="m-4 rounded-[14px] bg-[#f1efea] p-3">
+            <p className="m-0 text-[13px] font-extrabold text-ink">{t('testing.sheet.tries', { count: standing?.attempts ?? 0 })}</p>
+            <div className="mt-2 flex h-[76px] items-end gap-2">
+              {tries.map((x) => (
+                <div key={x.key} className="flex flex-1 flex-col items-center gap-1 text-center text-[11px] font-bold text-ink">
+                  <div
+                    className={`w-full rounded-[6px] ${x.target ? 'box-border border-2 border-dashed border-[#888]' : 'bg-ink'}`}
+                    style={{ height: `${Math.max(6, Math.round(x.percent * 0.5))}px` }}
+                    aria-hidden="true"
+                  />
+                  <span className={x.target ? 'text-[#555]' : ''}>{x.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
 
-        <dl className="m-0 mt-5 grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {facts.map((f) => (
-            <div key={f.label} className="rounded-tile border border-line px-3 py-2.5">
-              <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{f.label}</dt>
-              <dd className="m-0 mt-1 text-[17px] font-extrabold text-ink tabular-nums">{f.value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        <h3 className="m-0 mt-6 text-[15px] font-bold text-ink">{t('testing.rules.heading')}</h3>
-        <ul className="m-0 mt-3 p-0 list-none flex flex-col gap-3.5">
-          {rules.map(({ Icon, title, body }) => (
-            <li key={title} className="flex gap-3">
-              <span className="flex-none w-9 h-9 rounded-tile bg-room flex items-center justify-center text-ink">
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="m-0 text-[15px] font-semibold text-ink">{title}</p>
-                <p className="m-0 mt-0.5 text-sm leading-relaxed text-dim">{body}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <details className="mx-4 mb-4 mt-4 rounded-[14px] border-2 border-ink px-3 py-2.5">
+          <summary className="cursor-pointer text-[14px] font-extrabold text-ink">{t('testing.rules.heading')}</summary>
+          <ul className="m-0 mt-3 flex list-none flex-col gap-3 p-0">
+            {rules.map(({ Icon, title, body }) => (
+              <li key={title} className="flex gap-3">
+                <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-ink text-white">
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="m-0 text-[14px] font-bold text-ink">{title}</p>
+                  <p className="m-0 mt-0.5 text-[13px] leading-relaxed text-[#444]">{body}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
 
-      <div className="p-5 border-t border-line flex-shrink-0 flex flex-col gap-2">
+      <div className="flex flex-shrink-0 flex-col gap-2 border-t-2 border-ink px-4 pb-5 pt-3">
+        <p className="m-0 text-center text-[12px] text-[#444]">{t('testing.sheet.quiet')}</p>
         <button
           type="button"
-          className={`${buttonPrimary} w-full`}
+          className="flex h-[52px] w-full cursor-pointer items-center justify-center rounded-[14px] border-0 bg-ink text-[16px] font-black text-white disabled:cursor-default disabled:opacity-45"
           disabled={!TESTS_OPEN || busy || notEnough || !!waitUntil}
           onClick={start}
         >
-          {busy ? t('testing.start.starting') : t('testing.rules.start')}
+          {busy ? t('testing.start.starting') : t('testing.sheet.start')}
         </button>
         {note && (
           <p role="status" className="m-0 text-center text-[13px] leading-relaxed text-ink">
@@ -222,11 +248,11 @@ const TestRulesSheet = ({ level: id, onClose, standing }: TestRulesSheetProps) =
             {t('testing.start.error')}
           </p>
         )}
-        {!TESTS_OPEN && <p className="m-0 text-center text-[13px] text-dim">{t('testing.rules.soon')}</p>}
+        {!TESTS_OPEN && <p className="m-0 text-center text-[13px] text-[#555]">{t('testing.rules.soon')}</p>}
         <Link
           to={`/levels/${level.shelf}`}
           onClick={() => saveLastLevel(level.shelf)}
-          className={`${buttonSecondary} w-full`}
+          className="flex h-11 w-full items-center justify-center rounded-[14px] border-2 border-ink bg-white text-[14px] font-extrabold text-ink no-underline"
         >
           {t('testing.rules.practice')}
         </Link>

@@ -7,6 +7,11 @@ import type { Attempt, Certificate } from "../services/testingServices";
 import TestAttempt from "./TestAttempt";
 import { setLanguage } from "../i18n";
 
+// The 3D penguin needs WebGL; the page only has to place it.
+vi.mock("../components/Mascot/Mascot", () => ({
+  default: ({ action }: { action?: string }) => <div data-testid="mascot" data-action={action} />,
+}));
+
 const api = vi.hoisted(() => ({
   fetchTestAttempt: vi.fn(),
   playTestClip: vi.fn(),
@@ -87,7 +92,15 @@ const render = async (attempt: Attempt, cert: Certificate | null = null) => {
   );
 };
 const button = (label: string) =>
-  [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+  [...container.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label,
+  );
+// An option button's text starts with its letter (A, B, ...).
+const option = (label: string) =>
+  [...container.querySelectorAll<HTMLButtonElement>("button[role=radio]")].find((b) =>
+    b.textContent?.trim().endsWith(label),
+  );
+const next = async () => act(async () => button("Next")!.click());
 
 beforeEach(async () => {
   await setLanguage("en");
@@ -106,27 +119,38 @@ afterEach(async () => {
 });
 
 describe("TestAttempt", () => {
-  it("renders the recording and its tasks for an attempt in progress", async () => {
+  it("shows one task at a time with its recording and moves with Back and Next", async () => {
     await render(inProgress());
     expect(api.fetchTestAttempt).toHaveBeenCalledWith("tok", "a1");
     const text = container.textContent ?? "";
     expect(text).toContain("Recording 1 of 1");
-    expect(text).toContain("2 plays left");
+    expect(text).toContain("Plays left: 2");
+    expect(text).toContain("Task 1 of 3");
     expect(text).toContain("Why did he leave?");
-    expect(text).toContain("Task 3");
+    expect((button("Back") as HTMLButtonElement).disabled).toBe(true);
+    await next();
     expect(container.querySelector('[aria-label="gap"]')).not.toBeNull();
+    expect(container.textContent).toContain("Task 2 of 3");
+    await next();
     expect(container.querySelector("input[type=text]")).not.toBeNull();
+    expect(button("Next")).toBeUndefined();
+    expect(button("Finish the test")).toBeDefined();
+    await act(async () => button("Back")!.click());
+    expect(container.textContent).toContain("Task 2 of 3");
   });
 
   it("saves the index of the chosen option right away", async () => {
     await render(inProgress());
-    await act(async () => button("Work")!.click());
+    await act(async () => option("Work")!.click());
     expect(api.saveTestAnswers).toHaveBeenCalledWith("tok", "a1", { q1: 1 });
-    expect(button("Work")!.getAttribute("aria-checked")).toBe("true");
+    expect(option("Work")!.getAttribute("aria-checked")).toBe("true");
   });
 
   it("disables a play button with no plays left", async () => {
     await render(inProgress());
+    await next();
+    await next();
+    // The dictation clip has no plays left; the recording's panel above it still has two.
     const noPlays = button("No plays left") as HTMLButtonElement;
     expect(noPlays.disabled).toBe(true);
   });
@@ -149,30 +173,49 @@ describe("TestAttempt", () => {
     await act(async () => button("Play")!.click());
     expect(api.playTestClip).toHaveBeenCalledWith("tok", "a1", "c1");
     expect(instances[0].src).toBe("https://x.test/a.mp3");
-    expect(container.textContent).toContain("1 play left");
+    expect(container.textContent).toContain("Plays left: 1");
   });
 
   it("submits after confirmation and shows the result", async () => {
     api.submitTestAttempt.mockResolvedValue({ attempt: submitted(), certificate: null });
     await render(inProgress());
+    await next();
+    await next();
     await act(async () => button("Finish the test")!.click());
     expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining("3 unanswered tasks"));
     expect(api.submitTestAttempt).toHaveBeenCalledWith("tok", "a1", undefined);
-    expect(container.textContent).toContain("Not passed this time");
+    expect(container.textContent).toContain("Test B1 not passed");
     expect(container.textContent).toContain("1 of 3 points");
   });
 
-  it("shows the score, the script and each answer for a submitted attempt", async () => {
+  it("shows the score, a bar per kind and a sad penguin for a failed attempt", async () => {
     await render(submitted());
     const text = container.textContent ?? "";
-    expect(text).toContain("Not passed this time");
+    expect(text).toContain("Test B1 not passed");
+    expect(text).toContain("33%");
+    expect(text).toContain("you needed 70%");
     expect(text).toContain("1 of 3 points");
-    expect(text).toContain("33% (pass mark 70%)");
+    expect(text).toContain("Questions about the recording");
+    expect(text).toContain("0/1");
+    expect(container.querySelector('[data-testid="mascot"]')!.getAttribute("data-action")).toBe("sad");
+    expect(container.querySelector('a[href="/testing"]')).not.toBeNull();
+  });
+
+  it("keeps the review of each answer behind the Review answers button", async () => {
+    await render(submitted());
+    expect(container.textContent).not.toContain("The long walk");
+    await act(async () => button("Review answers")!.click());
+    const text = container.textContent ?? "";
     expect(text).toContain("The long walk");
     expect(text).toContain("He went home early because of work.");
     expect(text).toContain("he went home");
     expect(text).toContain("0 / 1");
-    expect(container.querySelector('a[href="/testing"]')).not.toBeNull();
+  });
+
+  it("links to the next level after a pass", async () => {
+    await render(passedAttempt());
+    expect(container.querySelector('a[href="/testing?level=B2"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="mascot"]')!.getAttribute("data-action")).toBe("present");
   });
 
   it("shows the certificate link and the best-result note for a passed attempt", async () => {

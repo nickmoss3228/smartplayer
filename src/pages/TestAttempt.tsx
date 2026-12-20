@@ -16,14 +16,13 @@ import {
   IoCheckmarkCircleOutline,
   IoChevronDownOutline,
   IoCloseCircleOutline,
-  IoPlayOutline,
-  IoRibbonOutline,
-  IoTimeOutline,
-  IoVolumeHighOutline,
+  IoPlay,
+  IoVolumeHigh,
 } from 'react-icons/io5';
-import { buttonPrimary, buttonSecondary } from '../components/ui/buttonStyles';
+import { buttonSecondary } from '../components/ui/buttonStyles';
 import CertificateNameForm from '../components/Testing/CertificateNameForm';
-import { themes } from '../modules/levelprogress/themes.levelprogress';
+import Mascot from '../components/Mascot/Mascot';
+import { usePenguin } from '../context/PenguinContext';
 import { TEST_LEVELS } from '../modules/testing/testLevels';
 import {
   fetchTestAttempt,
@@ -39,6 +38,13 @@ import {
 } from '../services/testingServices';
 
 const card = 'bg-white rounded-card border border-line';
+const outlined = 'border-2 border-ink rounded-[14px]';
+const barButton = `h-[50px] ${outlined} font-extrabold text-[15px] text-ink cursor-pointer flex items-center justify-center
+  focus-visible:outline-2 focus-visible:outline-signal disabled:opacity-50 disabled:cursor-default`;
+const dots = 'bg-[radial-gradient(rgba(255,255,255,.16)_1px,transparent_1.4px)] bg-[length:6px_6px]';
+// Fixed bottom bar of both screens; the inner box keeps the buttons as wide as the page.
+const bottomBar = 'fixed bottom-(--tabbar-h) inset-x-0 z-20 bg-white border-t-2 border-ink px-4 pt-3 pb-5';
+const WAVE = [40, 80, 55, 95, 60, 30, 70, 45, 85, 50, 65, 35, 90, 55, 75, 40, 60, 85, 45, 70];
 const eyebrow = 'm-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim';
 const SAVE_DELAY_MS = 800;
 const REFETCH_GAP_MS = 2000;
@@ -82,7 +88,7 @@ const TestAttempt = () => {
   }, [attemptId]);
 
   return (
-    <div className="min-h-dvh bg-room pt-20 pb-12 px-4 sm:px-8 lg:px-14">
+    <div className="min-h-dvh bg-[#f1efea] pt-20 pb-12 px-4 sm:px-8 lg:px-14">
       <div className="max-w-3xl mx-auto">
         {loadFailed ? (
           <div className={`${card} p-5`} role="alert">
@@ -134,8 +140,6 @@ const InProgress = ({ initial, onFinished }: InProgressProps) => {
   const attemptRef = useRef(attempt);
   attemptRef.current = attempt;
 
-  const level = TEST_LEVELS.find((l) => l.id === attempt.level);
-  const accent = level ? themes[level.shelf].accent : undefined;
   const remaining = new Date(attempt.deadlineAt).getTime() - now;
 
   // A closed refusal carries the finished attempt: show its result.
@@ -319,137 +323,164 @@ const InProgress = ({ initial, onFinished }: InProgressProps) => {
     }
   };
 
-  let taskNumber = 0;
+  const flat = attempt.sections.flatMap((section, sectionIndex) =>
+    section.tasks.map((task) => ({ task, sectionIndex })),
+  );
+  const [step, setStep] = useState(0);
+  const at = Math.min(step, flat.length - 1);
+  const current = flat[at];
+  const section = current ? attempt.sections[current.sectionIndex] : undefined;
+  const last = at >= flat.length - 1;
 
   return (
-    <>
-      <header className="sticky top-16 z-10 -mx-4 px-4 sm:mx-0 sm:px-0 py-2 bg-room">
-        <div className={`${card} px-4 py-3 flex items-center justify-between gap-3`}>
-          <div className="flex items-center gap-3 min-w-0">
-            <span
-              className="flex-none w-11 h-11 rounded-full bg-white border-2 flex items-center justify-center
-                text-base font-extrabold text-ink"
-              style={{ borderColor: accent }}
-            >
-              {attempt.level}
-            </span>
-            <div className="min-w-0">
-              <p className={eyebrow}>{t('testing.attempt.eyebrow')}</p>
-              <h1 className="m-0 text-base font-bold text-ink truncate">
-                {t('testing.attempt.title', { level: attempt.level })}
-              </h1>
-            </div>
-          </div>
-          <div className="flex-none text-right">
-            <p className={eyebrow}>{t('testing.attempt.timeLeft')}</p>
-            <p
-              className="m-0 flex items-center justify-end gap-1 text-lg font-extrabold text-ink tabular-nums"
-              role="timer"
-            >
-              <IoTimeOutline size={18} aria-hidden="true" />
-              {formatClock(remaining)}
-            </p>
-          </div>
-        </div>
+    <div className="pb-28">
+      <header className={`${outlined} bg-white h-14 px-4 flex items-center gap-2.5`}>
+        <h1 className="m-0 flex-1 text-[15px] font-bold text-ink">
+          {t('testing.attempt.testTitle', { level: attempt.level })}
+        </h1>
+        <p
+          className="m-0 px-2.5 py-1.5 rounded-[10px] border-2 border-ink flex items-center text-sm font-extrabold text-ink tabular-nums"
+          role="timer"
+          aria-label={t('testing.attempt.timeLeft')}
+        >
+          {formatClock(remaining)}
+        </p>
       </header>
 
-      <div className="mt-3 flex flex-col gap-4">
-        {attempt.sections.map((section, i) => (
-          <section key={section.clip} className={`${card} p-4 sm:p-6`} aria-label={t('testing.attempt.recording', { n: i + 1, total: attempt.sections.length })}>
-            <h2 className="m-0 text-lg font-extrabold tracking-tight text-ink">
-              {t('testing.attempt.recording', { n: i + 1, total: attempt.sections.length })}
-            </h2>
-            <PlayControl
-              clip={section.clip}
-              playsLeft={section.playsLeft}
+      <div className="mt-2.5 flex gap-1" aria-hidden="true">
+        {flat.map(({ task }, i) => (
+          <span
+            key={task.key}
+            className={`flex-1 h-1.5 rounded-md ${isAnswered(answers[task.key]) || i === at ? 'bg-ink' : 'bg-[#cfcbc2]'}`}
+          />
+        ))}
+      </div>
+
+      {section && current && (
+        <>
+          <PlayPanel
+            eyebrow={t('testing.attempt.recording', { n: current.sectionIndex + 1, total: attempt.sections.length })}
+            clip={section.clip}
+            playsLeft={section.playsLeft}
+            playing={playing}
+            progress={progress}
+            onPlay={play}
+            className="mt-3.5"
+          />
+
+          <div className="mt-4" key={current.task.key}>
+            <p className="m-0 text-xs font-extrabold text-[#555]">
+              {t('testing.attempt.taskOf', { n: at + 1, total: flat.length })}
+            </p>
+            <TaskBody
+              task={current.task}
+              answer={answers[current.task.key]}
               playing={playing}
               progress={progress}
               onPlay={play}
+              onChoose={choose}
+              onType={typeAnswer}
             />
-
-            <ol className="m-0 mt-5 p-0 list-none flex flex-col gap-5">
-              {section.tasks.map((task) => {
-                taskNumber += 1;
-                return (
-                  <li key={task.key} className="border-t border-line pt-4">
-                    <p className={eyebrow}>{t('testing.attempt.taskNumber', { n: taskNumber })}</p>
-                    <TaskBody
-                      task={task}
-                      answer={answers[task.key]}
-                      playing={playing}
-                      progress={progress}
-                      onPlay={play}
-                      onChoose={choose}
-                      onType={typeAnswer}
-                    />
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        ))}
-      </div>
+          </div>
+        </>
+      )}
 
       {notice && (
         <p role="alert" className="m-0 mt-4 text-sm text-ink">
           {notice}
         </p>
       )}
+      <p className="m-0 mt-3 min-h-5 text-[13px] text-dim" role="status" aria-live="polite">
+        {saveState === 'saving' && t('testing.attempt.saving')}
+        {saveState === 'saved' && t('testing.attempt.saved')}
+        {saveState === 'error' && t('testing.attempt.saveError')}
+      </p>
 
-      <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-3">
-        <button type="button" className={`${buttonPrimary} w-full sm:w-auto sm:px-8`} onClick={submit} disabled={submitting}>
-          {submitting ? t('testing.attempt.submitting') : t('testing.attempt.submit')}
-        </button>
-        <p className="m-0 text-[13px] text-dim" role="status" aria-live="polite">
-          {saveState === 'saving' && t('testing.attempt.saving')}
-          {saveState === 'saved' && t('testing.attempt.saved')}
-          {saveState === 'error' && t('testing.attempt.saveError')}
-        </p>
+      <div className={bottomBar}>
+        <div className="max-w-3xl mx-auto flex gap-2">
+          <button
+            type="button"
+            className={`${barButton} flex-1 bg-white`}
+            onClick={() => setStep(Math.max(0, at - 1))}
+            disabled={at === 0}
+          >
+            {t('testing.attempt.prev')}
+          </button>
+          {last ? (
+            <button type="button" className={`${barButton} flex-[2] bg-ink text-white`} onClick={submit} disabled={submitting}>
+              {submitting ? t('testing.attempt.submitting') : t('testing.attempt.submit')}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`${barButton} flex-[2] bg-ink text-white`}
+              onClick={() => setStep(at + 1)}
+            >
+              {t('testing.attempt.next')}
+            </button>
+          )}
+        </div>
       </div>
-    </>
+    </div>
   );
 };
 
-interface PlayControlProps {
+interface PlayPanelProps {
   clip: string;
   playsLeft: number;
   playing: string | null;
   progress: number;
   onPlay: (clip: string) => void;
+  /** The small heading above the player, such as "Recording 2 of 3". */
+  eyebrow?: string;
+  className?: string;
 }
 
-const PlayControl = ({ clip, playsLeft, playing, progress, onPlay }: PlayControlProps) => {
+// The black panel: a big round play button, a bar waveform that fills as the clip plays, plays left.
+const PlayPanel = ({ clip, playsLeft, playing, progress, onPlay, eyebrow: heading, className = '' }: PlayPanelProps) => {
   const { t } = useTranslation();
   const mine = playing === clip;
   const label = playsLeft <= 0 ? t('testing.attempt.noPlays') : mine ? t('testing.attempt.playing') : t('testing.attempt.play');
+  const filled = mine ? progress * WAVE.length : 0;
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <section className={`relative overflow-hidden rounded-[22px] bg-ink text-white p-[18px] ${className}`}>
+      <div className={`absolute inset-0 ${dots}`} aria-hidden="true" />
+      {heading && (
+        <p className="relative m-0 text-xs font-extrabold uppercase tracking-[0.12em] text-white/75">{heading}</p>
+      )}
+      <div className={`relative flex items-center gap-3.5 ${heading ? 'mt-3.5' : ''}`}>
         <button
           type="button"
-          className={`${buttonSecondary} w-full sm:w-auto`}
+          aria-label={label}
+          className="flex-none w-16 h-16 rounded-full bg-white text-ink flex items-center justify-center cursor-pointer
+            focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60 disabled:cursor-default"
           disabled={playsLeft <= 0 || playing !== null}
           onClick={() => onPlay(clip)}
         >
-          {mine ? <IoVolumeHighOutline size={18} aria-hidden="true" /> : <IoPlayOutline size={18} aria-hidden="true" />}
-          {label}
+          {mine ? <IoVolumeHigh size={26} aria-hidden="true" /> : <IoPlay size={26} aria-hidden="true" />}
         </button>
-        {playsLeft > 0 && (
-          <span className="text-[13px] text-dim">{t('testing.attempt.playsLeft', { count: playsLeft })}</span>
-        )}
-      </div>
-      {mine && (
-        <div
-          className="mt-3 h-1.5 rounded-full bg-line overflow-hidden"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-        >
-          <div className="h-full bg-ink" style={{ width: `${progress * 100}%` }} />
+        <div className="flex-1 min-w-0">
+          <div
+            className="h-[34px] flex items-center gap-[3px]"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round((mine ? progress : 0) * 100)}
+          >
+            {WAVE.map((h, i) => (
+              <span
+                key={i}
+                className={`flex-1 rounded-sm ${i < filled ? 'bg-white' : 'bg-white/35'}`}
+                style={{ height: `${h}%` }}
+              />
+            ))}
+          </div>
+          <p className="m-0 mt-1.5 text-[13px] font-bold">
+            {t('testing.attempt.playsLeftLabel', { count: playsLeft })}
+          </p>
         </div>
-      )}
-    </div>
+      </div>
+    </section>
   );
 };
 
@@ -469,12 +500,15 @@ const Gap = () => {
     <span
       role="img"
       aria-label={t('testing.attempt.gap')}
-      className="inline-block w-14 mx-1 border-b-2 border-ink align-baseline"
+      className="inline-block w-14 mx-1 border-b-[3px] border-ink align-baseline"
     >
       &nbsp;
     </span>
   );
 };
+
+const inputStyle = `mt-3 w-full h-[54px] px-3.5 ${outlined} bg-white text-[15px] font-semibold text-ink
+  focus-visible:outline-2 focus-visible:outline-signal`;
 
 const TaskBody = ({ task, answer, playing, progress, onPlay, onChoose, onType }: TaskBodyProps) => {
   const { t } = useTranslation();
@@ -482,8 +516,15 @@ const TaskBody = ({ task, answer, playing, progress, onPlay, onChoose, onType }:
   if (task.kind === 'dictation') {
     return (
       <div className="mt-1">
-        <p className="m-0 text-[15px] font-semibold text-ink">{t('testing.attempt.dictationTitle')}</p>
-        <PlayControl clip={task.clip} playsLeft={task.playsLeft} playing={playing} progress={progress} onPlay={onPlay} />
+        <h2 className="m-0 text-[20px] font-black leading-tight text-ink">{t('testing.attempt.dictationTitle')}</h2>
+        <PlayPanel
+          clip={task.clip}
+          playsLeft={task.playsLeft}
+          playing={playing}
+          progress={progress}
+          onPlay={onPlay}
+          className="mt-3"
+        />
         <input
           type="text"
           value={typeof answer === 'string' ? answer : ''}
@@ -494,8 +535,7 @@ const TaskBody = ({ task, answer, playing, progress, onPlay, onChoose, onType }:
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          className="mt-3 w-full h-12 px-3 rounded-tile border border-line-strong bg-white text-[15px] text-ink
-            focus-visible:outline-2 focus-visible:outline-signal"
+          className={inputStyle}
         />
       </div>
     );
@@ -503,27 +543,27 @@ const TaskBody = ({ task, answer, playing, progress, onPlay, onChoose, onType }:
 
   const heading =
     task.kind === 'quiz' ? (
-      <p className="m-0 text-[16px] font-semibold leading-snug text-ink">{task.question}</p>
+      <h2 className="m-0 text-[20px] font-black leading-tight text-ink">{task.question}</h2>
     ) : task.kind === 'gapFill' ? (
-      <p className="m-0 text-[16px] font-semibold leading-relaxed text-ink">
+      <h2 className="m-0 text-[20px] font-black leading-snug text-ink">
         {task.sentence.split('___').map((part, i, all) => (
           <Fragment key={i}>
             {part}
             {i < all.length - 1 && <Gap />}
           </Fragment>
         ))}
-      </p>
+      </h2>
     ) : (
       <>
         <p className="m-0 text-sm text-dim">{t('testing.attempt.wordsQuestion')}</p>
-        <p className="m-0 mt-1 text-[16px] font-semibold leading-snug text-ink">{task.phrase}</p>
+        <h2 className="m-0 mt-1 text-[20px] font-black leading-tight text-ink">{task.phrase}</h2>
       </>
     );
 
   return (
     <div className="mt-1">
       {heading}
-      <div role="radiogroup" className="mt-3 flex flex-col gap-2">
+      <div role="radiogroup" className="mt-3.5 flex flex-col gap-2">
         {task.options.map((option, index) => {
           const selected = answer === index;
           return (
@@ -533,15 +573,16 @@ const TaskBody = ({ task, answer, playing, progress, onPlay, onChoose, onType }:
               role="radio"
               aria-checked={selected}
               onClick={() => onChoose(task.key, index)}
-              className={`w-full min-h-12 px-3 py-2 flex items-center gap-3 text-left text-[15px] text-ink rounded-tile
-                border cursor-pointer transition-colors bg-white focus-visible:outline-2 focus-visible:outline-signal
-                ${selected ? 'border-ink bg-room' : 'border-line hover:border-ink'}`}
+              className={`w-full min-h-[54px] px-3.5 py-2.5 flex items-center gap-3 text-left text-[15px] font-semibold
+                ${outlined} cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-signal
+                ${selected ? 'bg-ink text-white' : 'bg-white text-ink'}`}
             >
               <span
                 aria-hidden="true"
-                className={`flex-none w-5 h-5 rounded-full border-2 flex items-center justify-center ${selected ? 'border-ink' : 'border-line-strong'}`}
+                className={`flex-none w-7 h-7 rounded-lg flex items-center justify-center font-bold
+                  ${selected ? 'bg-white text-ink' : 'border-2 border-ink'}`}
               >
-                {selected && <span className="w-2.5 h-2.5 rounded-full bg-ink" />}
+                {String.fromCharCode(65 + index)}
               </span>
               <span className="min-w-0 break-words">{option}</span>
             </button>
@@ -554,107 +595,189 @@ const TaskBody = ({ task, answer, playing, progress, onPlay, onChoose, onType }:
 
 // ── result ─────────────────────────────────────────────────────────────────
 
+const KIND_ORDER = ['quiz', 'gapFill', 'words', 'dictation'] as const;
+
 const ResultView = ({ attempt, certificate: earned }: { attempt: Attempt; certificate: Certificate | null }) => {
   const { t } = useTranslation();
+  const { look } = usePenguin();
   const [certificate, setCertificate] = useState(earned);
+  const [reviewing, setReviewing] = useState(false);
   const result = attempt.result;
-  const level = TEST_LEVELS.find((l) => l.id === attempt.level);
-  const accent = level ? themes[level.shelf].accent : undefined;
+  const passed = result?.passed === true;
+  const index = TEST_LEVELS.findIndex((l) => l.id === attempt.level);
+  const next = passed ? TEST_LEVELS[index + 1] : undefined;
+  const earnedCert = passed && certificate ? certificate : null;
   let taskNumber = 0;
 
+  // One bar per task kind: points won against points to win.
+  const kinds = KIND_ORDER.map((kind) => {
+    const tasks = attempt.sections.flatMap((s) => s.tasks).filter((task) => task.kind === kind);
+    return {
+      kind,
+      score: tasks.reduce((sum, task) => sum + (task.points ?? 0), 0),
+      total: tasks.reduce((sum, task) => sum + (task.maxPoints ?? 0), 0),
+    };
+  }).filter((k) => k.total > 0);
+
+  const backLink = (primary: boolean) => (
+    <Link to="/testing" className={`${barButton} ${primary ? 'bg-ink text-white' : 'flex-1 h-[46px] bg-white text-sm'}`}>
+      {t('testing.attempt.back')}
+    </Link>
+  );
+
   return (
-    <>
-      <div className={`${card} p-5 sm:p-6`}>
-        <div className="flex items-center gap-3">
-          <span
-            className="flex-none w-12 h-12 rounded-full bg-white border-2 flex items-center justify-center
-              text-lg font-extrabold text-ink"
-            style={{ borderColor: accent }}
-          >
-            {attempt.level}
-          </span>
-          <div className="min-w-0">
-            <p className={eyebrow}>{t('testing.attempt.title', { level: attempt.level })}</p>
-            {result && (
-              <h1 className="m-0 text-[22px] sm:text-2xl font-extrabold tracking-tight text-ink">
-                {result.passed ? t('testing.attempt.result.passed') : t('testing.attempt.result.failed')}
-              </h1>
-            )}
-          </div>
-        </div>
+    <div className="pb-48">
+      <section className="relative overflow-hidden rounded-[22px] bg-ink text-white text-center px-4 pt-7 pb-[22px]">
+        <div
+          className="absolute -inset-[240px] bg-[repeating-conic-gradient(rgba(255,255,255,.1)_0_7deg,transparent_7deg_14deg)]"
+          aria-hidden="true"
+        />
+        <div className={`absolute inset-0 opacity-50 ${dots}`} aria-hidden="true" />
         {result && (
           <>
-            <p className="m-0 mt-4 text-[17px] font-bold text-ink tabular-nums">
+            <h1 className="relative m-0 text-xs font-extrabold uppercase tracking-[0.14em] text-white/75">
+              {passed
+                ? t('testing.attempt.result.passedTitle', { level: attempt.level })
+                : t('testing.attempt.result.failedTitle', { level: attempt.level })}
+            </h1>
+            <p className="relative m-0 mt-1 text-[72px] font-black leading-none tabular-nums">{result.percent}%</p>
+            <p className="relative m-0 mt-1 text-sm">
+              {t('testing.attempt.result.passMark', { pass: result.passPercent })}
+            </p>
+            <p className="relative m-0 mt-1 text-[13px] text-white/75 tabular-nums">
               {t('testing.attempt.result.score', { score: result.score, max: result.maxScore })}
             </p>
-            <p className="m-0 mt-1 text-sm text-dim tabular-nums">
-              {t('testing.attempt.result.percent', { percent: result.percent, pass: result.passPercent })}
-            </p>
             {result.timedOut && (
-              <p className="m-0 mt-3 text-sm text-ink">{t('testing.attempt.result.timedOut')}</p>
+              <p className="relative m-0 mt-2 text-sm">{t('testing.attempt.result.timedOut')}</p>
             )}
           </>
         )}
-        {result?.passed && certificate && (
-          <div className="mt-5 pt-5 border-t border-line flex flex-col gap-3">
-            <p className="m-0 flex items-center gap-2 text-[15px] font-bold text-ink">
-              <IoRibbonOutline size={20} aria-hidden="true" />
-              {t('testing.certificate.earned', { level: certificate.level })}
+        {earnedCert && (
+          <div
+            className="relative mx-auto mt-4 w-60 -rotate-3 rounded-[10px] bg-white text-ink px-3.5 py-3
+              outline-2 -outline-offset-[7px] outline-ink"
+          >
+            <p className="m-0 text-[10px] font-extrabold uppercase tracking-[0.2em]">
+              {t('testing.attempt.result.certCard')}
             </p>
-            {certificate.percent > result.percent && (
-              <p className="m-0 text-sm text-dim">
-                {t('testing.certificate.bestShown', { percent: certificate.percent })}
-              </p>
-            )}
-            <Link to={`/certificate/${certificate.code}`} className={`${buttonPrimary} w-full sm:w-auto sm:px-8`}>
-              {t('testing.certificate.open')}
-            </Link>
-            {certificate.holderName === null && (
-              <CertificateNameForm code={certificate.code} onSaved={setCertificate} />
-            )}
+            <p className="m-0 mt-1 text-[44px] font-black leading-none">{earnedCert.level}</p>
+            <p className="m-0 mt-0.5 text-[13px] font-bold truncate">
+              {earnedCert.holderName ?? t('testing.attempt.result.yourName')}
+            </p>
           </div>
         )}
-        <Link to="/testing" className={`${buttonSecondary} mt-5 w-full sm:w-auto sm:px-8`}>
-          {t('testing.attempt.back')}
-        </Link>
-      </div>
+      </section>
 
-      <h2 className="m-0 mt-8 mb-3 text-lg font-extrabold tracking-tight text-ink">
-        {t('testing.attempt.result.review')}
-      </h2>
-      <div className="flex flex-col gap-4">
-        {attempt.sections.map((section, i) => (
-          <section key={section.clip} className={`${card} p-4 sm:p-6`}>
-            <h3 className="m-0 text-base font-bold text-ink">
-              {t('testing.attempt.recording', { n: i + 1, total: attempt.sections.length })}
-              {section.title ? `: ${section.title}` : ''}
-            </h3>
-            {section.script && (
-              <details className="mt-3 group">
-                <summary
-                  className="flex items-center gap-1 cursor-pointer text-sm font-semibold text-ink list-none
-                    [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-signal"
-                >
-                  <IoChevronDownOutline size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
-                  {t('testing.attempt.result.script')}
-                </summary>
-                <p className="m-0 mt-2 whitespace-pre-line text-[15px] leading-relaxed text-ink">{section.script}</p>
-              </details>
-            )}
-            <ol className="m-0 mt-4 p-0 list-none flex flex-col gap-4">
-              {section.tasks.map((task) => {
-                taskNumber += 1;
-                return (
-                  <li key={task.key} className="border-t border-line pt-4">
-                    <ResultTask task={task} answer={attempt.answers[task.key]} n={taskNumber} />
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        ))}
+      {result && (
+        <div className="mt-3.5 flex items-end gap-2.5">
+          <span className="w-16 flex-none">
+            <Mascot action={passed ? 'present' : 'sad'} expression={passed ? 'happy' : 'sad'} look={look} className="w-full" />
+          </span>
+          <p className="m-0 flex-1 rounded-[14px] border-2 border-ink bg-white px-3 py-2.5 text-sm font-semibold text-ink">
+            {passed ? t('testing.attempt.result.penguinPassed') : t('testing.attempt.result.penguinFailed')}
+          </p>
+        </div>
+      )}
+
+      {kinds.length > 0 && (
+        <ul className="m-0 mt-3.5 p-0 list-none flex flex-col gap-2">
+          {kinds.map(({ kind, score, total }) => (
+            <li key={kind} className="flex items-center gap-2.5 text-sm text-ink">
+              <span className="w-[130px] flex-none">{t(`testing.attempt.result.kind.${kind}`)}</span>
+              <span className="flex-1 h-2.5 rounded-full border-2 border-ink overflow-hidden">
+                <span className="block h-full bg-ink" style={{ width: `${(score / total) * 100}%` }} />
+              </span>
+              <b className="w-10 flex-none text-right tabular-nums">
+                {score}/{total}
+              </b>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {earnedCert && (
+        <div className="mt-4 flex flex-col gap-2">
+          <p className="m-0 text-[15px] font-bold text-ink">
+            {t('testing.certificate.earned', { level: earnedCert.level })}
+          </p>
+          {result && earnedCert.percent > result.percent && (
+            <p className="m-0 text-sm text-dim">{t('testing.certificate.bestShown', { percent: earnedCert.percent })}</p>
+          )}
+          {earnedCert.holderName === null && (
+            <CertificateNameForm code={earnedCert.code} onSaved={setCertificate} />
+          )}
+        </div>
+      )}
+
+      {reviewing && (
+        <>
+          <h2 className="m-0 mt-8 mb-3 text-lg font-extrabold tracking-tight text-ink">
+            {t('testing.attempt.result.review')}
+          </h2>
+          <div className="flex flex-col gap-4">
+            {attempt.sections.map((section, i) => (
+              <section key={section.clip} className={`${card} p-4 sm:p-6`}>
+                <h3 className="m-0 text-base font-bold text-ink">
+                  {t('testing.attempt.recording', { n: i + 1, total: attempt.sections.length })}
+                  {section.title ? `: ${section.title}` : ''}
+                </h3>
+                {section.script && (
+                  <details className="mt-3 group">
+                    <summary
+                      className="flex items-center gap-1 cursor-pointer text-sm font-semibold text-ink list-none
+                        [&::-webkit-details-marker]:hidden focus-visible:outline-2 focus-visible:outline-signal"
+                    >
+                      <IoChevronDownOutline size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                      {t('testing.attempt.result.script')}
+                    </summary>
+                    <p className="m-0 mt-2 whitespace-pre-line text-[15px] leading-relaxed text-ink">{section.script}</p>
+                  </details>
+                )}
+                <ol className="m-0 mt-4 p-0 list-none flex flex-col gap-4">
+                  {section.tasks.map((task) => {
+                    taskNumber += 1;
+                    return (
+                      <li key={task.key} className="border-t border-line pt-4">
+                        <ResultTask task={task} answer={attempt.answers[task.key]} n={taskNumber} />
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className={bottomBar}>
+        <div className="max-w-3xl mx-auto flex flex-col gap-2">
+          {earnedCert ? (
+            <Link to={`/certificate/${earnedCert.code}`} className={`${barButton} bg-ink text-white`}>
+              {t('testing.attempt.result.openShare')}
+            </Link>
+          ) : (
+            backLink(true)
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              aria-expanded={reviewing}
+              onClick={() => setReviewing((open) => !open)}
+              className={`${barButton} flex-1 h-[46px] bg-white text-sm`}
+            >
+              {t('testing.attempt.result.reviewToggle')}
+            </button>
+            {next ? (
+              <Link to={`/testing?level=${next.id}`} className={`${barButton} flex-1 h-[46px] bg-white text-sm`}>
+                {t('testing.attempt.result.nextLevel', { level: next.id })}
+              </Link>
+            ) : earnedCert ? (
+              backLink(false)
+            ) : null}
+          </div>
+        </div>
       </div>
-    </>
+    </div>
   );
 };
 
