@@ -3,7 +3,8 @@ import type { EnglishLevel, ListeningExperience } from '../modules/onboarding/on
 export interface User {
   id: string;
   username: string;
-  email: string;
+  /** Absent for an account made with a phone number and no email (see AuthUser in backend/src/api/auth.ts). */
+  email?: string;
   phoneNumber?: string;
   isPhoneVerified?: boolean;
   createdAt?: string;
