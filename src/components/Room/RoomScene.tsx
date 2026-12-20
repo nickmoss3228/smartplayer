@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { LuMoon, LuMove, LuOrbit, LuSun, LuSunrise, LuSunset, LuVideo } from 'react-icons/lu';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useWebGLRecovery } from '../../hooks/useWebGLRecovery';
 import { OrbitControls, PerformanceMonitor, useProgress } from '@react-three/drei';
 import * as THREE from 'three';
 import type { MascotAction, MascotExpression } from '../Mascot/mascotClips';
@@ -500,6 +501,8 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   const [start, setStart] = useState<{ at: Floor; facing?: number }>({ at: L.spec.home });
   const [fading, setFading] = useState(false);
   const [dpr, setDpr] = useState(dprCap);
+  // a context iOS took away is replaced with a new one, instead of a frozen room
+  const recovery = useWebGLRecovery();
   const memory = useRef({ glasses: 0 });
 
   // the snowfall: on for a while, off for a few minutes; as it starts he runs to the window
@@ -917,7 +920,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
 
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#140c08]" onPointerDownCapture={startSound}>
-      <Canvas shadows dpr={dpr} gl={{ antialias: true }} camera={{ fov: L.spec.camera.vfov, position: [L.spec.home.x, L.spec.camera.eye, L.spec.camera.z] }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+      <Canvas key={recovery.generation} onCreated={recovery.onCreated} shadows dpr={dpr} gl={{ antialias: true }} camera={{ fov: L.spec.camera.vfov, position: [L.spec.home.x, L.spec.camera.eye, L.spec.camera.z] }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
         <color attach="background" args={['#140c08']} />
         {/* the cartoon look: cel materials and ink lines, as the penguin is drawn (toonLook.tsx) */}
         {LOOK === 'toon' && (

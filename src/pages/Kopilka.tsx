@@ -370,11 +370,13 @@ const Kopilka: React.FC = () => {
             <h1 className="m-0 text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ink">{t("kopilka.title")}</h1>
             <p className="m-0 mt-0.5 text-[13px] text-dim">{t("kopilka.subtitle")}</p>
           </div>
-          <GuideButton
-            onClick={guide.open ? guide.close : guide.show}
-            label={t("guide.kopilka.title")}
-            expanded={guide.open}
-          />
+          {(!guide.seen || guide.open) && (
+            <GuideButton
+              onClick={guide.open ? guide.close : guide.show}
+              label={t("guide.kopilka.title")}
+              expanded={guide.open}
+            />
+          )}
         </div>
 
         {guide.open && <KopilkaHowItWorks onClose={guide.close} />}

@@ -111,7 +111,7 @@ const Review: React.FC = () => {
         <IoChevronBack size={22} />
       </button>
       <h1 className="m-0 text-2xl font-extrabold text-ink">{t("review.title")}</h1>
-      {phase.name === "session" && (
+      {phase.name === "session" && (!guide.seen || guide.open) && (
         <span className="ml-auto">
           <GuideButton onClick={guide.show} label={t("guide.review.again")} />
         </span>

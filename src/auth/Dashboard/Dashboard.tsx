@@ -162,7 +162,7 @@ const Dashboard: React.FC = () => {
           <h1 className="m-0 text-[28px] sm:text-[32px] font-black tracking-[-0.02em] text-ink">
             {t("profile.title")}
           </h1>
-          <GuideButton onClick={guide.show} label={t("profile.guide.again")} />
+          {(!guide.seen || guide.open) && <GuideButton onClick={guide.show} label={t("profile.guide.again")} />}
         </div>
 
         <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-start animate-fade-in-delay-1">

@@ -19,6 +19,7 @@ import { formatPartList } from '../../modules/hub/remainingParts';
 import { useContinueComic, usePartTitles } from './useHubData';
 import { CHARACTER_COVER } from '../../types/storyGroups';
 import { ComicBackdrop } from './ComicBackdrop';
+import startedPanel from '../../assets/landing/cast/p-love-life-3-01.webp';
 
 const card = 'bg-white rounded-card border border-line';
 const eyebrow = 'm-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim';
@@ -74,41 +75,46 @@ export const ContinueCard = ({ target, loading }: { target: ContinueTarget | nul
 
   if (loading && !target) {
     return (
-      <div className={`${card} p-4 sm:p-6 animate-pulse`}>
-        <div className="h-3 w-24 bg-gray-200 rounded-[3px]" />
-        <div className="mt-3 h-5 w-48 bg-gray-200 rounded-[3px]" />
-        <div className="mt-4 h-1.5 bg-gray-200 rounded-full" />
-        <div className="mt-5 h-12 bg-gray-200 rounded-[3px]" />
+      <div className="flex h-[84px] items-center gap-3 rounded-card bg-ink/90 p-2.5 animate-pulse" aria-hidden="true">
+        <div className="h-16 w-16 flex-none rounded-[14px] bg-white/15" />
+        <div className="flex-1">
+          <div className="h-2.5 w-20 rounded-[3px] bg-white/20" />
+          <div className="mt-2 h-4 w-40 rounded-[3px] bg-white/25" />
+        </div>
       </div>
     );
   }
 
   if (!target) {
     return (
-      <div className={`${card} p-4 sm:p-6`}>
-        <p className={eyebrow}>{t('hub.continue.startEyebrow')}</p>
-        <p className="m-0 mt-2 text-[15px] text-dim">{t('hub.continue.empty')}</p>
-        <Link to="/levels" className={`${buttonPrimary} mt-5 w-full sm:w-auto sm:px-8`}>
-          {t('hub.continue.chooseLevel')}
-        </Link>
-      </div>
+      <Link
+        to="/levels"
+        className="group flex min-h-[84px] items-center justify-between gap-3 rounded-card bg-ink px-4 py-3 text-white no-underline
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+      >
+        <span className="min-w-0">
+          <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">{t('hub.continue.startEyebrow')}</span>
+          <span className="mt-1 block text-[15px] font-semibold text-white/90">{t('hub.continue.empty')}</span>
+        </span>
+        <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-white text-ink transition-transform group-hover:scale-105">
+          <IoChevronForward className="h-5 w-5" aria-hidden="true" />
+        </span>
+      </Link>
     );
   }
 
-  if (target.skipped.length === 0) return <ContinueHero target={target} />;
+  if (target.skipped.length === 0) return <ContinueRow target={target} />;
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="flex-1">
-        <ContinueHero target={target} />
-      </div>
+    <div className="flex flex-col gap-3">
+      <ContinueRow target={target} />
       <SkippedParts target={target} />
     </div>
   );
 };
 
 /**
- * Under the hero, when the part last opened is passed but earlier ones were
+ * Under the Continue row, when the part last opened is passed but earlier ones were
  * left behind: which of them to listen to, plus the normal next part as the
  * one filled button.
  */
@@ -154,11 +160,11 @@ const SkippedParts = ({ target }: { target: ContinueTarget }) => {
 };
 
 /**
- * The part to go back to, over its own comic page; the whole card is the link.
- * The part meter runs along the top, and the title and the play button sit on
- * a dark fade at the bottom, so both read on any picture.
+ * The part to go back to, as one dark row so the penguin's stage below it gets
+ * the screen: its comic page as a thumbnail, the story and the part, the part
+ * meter, and the play button. The whole row is the link.
  */
-const ContinueHero = ({ target }: { target: ContinueTarget }) => {
+const ContinueRow = ({ target }: { target: ContinueTarget }) => {
   const { t } = useTranslation();
   const comic = useContinueComic(target);
   const theme = themes[target.difficulty] ?? themes.easy;
@@ -173,49 +179,43 @@ const ContinueHero = ({ target }: { target: ContinueTarget }) => {
       to={target.href}
       onClick={() => saveLastLevel(target.difficulty)}
       aria-label={`${t(isStart ? 'hub.continue.start' : 'hub.continue.play')}: ${target.title}, ${partLine}`}
-      className="group relative flex h-full min-h-[240px] sm:min-h-[280px] flex-col overflow-hidden rounded-card bg-ink text-white no-underline
+      className="group flex min-h-[84px] items-center gap-3 rounded-card bg-ink p-2.5 pr-3 text-white no-underline sm:gap-4 sm:p-3 sm:pr-4
         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
     >
-      {comic && (
-        <img
-          src={comic}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-[50%_30%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-        />
-      )}
-      {/* Dark at the top for the meter and at the bottom for the text, clear in between. */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(0,0,0,0.55)_0%,rgba(0,0,0,0.05)_30%,rgba(0,0,0,0.1)_50%,rgba(0,0,0,0.78)_100%)]"
-      />
-
-      <span className="relative flex flex-col gap-2.5 p-4 sm:p-5">
-        {target.totalParts ? (
-          <PartMeter total={target.totalParts} done={target.completedParts} current={target.part} accent="#ffffff" onDark />
-        ) : null}
-        <span className="flex items-center justify-between gap-3">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/80">
+      <span className="relative h-16 w-16 flex-none overflow-hidden rounded-[14px] bg-white/10 sm:h-20 sm:w-28">
+        {comic && (
+          <img
+            src={comic}
+            alt=""
+            className="absolute inset-0 h-full w-full object-cover object-[50%_30%] transition-transform duration-500 group-hover:scale-[1.06]"
+          />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">
             {t(isStart ? 'hub.continue.startEyebrow' : 'hub.continue.eyebrow')}
           </span>
-          <span className="flex items-center gap-1.5 rounded-chip bg-black/35 px-2 py-0.5 text-[12px] font-semibold text-white">
-            <span aria-hidden="true" className="w-2 h-2 rounded-full" style={{ background: theme.accent }} />
+          <span className="hidden items-center gap-1.5 text-[12px] font-semibold text-white/70 sm:flex">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: theme.accent }} />
             {t(fat)} · {t(`levels.${target.difficulty}`)}
           </span>
         </span>
+        <span className="truncate text-[16px] font-extrabold leading-tight tracking-[-0.01em] sm:text-lg">{target.title}</span>
+        <span className="flex items-center gap-2.5">
+          <span className="flex-none text-[12px] text-white/75 tabular-nums">{partLine}</span>
+          {target.totalParts ? (
+            <span className="block min-w-0 max-w-[140px] flex-1">
+              <PartMeter total={target.totalParts} done={target.completedParts} current={target.part} accent="#ffffff" onDark />
+            </span>
+          ) : null}
+        </span>
       </span>
-
-      <span className="relative mt-auto flex items-end justify-between gap-4 p-4 sm:p-5">
-        <span className="min-w-0">
-          <span className="block text-xl sm:text-2xl font-extrabold leading-tight tracking-[-0.02em]">{target.title}</span>
-          <span className="mt-1 block text-[14px] text-white/80 tabular-nums">{partLine}</span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="flex h-12 w-12 sm:h-14 sm:w-14 flex-none items-center justify-center rounded-full bg-white text-ink shadow-lg
-            transition-transform duration-200 group-hover:scale-105"
-        >
-          <IoPlay className="ml-0.5 h-5 w-5 sm:h-6 sm:w-6" />
-        </span>
+      <span
+        aria-hidden="true"
+        className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-white text-ink transition-transform duration-200 group-hover:scale-105"
+      >
+        <IoPlay className="ml-0.5 h-4 w-4" />
       </span>
     </Link>
   );
@@ -302,40 +302,43 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
 
 // ── Started stories ──────────────────────────────────────────────────────────
 
+/**
+ * Stories begun and not finished, besides the one Continue offers. Drawn like
+ * the hub's black-and-white cards below it (HubMonoCards): a dark card over a
+ * greyscale comic panel, each story a glass row with its parts as segments.
+ */
 export const StartedCard = ({ stories }: { stories: StartedStory[] }) => {
   const { t } = useTranslation();
   if (stories.length === 0) return null;
 
   return (
-    <div className={`${card} p-4 sm:p-6 h-full`}>
-      <p className={eyebrow}>{t('hub.started.title')}</p>
-      <ul className="m-0 mt-3 p-0 list-none grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {stories.slice(0, 4).map((s) => {
-          const accent = (themes[s.difficulty] ?? themes.easy).accent;
-          return (
-            <li key={`${s.difficulty}/${s.storyId}`}>
-              <Link
-                to={s.href}
-                onClick={() => saveLastLevel(s.difficulty)}
-                className="flex items-center gap-3 rounded-tile border border-line px-3 py-2.5 hover:border-line-strong transition-colors
-                  focus-visible:outline-2 focus-visible:outline-signal"
-              >
-                <span className="flex-1 min-w-0">
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[14px] font-bold text-ink">{s.title}</span>
-                    <span className="flex-shrink-0 text-[12px] text-dim tabular-nums">
-                      {t('hub.levels.partsOf', { done: s.done, total: s.total })}
-                    </span>
-                  </span>
-                  <span className="block mt-2">
-                    <PartMeter total={s.total} done={Array.from({ length: s.done }, (_, i) => i + 1)} accent={accent} />
+    <div className="relative h-full overflow-hidden rounded-card bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] p-4 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] sm:p-5">
+      <ComicBackdrop src={startedPanel} position="50% 30%" fade="up" dim={0.55} />
+      <p className="relative m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">{t('hub.started.title')}</p>
+      <ul className="relative m-0 mt-3 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
+        {stories.slice(0, 4).map((s) => (
+          <li key={`${s.difficulty}/${s.storyId}`}>
+            <Link
+              to={s.href}
+              onClick={() => saveLastLevel(s.difficulty)}
+              className="hub-chip-glass flex items-center gap-3 rounded-tile px-3 py-2.5 text-white no-underline transition-transform active:scale-[0.98]
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="truncate text-[14px] font-bold">{s.title}</span>
+                  <span className="flex-shrink-0 text-[12px] tabular-nums text-white/70">
+                    {t('hub.levels.partsOf', { done: s.done, total: s.total })}
                   </span>
                 </span>
-                <IoChevronForward size={16} aria-hidden="true" className="text-muted flex-shrink-0" />
-              </Link>
-            </li>
-          );
-        })}
+                <span className="mt-2 block">
+                  <PartMeter total={s.total} done={Array.from({ length: s.done }, (_, i) => i + 1)} accent="#ffffff" onDark />
+                </span>
+              </span>
+              <IoChevronForward size={16} aria-hidden="true" className="flex-shrink-0 text-white/70" />
+            </Link>
+          </li>
+        ))}
       </ul>
     </div>
   );

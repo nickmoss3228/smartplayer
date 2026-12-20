@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
+import { useWebGLRecovery } from '../../hooks/useWebGLRecovery';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -623,15 +624,20 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
 export default function MascotScene({ active, speed = 1, turn = 0, ...props }: MascotSceneProps & { turn?: number }) {
   const motion = useRef<PenguinMotion>({ speed });
   motion.current.speed = speed;
+  const recovery = useWebGLRecovery();
   return (
     <Canvas
+      key={recovery.generation}
       flat
       dpr={[1, 2]}
       frameloop={active ? 'always' : 'never'}
       gl={{ alpha: true, antialias: true, powerPreference: 'low-power' }}
       // matches the still in penguin-still.webp: 3/4 front, a little from above
       camera={{ fov: 32, position: [-2.1, 1.9, 5.6], near: 0.1, far: 50 }}
-      onCreated={({ camera }) => camera.lookAt(0, 1.15, 0)}
+      onCreated={(state) => {
+        state.camera.lookAt(0, 1.15, 0);
+        recovery.onCreated(state);
+      }}
       style={{ background: 'transparent' }}
     >
       <hemisphereLight args={['#e6eeff', '#9aa6c4', 1.15]} />

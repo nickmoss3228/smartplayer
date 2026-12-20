@@ -1,7 +1,8 @@
 // pages/Home.tsx: the signed-in hub (/home), behind HUB_ENABLED.
 //
 // One question per card, in the order a student needs them: where was I
-// (Continue), the penguin (he greets them, and his house is a tap away),
+// (Continue, a compact row), the penguin on his stage (the biggest thing on
+// the page: he greets them, and his house and wardrobe are a tap away),
 // which level, then how am I doing this week, what is half-finished, my words. Everything else a student owns (rank, achievements,
 // character, account) stays on the profile page behind the avatar.
 //
@@ -66,39 +67,39 @@ const Home = () => {
           <h1 className="m-0 min-w-0 text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-ink">
             {name ? t('hub.greeting', { name }) : t('hub.greetingPlain')}
           </h1>
-          <GuideButton onClick={guide.show} label={t('guide.home.again')} />
+          {(!guide.seen || guide.open) && <GuideButton onClick={guide.show} label={t('guide.home.again')} />}
         </div>
 
-        {/* The order is the student's: where was I (Continue), the penguin who
-            greets them, which level; then the rest: the week, what is
-            half-finished, the word jar. Desktop: Continue spans two rows on the
-            left with the penguin and the levels stacked beside it. Phones keep
-            the source order. */}
+        {/* The order is the student's: where was I (Continue, one dark row), then
+            the penguin's stage, big, which level; then the rest: the week, what
+            is half-finished, the word jar. Desktop: Continue across the top, the
+            stage spans two rows on the left with the levels and the week
+            stacked beside it. Phones keep the source order. */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-4 items-stretch">
-          <div data-guide="continue" className="lg:col-span-2 lg:row-span-2 animate-fade-in-delay-1">
+          <div data-guide="continue" className="lg:col-span-3 animate-fade-in-delay-1">
             <ContinueCard target={target} loading={loading} />
           </div>
-          <div data-guide="house" className="animate-fade-in-delay-1">
+          <div data-guide="house" className="lg:col-span-2 lg:row-span-2 animate-fade-in-delay-1">
             <PenguinHouseCard />
           </div>
           <div data-guide="levels" className="animate-fade-in-delay-2">
             <LevelsCard overview={overview} current={target?.difficulty ?? lastLevel} />
           </div>
-
           <div data-guide="week" className="animate-fade-in-delay-2">
             <WeekCard parts={weekParts} perDay={weekPerDay} weekStart={weekStart} />
           </div>
+
           {started.length > 0 && (
-            <div className="lg:col-span-2 animate-fade-in-delay-3">
+            <div className={`animate-fade-in-delay-3 ${review && review.due > 0 ? 'lg:col-span-2' : 'lg:col-span-3'}`}>
               <StartedCard stories={started} />
             </div>
           )}
           {review && review.due > 0 && (
-            <div className="animate-fade-in-delay-3">
+            <div className={`animate-fade-in-delay-3 ${started.length > 0 ? '' : 'lg:col-span-3'}`}>
               <ReviewDueCard due={review.due} />
             </div>
           )}
-          <div data-guide="kopilka" className={`animate-fade-in-delay-3 ${started.length > 0 ? 'lg:col-span-3' : 'lg:col-span-2'}`}>
+          <div data-guide="kopilka" className="lg:col-span-3 animate-fade-in-delay-3">
             <KopilkaHubCard />
           </div>
           <div data-guide="testing" className="lg:col-span-3 animate-fade-in-delay-3">

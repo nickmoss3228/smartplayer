@@ -83,7 +83,9 @@ const Levels = () => {
     // Plain white, same as every other page. White milk stays readable because
     // the contrast that matters is milk against the *tinted glass interior*,
     // not against the page behind it — so the ground doesn't have to carry it.
-    <div className="min-h-dvh flex flex-col bg-room pt-14 sm:pt-20">
+    // One screen and no scroll: the tab bar's spacer after the page (App.css,
+    // --tabbar-h) is taken off the height, or the two together overflow.
+    <div className="min-h-[calc(100dvh-var(--tabbar-h))] flex flex-col bg-room pt-14 sm:pt-20">
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-10">
 
         {/* ── Header ── */}
@@ -100,7 +102,7 @@ const Levels = () => {
             <h1 className="text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-black">
               {t('levels.selectProficiency')}
             </h1>
-            <GuideButton onClick={guide.show} label={t('guide.levels.again')} />
+            {(!guide.seen || guide.open) && <GuideButton onClick={guide.show} label={t('guide.levels.again')} />}
           </div>
           {tryIt && <p className="mt-2 text-[15px] text-dim">{t('levels.tryItHint')}</p>}
         </motion.div>
