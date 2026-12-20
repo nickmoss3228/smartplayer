@@ -3017,6 +3017,53 @@
     }
   },
   "testing": {
+    "main": {
+      "title": "Tests",
+      "yourName": "Your name",
+      "certificate": "Certificate · listening",
+      "check": "malako · verification code",
+      "heroTitle": "Prove you understand English by ear",
+      "heroText": "Five levels, from A1 to C1. Pass a test and the certificate is yours, with a link you can show.",
+      "openCertificate": "Open the {{level}} certificate",
+      "adviceEyebrow": "The penguin suggests",
+      "adviceTitle": "Try {{level}}",
+      "adviceFirst": "The test takes about {{minutes}} minutes. Find a quiet place and put on headphones.",
+      "adviceRetry": "Your best is {{best}}%, you need {{need}}%. Every attempt has new recordings, so you can try again.",
+      "adviceButton": "See the rules",
+      "allDone": "All five certificates are yours. The penguin is proud!",
+      "howTitle": "How a test works",
+      "how": {
+        "ears": "Listening only, no text",
+        "fresh": "New recordings every time",
+        "certificate": "70% or more: a certificate"
+      },
+      "levels": "Levels",
+      "tileCertified": "Certificate earned · {{percent}}%",
+      "tileTried_one": "{{count}} attempt · best {{best}}%, need {{need}}%",
+      "tileTried_other": "{{count}} attempts · best {{best}}%, need {{need}}%",
+      "tileFreshOnce": "About {{minutes}} min · each recording plays once",
+      "tileFresh": "About {{minutes}} min · each recording up to {{plays}} plays",
+      "badgeHave": "Earned",
+      "badgeNext": "Next"
+    },
+    "sheet": {
+      "minutes_one": "{{count}} min",
+      "minutes_other": "{{count}} min",
+      "minutesLabel": "the whole test",
+      "audiosLabel": "recordings, {{range}} min each",
+      "plays_one": "{{count}} time",
+      "plays_other": "up to {{count}}",
+      "playsLabel": "plays per recording",
+      "passLabel": "needed for the certificate",
+      "tasks": "Tasks",
+      "tries_one": "Your attempts: {{count}}",
+      "tries_other": "Your attempts: {{count}}",
+      "last": "{{date}} · {{percent}}%",
+      "best": "best · {{percent}}%",
+      "goal": "goal {{percent}}%",
+      "quiet": "Find a quiet place and put on headphones. The timer cannot be paused.",
+      "start": "Start the test"
+    },
     "eyebrow": "Testing",
     "title": "Test your listening and get a certificate",
     "intro": "Take a test and get a certificate for your level, from A1 to C1. We lead you there step by step: listen to stories, do the tasks, and when you feel confident, try yourself in real test conditions.",
@@ -3154,6 +3201,11 @@
       "loadError": "This test could not be opened.",
       "back": "Back to testing",
       "loading": "Loading…",
+      "testTitle": "Test {{level}}",
+      "taskOf": "Task {{n}} of {{total}}",
+      "playsLeftLabel": "Plays left: {{count}}",
+      "prev": "Back",
+      "next": "Next",
       "result": {
         "passed": "Passed",
         "failed": "Not passed this time",
@@ -3167,7 +3219,23 @@
         "noAnswer": "No answer",
         "points": "{{points}} / {{max}}",
         "right": "Correct",
-        "wrong": "Incorrect"
+        "wrong": "Incorrect",
+        "passedTitle": "Test {{level}} passed",
+        "failedTitle": "Test {{level}} not passed",
+        "passMark": "you needed {{pass}}%",
+        "certCard": "Certificate · listening",
+        "yourName": "Your name",
+        "penguinPassed": "Great job! You passed, and your certificate is ready.",
+        "penguinFailed": "Not this time, but every try trains your ear. Check the review and go again.",
+        "kind": {
+          "quiz": "Questions about the recording",
+          "gapFill": "Gaps",
+          "words": "Words",
+          "dictation": "Dictation"
+        },
+        "openShare": "Open the certificate and share",
+        "reviewToggle": "Review answers",
+        "nextLevel": "Next: {{level}}"
       }
     },
     "certificate": {
