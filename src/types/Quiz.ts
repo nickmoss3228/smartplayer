@@ -2,6 +2,9 @@
 // happens on the backend (see services/quizServices.ts): per-question via
 // checkQuizAnswer for immediate feedback, and authoritatively via
 // /api/progress/complete when the quiz is submitted.
+// Not the contract's QuizQuestion (backend/src/api/progress.ts): a story built in
+// the DB can send a null referenceTime and null clips, which Quiz.tsx does not
+// handle yet. Narrower than what the server sends; see the contract.
 export interface QuizQuestion {
   question: string;
   options: string[];

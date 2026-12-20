@@ -28,6 +28,16 @@ import { config } from "../config/env.js";
 import { signAudioUrl } from "../helpers/signedAudio.js";
 import { makeSlowCopies, SlowCopyError } from "../services/slowCopies.js";
 import { buildTextShape, cleanTranscript, describeMatches, markWords } from "../helpers/textShape.js";
+import type {
+  HandoutRefusal,
+  PartHandout,
+  PublishedStoriesResponse,
+  PublishedStory,
+  PublishedStoryListItem,
+  PublishedQuizQuestion,
+  PublishedStoryPart,
+  PublishedVocabEntry,
+} from "../api/story.js";
 
 // The story as mutateStory hands it to a mutation: parts always present.
 type StoryDoc = Parameters<Parameters<typeof storiesRepo.mutateStory>[1]>[0];
@@ -1290,7 +1300,8 @@ const lockPart = (part: PartDoc) => ({
 
 // The public copy of a word. `anchor` is Builder bookkeeping, a fragment of the
 // transcript, which never leaves the server (see helpers/textShape.js).
-const publicWord = ({ anchor, ...word }: PartDoc["vocabulary"][number]) => word;
+// The stored type has these optional; the DB columns are NOT NULL (image defaults to null).
+const publicWord = ({ anchor, ...word }: PartDoc["vocabulary"][number]) => word as PublishedVocabEntry;
 
 const openPart = (part: PartDoc) => ({
   partNumber: part.partNumber,
@@ -1298,7 +1309,8 @@ const openPart = (part: PartDoc) => ({
   locked: false,
   audioUrl: part.audioUrl,
   helpAudio: part.helpAudio ?? [],
-  timeMarkers: part.timeMarkers,
+  // Stored with label and color optional, but the DB columns are NOT NULL.
+  timeMarkers: part.timeMarkers as PublishedStoryPart["timeMarkers"],
   comicUrl: part.comicUrl ?? null,
   // The level page's "before you listen" card. Not `preview` — the caller
   // below sets that to `true` on a timed-sample part, which would erase it.
@@ -1316,7 +1328,8 @@ const openPart = (part: PartDoc) => ({
       fast: resolveQuizAudioPath(rest.audio?.fast as string),
       slow: resolveQuizAudioPath(rest.audio?.slow as string),
     },
-  })),
+    // referenceTime is optional in the stored type; the DB column is NOT NULL.
+  })) as PublishedQuizQuestion[],
   // Sent WITH its answers, unlike the quiz above: it is practice that pays
   // nothing and records nothing, so there is no score worth forging. The day
   // it rewards anything, grading moves server-side the way the quiz's did.
@@ -1377,7 +1390,8 @@ export async function getPublishedStory(req: Request, res: Response) {
       storyName: story.storyName,
       description: story.description,
       characterIcon: story.characterIcon,
-      category: story.category ?? null,
+      // Only "general" and "news" are ever written (updateStoryMeta checks).
+      category: (story.category ?? null) as PublishedStory["category"],
       coverUrl: story.coverUrl ?? null,
       localized: story.localized ?? null,
       // Sent whole to everyone, owner or not: who is in a story is not paid
@@ -1396,14 +1410,14 @@ export async function getPublishedStory(req: Request, res: Response) {
       previewSeconds: access.owned ? null : access.previewSeconds,
       requiredSkus: access.owned ? [] : catalog.skusGranting(storyKey(difficulty, storyId)),
       parts,
-    });
+    } satisfies PublishedStory);
   } catch (error) {
     console.error("getPublishedStory error:", error);
     res.status(500).json({ message: "Server error" });
   }
 }
 
-const handoutWord = (kind: string) => ({ word, definition, audioKey }: PartDoc["vocabulary"][number]) => ({
+const handoutWord = (kind: "vocabulary" | "phrasal") => ({ word, definition, audioKey }: PartDoc["vocabulary"][number]) => ({
   kind,
   en: audioKey,
   ru: word,
@@ -1440,11 +1454,15 @@ export async function getPartHandout(req: Request, res: Response) {
     // of that counts, so a guest (whose progress lives in the browser) gets
     // no handout; the app asks them to sign in instead.
     if (!req.user) {
-      return res.status(401).json({ code: "HANDOUT_SIGN_IN", message: "Sign in to get the handout." });
+      return res
+        .status(401)
+        .json({ code: "HANDOUT_SIGN_IN", message: "Sign in to get the handout." } satisfies HandoutRefusal);
     }
     const progress = await progressRepo.storyProgressFor(req.user._id, difficulty, storyId);
     if (!progress?.completedParts?.includes(partNumber)) {
-      return res.status(403).json({ code: "HANDOUT_QUIZ_FIRST", message: "Pass this part's quiz first." });
+      return res
+        .status(403)
+        .json({ code: "HANDOUT_QUIZ_FIRST", message: "Pass this part's quiz first." } satisfies HandoutRefusal);
     }
 
     const words = [
@@ -1469,7 +1487,7 @@ export async function getPartHandout(req: Request, res: Response) {
       // when there is none yet.
       translation: translation ? translation.split("\n") : null,
       words,
-    });
+    } satisfies PartHandout);
   } catch (error) {
     console.error("getPartHandout error:", error);
     res.status(500).json({ message: "Server error" });
@@ -1516,7 +1534,7 @@ export async function listPublishedStories(req: Request, res: Response) {
         storyName: story.storyName,
         description: story.description,
         characterIcon: story.characterIcon,
-        category: story.category,
+        category: story.category as PublishedStoryListItem["category"],
         coverUrl: story.coverUrl,
         localized: story.localized,
         totalParts: story.totalParts,
@@ -1538,7 +1556,7 @@ export async function listPublishedStories(req: Request, res: Response) {
     // the database holds, so this list is the only way the admin panel can
     // remove one. Sent on the same request the list already makes rather than
     // as a second round trip.
-    res.json({ stories, hidden });
+    res.json({ stories, hidden } satisfies PublishedStoriesResponse);
   } catch (error) {
     console.error("listPublishedStories error:", error);
     res.status(500).json({ message: "Server error" });

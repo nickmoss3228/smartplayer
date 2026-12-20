@@ -20,8 +20,10 @@ import { FIRE, getHouseItem, layoutProblem, starterLayout } from "../config/hous
 import { addDays, daysBetween, daysOfMilk, drinkPlan, fedAfterFeeding } from "../helpers/penguinDrink.js";
 import { moscowDay } from "../helpers/moscowDay.js";
 import { CHURN_COST, FEED_DAYS, ICE_CREAM } from "../config/currency.js";
+import type { HouseResponse, HouseState } from "../api/house.js";
+import type { StaleSoon, Wallet } from "../api/wallet.js";
 
-function serializeHouse(row: UserHouse, wallet: any, hungry: boolean, stale: any) {
+function serializeHouse(row: UserHouse, wallet: Wallet, hungry: boolean, stale: Partial<Record<"bitAward" | "cream", StaleSoon | null>> | null | undefined) {
   // days already paid for ahead (cream and ice cream feed him days in advance),
   // then the days the milk in the fridge covers
   const ahead = Math.max(0, daysBetween(moscowDay(), row.fedThrough));
@@ -41,7 +43,7 @@ function serializeHouse(row: UserHouse, wallet: any, hungry: boolean, stale: any
     warmThrough: row.warmThrough ?? null,
     // milk given back for the old house's furniture (migration 0016), 0 if none
     furnitureRefund: row.furnitureRefund ?? 0,
-  };
+  } satisfies HouseState;
 }
 
 /** Lock the house (making it on first use) and let the penguin drink what he is owed. */
@@ -60,9 +62,9 @@ async function openHouse(userId: string, tx: Tx) {
 }
 
 /** The house as the client gets it, with what goes stale next read inside the same transaction. */
-async function houseBody(userId: string, row: UserHouse, wallet: any, hungry: boolean, tx: Tx) {
+async function houseBody(userId: string, row: UserHouse, wallet: Wallet, hungry: boolean, tx: Tx) {
   const stale = await walletRepo.nextStale(userId, tx);
-  return { house: serializeHouse(row, wallet, hungry, stale), wallet };
+  return { house: serializeHouse(row, wallet, hungry, stale), wallet } satisfies HouseResponse;
 }
 
 const newUid = () => randomBytes(6).toString("hex");

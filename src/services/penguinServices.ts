@@ -1,22 +1,15 @@
 import axios from "axios";
 import { API_BASE } from "./apiClient";
 import type { PenguinLook } from "../config/wardrobeCatalog";
-import type { WalletBalances } from "./schoolServices";
+import type { PenguinResponse } from "@api/penguin";
 
 /**
- * The penguin's wardrobe (backend controllers/progress.controller.js): what he
+ * The penguin's wardrobe (backend controllers/penguin.controller.ts): what he
  * wears and which colours, hats, shoes and clothes the learner owns. Buying
- * and saving answer with the same shape, so the wallet stays current.
+ * and saving answer with the same shape, so the wallet stays current. The
+ * shapes are the API contract's (backend/src/api/penguin.ts).
  */
-export interface PenguinState {
-  look: PenguinLook;
-  ownedItemIds: string[];
-}
-
-export interface PenguinResponse {
-  penguin: PenguinState;
-  wallet: WalletBalances;
-}
+export type { PenguinState, PenguinResponse } from "@api/penguin";
 
 const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 

@@ -3,29 +3,14 @@
 // documented at the top of walletServices.ts.
 import { api } from "./apiClient";
 
-export interface EntitlementRow {
-  sku: string;
-  grantedAt: string;
-  /** null = never expires. Only an admin grant with `days` sets one. */
-  expiresAt: string | null;
-  source: "purchase" | "admin" | "promo";
-}
+import type { EntitlementRow, EntitlementsResponse } from "@api/user";
 
-export interface Entitlements {
-  entitlements: EntitlementRow[];
-  /**
-   * Resolved "difficulty/slug" keys of every PAID story this account owns, with
-   * sets and levels already expanded. The client gates on this, never on rows.
-   */
-  ownedStories: string[];
-  currency: string;
-  /**
-   * Which SKUs the SERVER will price right now. The bundled catalog carries
-   * production defaults, so this is what lets staging offer placeholder stories
-   * that production refuses without shipping a different build.
-   */
-  purchasableSkus: string[];
-}
+// The wire shape is the API contract's (backend/src/api/user.ts). `ownedStories`
+// is what the client gates on, never the rows; `purchasableSkus` is what the
+// SERVER will price right now (the bundled catalog carries production defaults,
+// so this lets staging offer placeholder stories without a different build).
+export type { EntitlementRow };
+export type Entitlements = EntitlementsResponse;
 
 /**
  * The empty state — used for guests and whenever the call fails.

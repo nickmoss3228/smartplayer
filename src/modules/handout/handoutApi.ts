@@ -5,39 +5,10 @@
 // carries the transcript as text, so the server sends it only for a part the
 // caller may open outright (a timed preview is refused with 403).
 import { api } from "../../services/apiClient";
-import type { LocalizedText, PartIntro } from "../../services/storyServices";
+import type { PartHandout } from "@api/story";
 
-/** A stretch of the transcript. With `word`, it is words[word], said here. */
-export interface HandoutRun {
-  text: string;
-  word?: number;
-}
-
-export interface HandoutWord {
-  kind: "vocabulary" | "phrasal";
-  /** The English, as it is said. */
-  en: string;
-  /** The Russian the app shows. */
-  ru: string;
-  definition: string;
-}
-
-export interface PartHandout {
-  difficulty: string;
-  storyId: string;
-  storyName: string;
-  storyTitle: LocalizedText;
-  totalParts: number;
-  partNumber: number;
-  title: string;
-  intro: PartIntro | null;
-  comicUrl: string | null;
-  /** Paragraphs of runs, stage directions removed. */
-  text: HandoutRun[][];
-  /** One Russian paragraph per English one, or null when none is written yet. */
-  translation: string[] | null;
-  words: HandoutWord[];
-}
+// The shape is the API contract's (backend/src/api/story.ts).
+export type { HandoutRun, HandoutWord, PartHandout } from "@api/story";
 
 export class HandoutLockedError extends Error {}
 

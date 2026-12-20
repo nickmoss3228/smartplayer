@@ -14,6 +14,7 @@ import type { Response } from "express";
 import type { Difficulty } from "../db/index.js";
 import { progress as progressRepo, stories as storiesRepo } from "../db/index.js";
 import { buildGapFill } from "../helpers/gapFill.js";
+import type { GapFillResponse } from "../api/vocab.js";
 
 const DIFFICULTIES = ["easy", "medium", "hard"];
 
@@ -36,7 +37,7 @@ export async function getGapFill(req: AuthedRequest, res: Response) {
     ]);
     // Seeded by the part, so the options keep their order between visits.
     const seed = [...`${difficulty}/${storyId}/${partNumber}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
-    res.json({ items: buildGapFill(phrases, vocab, Math.abs(seed)) });
+    res.json({ items: buildGapFill(phrases, vocab, Math.abs(seed)) } satisfies GapFillResponse);
   } catch (error) {
     console.error("Gap-fill error:", error);
     res.status(500).json({ message: "Server error" });

@@ -1,5 +1,6 @@
 import axios from "axios";
-import { RewardBonus, Wallet } from "../types/Wallet";
+import type { RewardBonus, Wallet } from "../types/Wallet";
+import type { VocabPlace, VocabReviewResult, VocabReviewSession, VocabStage } from "@api/vocab";
 import { API_BASE } from "./apiClient";
 
 
@@ -51,25 +52,8 @@ export const setVocabBookmark = async (
 
 // ── Spaced review of the копилка ────────────────────────────────────────────
 
-export interface VocabReviewSession {
-  /** Lowercased English keys, at most 15; stage 0..2 is the step they are on. */
-  words: { word: string; stage: number }[];
-  due: number;
-  mastered: number;
-  nextDueAt: string | null;
-}
-
-export interface VocabReviewResult {
-  reviewed: number;
-  mastered: number;
-  /** Paid by this submit. */
-  milk: number;
-  /** Cream for every 10 words mastered. */
-  cream: number;
-  wallet: Wallet | null;
-  due: number;
-  nextDueAt: string | null;
-}
+// The wire shapes are the API contract's (backend/src/api/vocab.ts).
+export type { VocabPlace, VocabReviewResult, VocabReviewSession, VocabStage } from "@api/vocab";
 
 export const fetchVocabReview = async (token: string): Promise<VocabReviewSession> => {
   const res = await axios.get(`${API_BASE}/api/progress/vocab-review`, {
@@ -90,17 +74,6 @@ export const submitVocabReview = async (
   return { ...res.data, wallet: res.data.wallet ?? null };
 };
 
-/** One learned word's place in the spaced review (GET /progress/vocab-stages). */
-export interface VocabStage {
-  /** Lowercased English key, the same as the копилка's. */
-  word: string;
-  /** 0 learned, 1..2 passed that many reviews, 3 mastered. */
-  stage: number;
-  learnedAt: string;
-  nextReviewAt: string | null;
-  due: boolean;
-}
-
 /** Every learned word with its review stage, newest first. Signed-in only. */
 export const fetchVocabStages = async (token: string): Promise<VocabStage[]> => {
   const res = await axios.get(`${API_BASE}/api/progress/vocab-stages`, {
@@ -110,22 +83,6 @@ export const fetchVocabStages = async (token: string): Promise<VocabStage[]> => 
 };
 
 // ── Where words come from ───────────────────────────────────────────────────
-
-/** One place a word appears — a row of the копилка. Mirrors VocabPlace in the backend's stories repo. */
-export interface VocabPlace {
-  key: string;
-  /** Russian, as the student sees it. */
-  word: string;
-  kind: "vocabulary" | "phrasal";
-  audioUrl: string | null;
-  difficulty: string;
-  storyId: string;
-  storyName: string;
-  storyTitle: { en: string; ru: string };
-  partNumber: number;
-  partTitle: string;
-  partTitleLocalized: { en: string; ru: string } | null;
-}
 
 /**
  * Every place these word keys appear in a story the caller may open. Public:

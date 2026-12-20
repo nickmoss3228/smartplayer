@@ -1,43 +1,15 @@
 import axios from "axios";
 import { API_BASE } from "./apiClient";
 import type { HouseEntry } from "../config/houseCatalog";
-import type { WalletBalances } from "./schoolServices";
-import type { StaleSoon } from "../types/Wallet";
+import type { HouseResponse } from "@api/house";
 
 /**
- * The penguin's house (backend controllers/house.controller.js). Every call
+ * The penguin's house (backend controllers/house.controller.ts). Every call
  * first lets the penguin drink what he is owed for the days since he last did
  * (one glass of milk a day out of the bitAward balance), so what comes back is
- * always today's state.
+ * always today's state. The shapes are the API contract's (backend/src/api/house.ts).
  */
-export interface HouseState {
-  layout: HouseEntry[];
-  /** The last Moscow day ("YYYY-MM-DD") he has had his milk for. */
-  fedThrough: string;
-  /** The fridge ran out: he is hungry until the learner earns more milk. */
-  hungry: boolean;
-  /** Glasses of milk in the fridge (the bitAward balance). */
-  milk: number;
-  /** How many more days that feeds him. */
-  daysOfMilk: number;
-  /** Cream in the wallet. */
-  cream: number;
-  /** The next milk and the next cream to go stale, or null when there is none. */
-  staleSoon: { milk: StaleSoon | null; cream: StaleSoon | null };
-  /** He ate an ice cream today and is happy for it. */
-  treat: boolean;
-  /** The fireplace has been stoked and the house is warm today. */
-  warm: boolean;
-  /** The last Moscow day ("YYYY-MM-DD") the house stays warm, or null when it never was. */
-  warmThrough: string | null;
-  /** Milk given back for the old house's furniture when the new room replaced it; 0 if none. */
-  furnitureRefund: number;
-}
-
-export interface HouseResponse {
-  house: HouseState;
-  wallet: WalletBalances;
-}
+export type { HouseState, HouseResponse } from "@api/house";
 
 const auth = (token: string) => ({ headers: { Authorization: `Bearer ${token}` } });
 

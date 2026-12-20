@@ -1,6 +1,7 @@
 import axios from "axios";
 import { QuizQuestion } from "../types/Quiz";
 import { API_BASE } from "./apiClient";
+import type { CheckAnswerResponse } from "@api/progress";
 
 
 // Public endpoints — no auth token. Guests take quizzes before ever signing
@@ -17,12 +18,12 @@ export const fetchQuizQuestions = async (
   return res.data.questions;
 };
 
-/** Whether the pick was right, and which option was — sent once an answer is in. */
-export interface AnswerCheck {
-  correct: boolean;
-  /** Absent from servers older than the reveal; the quiz then only marks the pick. */
-  correctOption?: number;
-}
+/**
+ * Whether the pick was right, and which option was — sent once an answer is in.
+ * `correctOption` is optional here only because servers older than the reveal
+ * did not send it; the quiz then just marks the pick.
+ */
+export type AnswerCheck = Partial<Pick<CheckAnswerResponse, "correctOption">> & Pick<CheckAnswerResponse, "correct">;
 
 export const checkQuizAnswer = async (
   difficulty: string,

@@ -1,48 +1,23 @@
 // types/Dashboard.ts
 import type { IconType } from "react-icons";
 
-export type Difficulty = "easy" | "medium" | "hard";
+import type {
+  Difficulty,
+  DifficultyOverview,
+  DifficultyProgressResponse,
+  LevelResult,
+  OverviewResponse,
+  StoryOverview,
+} from "@api/progress";
 
-export interface StoryOverview {
-  storyId: string;
-  storyName: string;
-  characterIcon: string;
-  totalParts: number;
-  completedParts: number[];
-  currentPart: number;
-}
+// The response shapes are the API contract's (backend/src/api/progress.ts).
+export type { Difficulty, DifficultyOverview, LevelResult, StoryOverview };
 
-export interface DifficultyOverview {
-  completed: number;
-  total: number;
-  stories: StoryOverview[];
-}
+export type OverviewData = OverviewResponse;
 
-export type OverviewData = Record<Difficulty, DifficultyOverview>;
-
-/**
- * One graded story part, as stored in Progress.levelResults on the backend and
- * returned verbatim by GET /api/progress/:difficulty. Keyed "storyId:partNumber".
- * completedAt arrives as an ISO string over the wire (it is a Date in Mongo).
- */
-export interface LevelResult {
-  completed: boolean;
-  correctAnswers: number;
-  totalQuestions: number;
-  completedAt?: string;
-}
-
+/** GET /api/progress/:difficulty for each difficulty, by difficulty. */
 export interface DetailedProgressMap {
-  [difficulty: string]: {
-    totalLevels: number;
-    completedLevels: number[];
-    currentLevel: number;
-    /**
-     * Optional because documents written before grading was added have no
-     * results map; the endpoint has always sent the field when it exists.
-     */
-    levelResults?: Record<string, LevelResult>;
-  };
+  [difficulty: string]: DifficultyProgressResponse;
 }
 
 export interface RankInfo {
