@@ -10,6 +10,9 @@ import { StatusButton, type RoomStatusData } from './RoomStatus';
 export const ROOM_COMMANDS = ['drink', 'sit', 'sleep', 'warm', 'window', 'dance', 'music', 'stretch', 'wave'] as const;
 export type RoomCommand = (typeof ROOM_COMMANDS)[number];
 
+/** The buttons actually shown. Stretch stays a command (he still stretches by himself) but has no button. */
+const SHOWN_COMMANDS = ROOM_COMMANDS.filter((c) => c !== 'stretch');
+
 const ICONS: Record<RoomCommand, IconType> = {
   drink: LuMilk,
   sit: LuArmchair,
@@ -141,7 +144,7 @@ export default function RoomActions({ onCommand, full = false, className = '', s
       aria-label={t('house.actions.label')}
       className="flex min-w-0 items-center gap-1 overflow-x-auto rounded-full bg-white/85 p-1.5 shadow-sm backdrop-blur [scrollbar-width:none] sm:gap-1.5"
     >
-      {ROOM_COMMANDS.map((c) => {
+      {SHOWN_COMMANDS.map((c) => {
         const Icon = ICONS[c];
         const off = c === 'drink' && full;
         const label = off ? t('house.actions.full') : t(`house.actions.${c}`);

@@ -2,13 +2,14 @@ import { useTranslation } from 'react-i18next';
 import { LuMoon, LuMove, LuOrbit, LuSun, LuSunrise, LuSunset, LuVideo } from 'react-icons/lu';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
+import { OrbitControls, PerformanceMonitor, useProgress } from '@react-three/drei';
 import * as THREE from 'three';
 import type { MascotAction, MascotExpression } from '../Mascot/mascotClips';
 import type { PenguinLook } from '../../config/wardrobeCatalog';
 import { pitchOf, type Floor } from './roomGeometry';
 import RoomPenguin, { FULL, type FridgeSpot, type PenguinTrack, type RoomGoal, type SeatSpot } from './RoomPenguin';
 import RoomActions, { type RoomCommand } from './RoomActions';
+import HouseLoading from './HouseLoading';
 import { StatusToast, moodOf, type FireState, type NoteKind, type RoomNote, type RoomStatusData } from './RoomStatus';
 import SurprisePresent from './SurprisePresent';
 import LogBasket from './LogBasket';
@@ -426,6 +427,21 @@ function ClockText() {
     return () => window.clearInterval(id);
   }, []);
   return <span className="tabular-nums opacity-70">{text}</span>;
+}
+
+/**
+ * The loading screen with the loaders' progress. Its own component on purpose: progress
+ * changes with every file, and only this small piece may re-render for it, never the scene.
+ */
+function SceneLoading({ leaving }: { leaving: boolean }) {
+  const { progress } = useProgress();
+  return <HouseLoading progress={progress} leaving={leaving} />;
+}
+
+/** Mounts only once everything in its Suspense has loaded, and says so. */
+function SceneIn({ onIn }: { onIn: (v: boolean) => void }) {
+  useEffect(() => onIn(true), [onIn]);
+  return null;
 }
 
 export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady, controls = false, controlsClassName = 'bottom-3', snowAfter, giftAfter, fireAfter, hungry = false, daysOfMilk, milk, onDrink, living = CABIN_LIVING, devCamera = false }: RoomSceneProps) {
@@ -888,6 +904,17 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   }, [here.walk]);
   const Shell = L.spec.Shell;
 
+  // The loading screen stays until the Suspense below has everything it waits for
+  // (house, furniture, penguin); then it fades out. Only the first time: a room
+  // change has its own fade. Textures fill in after, as they arrive.
+  const [sceneIn, setSceneIn] = useState(false);
+  const [loaderGone, setLoaderGone] = useState(false);
+  useEffect(() => {
+    if (!sceneIn) return;
+    const timer = window.setTimeout(() => setLoaderGone(true), 600);
+    return () => window.clearTimeout(timer);
+  }, [sceneIn]);
+
   return (
     <div className="absolute inset-0 overflow-hidden bg-[#140c08]" onPointerDownCapture={startSound}>
       <Canvas shadows dpr={dpr} gl={{ antialias: true }} camera={{ fov: L.spec.camera.vfov, position: [L.spec.home.x, L.spec.camera.eye, L.spec.camera.z] }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
@@ -960,8 +987,10 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
             onCue={onCue}
             onSound={play}
           />
+          <SceneIn onIn={setSceneIn} />
         </Suspense>
       </Canvas>
+      {!loaderGone && <SceneLoading leaving={sceneIn} />}
       {SHOW_FPS && <FpsMeter dpr={dpr} />}
       <StatusToast note={notes[0] ?? null} className="top-16" />
       {/* the room's dark corners */}

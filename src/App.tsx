@@ -29,6 +29,7 @@ import { CharacterProvider } from './context/CharacterContext';
 import { PenguinProvider } from './context/PenguinContext';
 import { Layout } from "./Layout"
 import PageLoader from "./components/PageLoader/PageLoader";
+import HouseLoading from "./components/Room/HouseLoading";
 
 // Lazy-loaded — each becomes its own chunk, fetched only when its route is
 // actually visited, instead of shipping in the single main bundle everyone
@@ -222,7 +223,14 @@ function App() {
                 />
                 <Route
                   path="/house"
-                  element={<ProtectedRoute><PenguinHouse /></ProtectedRoute>}
+                  element={
+                    <ProtectedRoute>
+                      {/* the room's own loading screen while its code (three.js) downloads */}
+                      <Suspense fallback={<HouseLoading className="fixed inset-x-0 top-13 bottom-(--tabbar-h) z-[15]" />}>
+                        <PenguinHouse />
+                      </Suspense>
+                    </ProtectedRoute>
+                  }
                 />
                 <Route
                   path="/room"

@@ -423,3 +423,22 @@
   transform-origin: 50% 80%;
   animation: words-button-tap 2.6s ease-in-out infinite;
 }
+
+/* /house loading screen (components/Room/HouseLoading.tsx) */
+@keyframes house-loading-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+.house-loading-bob {
+  animation: house-loading-bob 1.6s ease-in-out infinite;
+}
+@keyframes house-loading-run {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(300%); }
+}
+.house-loading-run {
+  animation: house-loading-run 1.3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .house-loading-bob, .house-loading-run { animation: none; }
+}
