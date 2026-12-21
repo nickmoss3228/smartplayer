@@ -1,8 +1,8 @@
 // services/testBankServices.ts
 //
 // The admin Test Bank's calls (/api/admin/test-items): the items the listening
-// tests are drawn from. Server side: backend/src/controllers/testItems.controller.js,
-// rules in backend/src/helpers/testItems.js, design in docs/testing-engine.md.
+// tests are drawn from. Server side: backend/src/controllers/testItems.controller.ts,
+// rules in backend/src/helpers/testItems.ts, design in docs/testing-engine.md.
 // Same admin token and error handling as adminServices.ts.
 
 import { API_URL, authHeaders, parseOrThrow } from "./adminServices";
@@ -13,7 +13,7 @@ export type TestItemGenre = "dialogue" | "monologue" | "announcement" | "intervi
 
 export const TEST_ITEM_GENRES: TestItemGenre[] = ["dialogue", "monologue", "announcement", "interview", "story"];
 
-/** Must match backend/src/helpers/testItems.js. */
+/** Must match backend/src/helpers/testItems.ts. */
 export const OPTION_COUNT = 4;
 export const GAP = "___";
 

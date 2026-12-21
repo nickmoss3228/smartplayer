@@ -5,7 +5,7 @@ import { canMove, itemProblems, readItemPatch } from "./testItems.js";
 
 const quiz = (over = {}) => ({
   id: "q1",
-  kind: "quiz",
+  kind: "quiz" as const,
   question: "Where are they?",
   options: ["At home", "At work", "In a shop", "On a bus"],
   answer: 2,
@@ -22,7 +22,7 @@ const ready = (over = {}) => ({
   ...over,
 });
 
-const codes = (item) => itemProblems(item).map((p) => p.code);
+const codes = (item: Parameters<typeof itemProblems>[0]) => itemProblems(item).map((p) => p.code);
 
 describe("readItemPatch", () => {
   it("copies only the fields that were sent", () => {
@@ -36,8 +36,8 @@ describe("readItemPatch", () => {
 
   it("drops fields a task kind does not have", () => {
     const result = readItemPatch({ tasks: [{ ...quiz(), extra: 1 }] });
-    assert.equal(result.ok, true);
-    assert.equal("extra" in result.patch.tasks[0], false);
+    assert.ok(result.ok);
+    assert.equal("extra" in result.patch.tasks![0]!, false);
   });
 
   for (const [label, body] of [
@@ -74,7 +74,7 @@ describe("itemProblems", () => {
 
   it("does not count tasks of a kind the level does not use", () => {
     // A1 uses quiz and words, not dictation.
-    const dictation = { id: "d", kind: "dictation", start: 1, end: 3, answer: "hello" };
+    const dictation = { id: "d", kind: "dictation" as const, start: 1, end: 3, answer: "hello" };
     const problems = itemProblems(ready({ tasks: [quiz({ id: "a" }), quiz({ id: "b" }), quiz({ id: "c" }), dictation] }));
     assert.deepEqual(
       problems.map((p) => [p.task, p.code]),
@@ -88,16 +88,16 @@ describe("itemProblems", () => {
   });
 
   it("wants exactly one gap in a gap-fill sentence", () => {
-    const gap = (sentence) => ({ id: "g", kind: "gapFill", sentence, options: ["a", "b", "c", "d"], answer: 0 });
-    const level = (sentence) => codes(ready({ level: "A2", tasks: [...ready().tasks, gap(sentence)] }));
+    const gap = (sentence: string) => ({ id: "g", kind: "gapFill" as const, sentence, options: ["a", "b", "c", "d"], answer: 0 });
+    const level = (sentence: string) => codes(ready({ level: "A2", tasks: [...ready().tasks, gap(sentence)] }));
     assert.deepEqual(level("I ___ bread."), []);
     assert.deepEqual(level("I need bread."), ["gapCount"]);
     assert.deepEqual(level("I ___ ___."), ["gapCount"]);
   });
 
   it("checks a dictation clip against the audio", () => {
-    const clip = (start, end) => ({ id: "d", kind: "dictation", start, end, answer: "hello" });
-    const level = (start, end) => codes(ready({ level: "B1", tasks: [...ready().tasks, clip(start, end)] }));
+    const clip = (start: number, end: number) => ({ id: "d", kind: "dictation" as const, start, end, answer: "hello" });
+    const level = (start: number, end: number) => codes(ready({ level: "B1", tasks: [...ready().tasks, clip(start, end)] }));
     assert.deepEqual(level(1, 3), []);
     assert.deepEqual(level(3, 1), ["clipBackwards"]);
     assert.deepEqual(level(1, 30), ["clipTooLong"]);

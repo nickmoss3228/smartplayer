@@ -1,4 +1,4 @@
-// controllers/testItems.controller.js
+// controllers/testItems.controller.ts
 //
 // The admin panel's Test Bank: the items the listening tests are drawn from
 // (docs/testing-engine.md). Admin-only; mounted at /api/admin/test-items.
@@ -9,7 +9,11 @@
 
 import crypto from "node:crypto";
 
+import type { Request, Response } from "express";
+
 import { isId, testItems } from "../db/index.js";
+import type { TestItemPatch, TestItemStatus } from "../db/repos/testItems.repo.js";
+import type { TestItem } from "../db/schema.js";
 import { canMove, itemProblems, readItemPatch } from "../helpers/testItems.js";
 import { signPrivateKey } from "../helpers/signedAudio.js";
 import { uploadPrivateBuffer } from "../helpers/uploadToStorage.js";
@@ -17,7 +21,7 @@ import { uploadPrivateBuffer } from "../helpers/uploadToStorage.js";
 /** Long enough to review an item, short enough that a copied link dies. */
 const REVIEW_URL_TTL_SECONDS = 60 * 60;
 const MAX_AUDIO_SECONDS = 15 * 60;
-const AUDIO_TYPES = {
+const AUDIO_TYPES: Record<string, string> = {
   "audio/mpeg": "mp3",
   "audio/mp3": "mp3",
   "audio/mp4": "m4a",
@@ -29,7 +33,7 @@ const AUDIO_TYPES = {
   "audio/webm": "webm",
 };
 
-const summary = (row) => ({
+const summary = (row: TestItem) => ({
   id: row.id,
   level: row.level,
   status: row.status,
@@ -47,13 +51,13 @@ const summary = (row) => ({
   updatedAt: row.updatedAt,
 });
 
-async function full(row) {
-  let audioUrl = null;
+async function full(row: TestItem) {
+  let audioUrl: string | null = null;
   if (row.audioKey) {
     try {
       audioUrl = await signPrivateKey(row.audioKey, REVIEW_URL_TTL_SECONDS);
     } catch (error) {
-      console.error("[testItems] could not sign audio:", error.message);
+      console.error("[testItems] could not sign audio:", (error as Error).message);
     }
   }
   return {
@@ -68,7 +72,7 @@ async function full(row) {
 }
 
 /** The item, or a 400/404 already sent (then null). */
-async function load(req, res) {
+async function load(req: Request, res: Response): Promise<TestItem | null> {
   const { id } = req.params;
   if (!isId(id)) {
     res.status(400).json({ error: "Malformed item id." });
@@ -82,17 +86,17 @@ async function load(req, res) {
   return row;
 }
 
-const notDraft = (res, row) =>
+const notDraft = (res: Response, row: TestItem) =>
   res.status(409).json({ error: `The item is ${row.status}; return it to draft to change it.`, status: row.status });
 
-export async function listTestItems(req, res) {
+export async function listTestItems(req: Request, res: Response) {
   const level = typeof req.query.level === "string" ? req.query.level : undefined;
   const status = typeof req.query.status === "string" ? req.query.status : undefined;
   const [rows, counts] = await Promise.all([testItems.list({ level, status }), testItems.counts()]);
   res.json({ items: rows.map(summary), counts });
 }
 
-export async function getTestItem(req, res) {
+export async function getTestItem(req: Request, res: Response) {
   const row = await load(req, res);
   if (row) res.json({ item: await full(row) });
 }
@@ -100,14 +104,18 @@ export async function getTestItem(req, res) {
 /** How much the generator may record about itself and its checks, as JSON. */
 const MAX_GENERATED_JSON = 20000;
 
-const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const isPlainObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 
 /**
  * The generator job's extras on a new item: `source: "generated"` with its
  * `generator` and `checks` records. Set only when the item is created; a save
  * never changes them. Null when the body is a hand-made item.
  */
-function readGenerated(body) {
+function readGenerated(
+  body: Record<string, unknown> | undefined,
+):
+  | { ok: true; fields: { source: "generated"; generator: Record<string, unknown>; checks: Record<string, unknown> } | null }
+  | { ok: false; error: string } {
   if (body?.source === undefined || body.source === "manual") return { ok: true, fields: null };
   if (body.source !== "generated") return { ok: false, error: "source must be manual or generated." };
   for (const field of ["generator", "checks"]) {
@@ -116,20 +124,22 @@ function readGenerated(body) {
       return { ok: false, error: `${field} is longer than ${MAX_GENERATED_JSON} characters as JSON.` };
     }
   }
-  return { ok: true, fields: { source: "generated", generator: body.generator, checks: body.checks } };
+  // Both checked by the loop above.
+  return { ok: true, fields: { source: "generated", generator: body.generator as Record<string, unknown>, checks: body.checks as Record<string, unknown> } };
 }
 
-export async function createTestItem(req, res) {
+export async function createTestItem(req: Request, res: Response) {
   const read = readItemPatch(req.body);
   if (!read.ok) return res.status(400).json({ error: read.error });
   if (!read.patch.level) return res.status(400).json({ error: "level is required." });
   const generated = readGenerated(req.body);
   if (!generated.ok) return res.status(400).json({ error: generated.error });
-  const row = await testItems.create({ ...read.patch, ...(generated.fields ?? {}) });
+  // level was checked just above.
+  const row = await testItems.create({ ...(read.patch as TestItemPatch & { level: string }), ...(generated.fields ?? {}) });
   res.status(201).json({ item: await full(row) });
 }
 
-export async function updateTestItem(req, res) {
+export async function updateTestItem(req: Request, res: Response) {
   const row = await load(req, res);
   if (!row) return;
   if (row.status !== "draft") return notDraft(res, row);
@@ -144,7 +154,7 @@ export async function updateTestItem(req, res) {
  * The item's recording, as multipart `file`, with `durationSeconds` measured
  * by the browser that picked the file (the server has no audio decoder).
  */
-export async function uploadTestItemAudio(req, res) {
+export async function uploadTestItemAudio(req: Request, res: Response) {
   const row = await load(req, res);
   if (!row) return;
   if (row.status !== "draft") return notDraft(res, row);
@@ -169,7 +179,7 @@ export async function uploadTestItemAudio(req, res) {
   res.json({ item: await full(saved) });
 }
 
-export async function setTestItemStatus(req, res) {
+export async function setTestItemStatus(req: Request, res: Response) {
   const row = await load(req, res);
   if (!row) return;
   const to = req.body?.status;
@@ -180,12 +190,12 @@ export async function setTestItemStatus(req, res) {
     const problems = itemProblems(row);
     if (problems.length > 0) return res.status(422).json({ error: "The item is not ready.", problems });
   }
-  const moved = await testItems.moveStatus(row.id, row.status, to, req.admin?.name ?? "admin");
+  const moved = await testItems.moveStatus(row.id, row.status as TestItemStatus, to, req.admin?.name ?? "admin");
   if (!moved) return res.status(409).json({ error: "The item changed status meanwhile; reload it." });
   res.json({ item: await full(moved) });
 }
 
-export async function deleteTestItem(req, res) {
+export async function deleteTestItem(req: Request, res: Response) {
   const row = await load(req, res);
   if (!row) return;
   if (row.status !== "draft" || row.approvedAt) {

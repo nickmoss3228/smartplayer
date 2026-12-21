@@ -2,7 +2,7 @@
 //
 // Listening-test certificates (docs/testing-engine.md §7). One per student
 // and level; a better pass updates it and keeps its code. The rules are in
-// helpers/certificates.js.
+// helpers/certificates.ts.
 
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
@@ -45,7 +45,7 @@ const isCodeClash = (error: unknown) =>
  * shown changes nothing. Returns the certificate as it stands.
  *
  * Call it inside the transaction that closes the attempt, so a pass and its
- * certificate land together. `makeCode` is helpers/certificates.js's
+ * certificate land together. `makeCode` is helpers/certificates.ts's
  * newCertificateCode (passed in: repos import no JS helpers).
  */
 export async function recordPass(

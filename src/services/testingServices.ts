@@ -1,8 +1,8 @@
 // services/testingServices.ts
 //
 // Taking a listening test (/api/testing). Server side:
-// backend/src/controllers/testing.controller.js, rules in
-// backend/src/helpers/testAttempts.js, design in docs/testing-engine.md §5.
+// backend/src/controllers/testing.controller.ts, rules in
+// backend/src/helpers/testAttempts.ts, design in docs/testing-engine.md §5.
 //
 // The server owns everything that decides a result: which recordings a test
 // gets, how many plays are left, the deadline and the marking. While a test is

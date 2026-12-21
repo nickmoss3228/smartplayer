@@ -1,10 +1,10 @@
 {
-  // Backend TypeScript, mid-migration (docs/backend-typescript-migration.md).
+  // Backend TypeScript (docs/backend-typescript-migration.md).
   //
-  // `include` covers src/**/*.ts AND src/**/*.js. The .js files are read
-  // (allowJs) so a .ts file that imports one gets its real types instead of
-  // `any`, but they are NOT type-checked themselves (checkJs off): each file
-  // is checked once it is renamed to .ts. The Dockerfile runs `tsc --noEmit`
+  // Everything the server runs is .ts. The .js files left in src/scripts are
+  // one-off scripts run by hand; no .ts file imports them, so they are outside
+  // the type check (no allowJs) and a .ts file that starts importing one gets
+  // an error, not a silent `any`. The Dockerfile runs `tsc --noEmit`
   // with this config, so a type error in any .ts file stops a deploy.
   //
   // There is still no build step: production runs the sources through tsx
@@ -30,10 +30,6 @@
     "noImplicitOverride": true,
     "verbatimModuleSyntax": true,
 
-    // Read the .js half for its types, without checking it (see the top).
-    "allowJs": true,
-    "checkJs": false,
-
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
@@ -41,6 +37,6 @@
     "sourceMap": true,
     "noEmitOnError": true
   },
-  "include": ["src/**/*.ts", "src/**/*.js"],
+  "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist", "drizzle.config.ts"]
 }

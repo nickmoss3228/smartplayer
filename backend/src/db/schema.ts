@@ -1239,12 +1239,12 @@ export const fakePayment = pgTable(
 //
 // `tasks` is jsonb under rule 3: the Test Bank writes the list whole and a
 // test reads it whole. Its shape, and every rule about it, is in
-// helpers/testItems.js, the one place that validates it.
+// helpers/testItems.ts, the one place that validates it.
 //
 // An item that was ever approved is never deleted, only retired: students'
 // histories will point at it.
 
-/** Mirror TEST_LEVEL_IDS / TEST_ITEM_GENRES in config/testLevels.js. */
+/** Mirror TEST_LEVEL_IDS / TEST_ITEM_GENRES in config/testLevels.ts. */
 const TEST_LEVELS = ["A1", "A2", "B1", "B2", "C1"] as const;
 const TEST_ITEM_STATUSES = ["draft", "approved", "retired"] as const;
 const TEST_ITEM_GENRES = ["dialogue", "monologue", "announcement", "interview", "story"] as const;
@@ -1306,7 +1306,7 @@ export const testItem = pgTable(
 // tasks, in what order, with the options shuffled and each answer remapped to
 // the shuffled order. It is server-only: what the student sees is derived from
 // it with every answer, the script and the audio key taken out
-// (helpers/testAttempts.js). Rule 3: built whole, read whole.
+// (helpers/testAttempts.ts). Rule 3: built whole, read whole.
 //
 // `plays` counts plays per clip ("s0", or "s0:<task key>" for a dictation
 // clip), incremented by one conditional UPDATE so two quick taps cannot both
@@ -1396,7 +1396,7 @@ export const certificate = pgTable(
   "certificate",
   {
     id: id().primaryKey(),
-    // Short, unambiguous and unguessable: "MLK-7Q4K-2M9X" (helpers/certificates.js).
+    // Short, unambiguous and unguessable: "MLK-7Q4K-2M9X" (helpers/certificates.ts).
     code: text().notNull(),
     userId: fk("user_id")
       .notNull()

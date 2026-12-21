@@ -1,8 +1,8 @@
-// helpers/testItems.js
+// helpers/testItems.ts
 //
 // The rules for a listening-test item (db table test_item): what the Test Bank
 // may save, and what an item needs before it can be approved. Pure: no
-// database, no request, so both halves are unit-tested in testItems.test.js.
+// database, no request, so both halves are unit-tested in testItems.test.ts.
 //
 // Two levels of strictness, on purpose:
 //
@@ -22,6 +22,8 @@
 //   dictation  start and end (seconds) of the clip to play, answer (what is said)
 
 import { TEST_ITEM_GENRES, TEST_LEVEL_IDS, TEST_TASK_KINDS, testLevel } from "../config/testLevels.js";
+import type { TestItem, TestTask } from "../db/schema.js";
+import type { TestItemPatch, TestItemStatus } from "../db/repos/testItems.repo.js";
 
 export const OPTION_COUNT = 4;
 export const MIN_TASKS = 4;
@@ -30,17 +32,17 @@ export const GAP = "___";
 /** A dictation clip longer than this is not dictation any more. */
 export const MAX_DICTATION_SECONDS = 20;
 
-const MAX = { title: 120, topic: 120, script: 20000, id: 40, text: 500, option: 200, answer: 200 };
+const MAX: Record<"title" | "topic" | "script" | "id" | "text" | "option" | "answer", number> = { title: 120, topic: 120, script: 20000, id: 40, text: 500, option: 200, answer: 200 };
 
 class PatchError extends Error {}
 
-const fail = (message) => {
+const fail: (message: string) => never = (message) => {
   throw new PatchError(message);
 };
 
-const isText = (value, max) => typeof value === "string" && value.length <= max;
+const isText = (value: unknown, max: number): value is string => typeof value === "string" && value.length <= max;
 
-function readOptions(task, where) {
+function readOptions(task: Record<string, unknown>, where: string): { options: string[]; answer: number } {
   const { options, answer } = task;
   if (!Array.isArray(options) || options.length !== OPTION_COUNT) {
     fail(`${where}: options must be a list of ${OPTION_COUNT}.`);
@@ -48,13 +50,13 @@ function readOptions(task, where) {
   if (!options.every((o) => isText(o, MAX.option))) {
     fail(`${where}: every option must be text of at most ${MAX.option} characters.`);
   }
-  if (!Number.isInteger(answer) || answer < 0 || answer >= OPTION_COUNT) {
+  if (!Number.isInteger(answer) || (answer as number) < 0 || (answer as number) >= OPTION_COUNT) {
     fail(`${where}: answer must be the index of one of the options (0 to ${OPTION_COUNT - 1}).`);
   }
-  return { options: [...options], answer };
+  return { options: [...options], answer: answer as number };
 }
 
-function readTask(task, index) {
+function readTask(task: Record<string, unknown>, index: number): TestTask {
   const where = `Task ${index + 1}`;
   if (!task || typeof task !== "object" || Array.isArray(task)) fail(`${where}: not an object.`);
   if (typeof task.id !== "string" || !task.id.trim() || task.id.length > MAX.id) {
@@ -89,26 +91,24 @@ function readTask(task, index) {
 /**
  * The fields of a save, checked and copied. Only the fields present in `body`
  * are returned, so a save can change one field without sending the rest.
- *
- * @returns {{ ok: true, patch: object } | { ok: false, error: string }}
  */
-export function readItemPatch(body) {
+export function readItemPatch(body: unknown): { ok: true; patch: TestItemPatch } | { ok: false; error: string } {
   try {
     if (!body || typeof body !== "object" || Array.isArray(body)) fail("Body must be an object.");
-    const patch = {};
+    const patch: TestItemPatch = {};
 
     if ("level" in body) {
-      if (!TEST_LEVEL_IDS.includes(body.level)) fail(`level must be one of ${TEST_LEVEL_IDS.join(", ")}.`);
-      patch.level = body.level;
+      if (!(TEST_LEVEL_IDS as readonly unknown[]).includes(body.level)) fail(`level must be one of ${TEST_LEVEL_IDS.join(", ")}.`);
+      patch.level = body.level as string;
     }
     if ("genre" in body) {
-      if (!TEST_ITEM_GENRES.includes(body.genre)) fail(`genre must be one of ${TEST_ITEM_GENRES.join(", ")}.`);
-      patch.genre = body.genre;
+      if (!(TEST_ITEM_GENRES as readonly unknown[]).includes(body.genre)) fail(`genre must be one of ${TEST_ITEM_GENRES.join(", ")}.`);
+      patch.genre = body.genre as string;
     }
-    for (const field of ["title", "topic", "script"]) {
+    for (const field of ["title", "topic", "script"] as const) {
       if (!(field in body)) continue;
-      if (!isText(body[field], MAX[field])) fail(`${field} must be text of at most ${MAX[field]} characters.`);
-      patch[field] = body[field];
+      if (!isText((body as Record<string, unknown>)[field], MAX[field])) fail(`${field} must be text of at most ${MAX[field]} characters.`);
+      patch[field] = (body as Record<string, unknown>)[field] as string;
     }
     if ("tasks" in body) {
       if (!Array.isArray(body.tasks)) fail("tasks must be a list.");
@@ -125,13 +125,20 @@ export function readItemPatch(body) {
   }
 }
 
-const blank = (value) => typeof value !== "string" || !value.trim();
-const same = (value) => value.trim().toLowerCase().replace(/\s+/g, " ");
+const blank = (value: unknown): boolean => typeof value !== "string" || !value.trim();
+const same = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, " ");
 
-function optionProblems(task) {
+function optionProblems(task: { options: string[] }): Omit<ItemProblem, "task">[] {
   if (task.options.some(blank)) return [{ code: "optionEmpty" }];
   if (new Set(task.options.map(same)).size !== task.options.length) return [{ code: "optionsSame" }];
   return [];
+}
+
+/** One thing standing between an item and approval (see itemProblems). */
+export interface ItemProblem {
+  task: number | null;
+  code: string;
+  params?: Record<string, string | number>;
 }
 
 /**
@@ -140,24 +147,26 @@ function optionProblems(task) {
  * as a whole; `code` is a key the Test Bank translates (studio testBank.problems).
  * Empty means the item can be approved.
  */
-export function itemProblems(item) {
-  const problems = [];
-  const add = (task, code, params) => problems.push(params ? { task, code, params } : { task, code });
+export function itemProblems(
+  item: Pick<TestItem, "audioKey" | "durationSeconds" | "title" | "script" | "level" | "tasks">,
+): ItemProblem[] {
+  const problems: ItemProblem[] = [];
+  const add = (task: number | null, code: string, params?: ItemProblem["params"]) => problems.push(params ? { task, code, params } : { task, code });
 
   if (!item.audioKey || item.durationSeconds == null) add(null, "noAudio");
   if (blank(item.title)) add(null, "noTitle");
   if (blank(item.script)) add(null, "noScript");
 
   const level = testLevel(item.level);
-  const kinds = level?.tasks ?? [];
-  const tasks = Array.isArray(item.tasks) ? item.tasks : [];
+  const kinds: readonly string[] = level?.tasks ?? [];
+  const tasks: TestTask[] = Array.isArray(item.tasks) ? item.tasks : [];
   const usable = tasks.filter((t) => kinds.includes(t.kind)).length;
   if (usable < MIN_TASKS) {
     add(null, "tooFewTasks", { min: MIN_TASKS, count: usable, level: item.level, kinds: kinds.join(", ") });
   }
 
   tasks.forEach((task, i) => {
-    const found = [];
+    const found: Omit<ItemProblem, "task">[] = [];
     if (!kinds.includes(task.kind)) found.push({ code: "kindNotUsed", params: { level: item.level, kind: task.kind } });
     switch (task.kind) {
       case "quiz":
@@ -196,10 +205,11 @@ export function itemProblems(item) {
  * Which status changes the Test Bank may make. An approved item goes back to
  * draft to be edited, and is retired rather than deleted.
  */
-export const STATUS_MOVES = {
+export const STATUS_MOVES: Record<string, readonly TestItemStatus[] | undefined> = {
   draft: ["approved", "retired"],
   approved: ["draft", "retired"],
   retired: ["draft"],
 };
 
-export const canMove = (from, to) => (STATUS_MOVES[from] ?? []).includes(to);
+export const canMove = (from: string, to: unknown): to is TestItemStatus =>
+  (STATUS_MOVES[from] ?? []).includes(to as TestItemStatus);

@@ -1,4 +1,4 @@
-// controllers/testing.controller.js
+// controllers/testing.controller.ts
 //
 // Taking a listening test (/api/testing; docs/testing-engine.md §5). Signed-in
 // students only. Everything that decides a result happens here: which items a
@@ -9,7 +9,10 @@
 // its deadline (plus a short grace for a slow network), it is marked with the
 // answers saved by then and closed as timed out.
 
+import type { Response } from "express";
+
 import { certificates, db, isId, testAttempts } from "../db/index.js";
+import type { TestAttempt } from "../db/schema.js";
 import { TEST_LEVELS, testLevel } from "../config/testLevels.js";
 import {
   DEADLINE_GRACE_MS,
@@ -25,18 +28,19 @@ import {
 } from "../helpers/testAttempts.js";
 import { signPrivateKey } from "../helpers/signedAudio.js";
 import { newCertificateCode, publicCertificate } from "../helpers/certificates.js";
+import type { AuthedRequest } from "../types/express.js";
 
 /** A signed audio link lives this long: enough to start playing, useless to share. */
 const PLAY_URL_TTL_SECONDS = 120;
 
-const userIdOf = (req) => String(req.user._id);
-const pastDeadline = (attempt, now = new Date()) => now.getTime() > attempt.deadlineAt.getTime() + DEADLINE_GRACE_MS;
+const userIdOf = (req: AuthedRequest): string => String(req.user._id);
+const pastDeadline = (attempt: TestAttempt, now: Date = new Date()): boolean => now.getTime() > attempt.deadlineAt.getTime() + DEADLINE_GRACE_MS;
 
 /**
  * Marks and closes an attempt. A pass also issues the level's certificate, or
  * moves it to this attempt if this one is better, in the same transaction.
  */
-async function close(attempt, { timedOut }) {
+async function close(attempt: TestAttempt, { timedOut }: { timedOut: boolean }): Promise<TestAttempt> {
   const marks = markAttempt(attempt.level, attempt.plan, attempt.answers);
   const closed = await db().transaction(async (tx) => {
     const row = await testAttempts.finish(
@@ -62,14 +66,15 @@ async function close(attempt, { timedOut }) {
     return row;
   });
   // Null: closed meanwhile by another request; that one's result stands.
-  return closed ?? (await testAttempts.findForUser(attempt.id, attempt.userId));
+  // The row itself is still there: it goes only with its user.
+  return closed ?? (await testAttempts.findForUser(attempt.id, attempt.userId))!;
 }
 
 /**
  * The attempt for the student, with the level's certificate once it is
  * submitted and passed (it may show a better attempt than this one).
  */
-async function withCertificate(attempt) {
+async function withCertificate(attempt: TestAttempt) {
   const view = studentView(attempt);
   if (attempt.status !== "submitted" || !attempt.passed) return { attempt: view, certificate: null };
   const mine = (await certificates.forUser(attempt.userId)).find((c) => c.level === attempt.level);
@@ -77,11 +82,11 @@ async function withCertificate(attempt) {
 }
 
 /** The attempt, closed first if its time has run out. */
-const settle = async (attempt) =>
+const settle = async (attempt: TestAttempt): Promise<TestAttempt> =>
   attempt.status === "in_progress" && pastDeadline(attempt) ? close(attempt, { timedOut: true }) : attempt;
 
 /** The student's attempt by :id, or a 400/404 already sent (then null). */
-async function load(req, res) {
+async function load(req: AuthedRequest, res: Response): Promise<TestAttempt | null> {
   const { id } = req.params;
   if (!isId(id)) {
     res.status(400).json({ error: "Malformed attempt id." });
@@ -95,11 +100,11 @@ async function load(req, res) {
   return settle(attempt);
 }
 
-const closedError = async (res, attempt) =>
+const closedError = async (res: Response, attempt: TestAttempt) =>
   res.status(409).json({ code: "closed", error: "This test is finished.", ...(await withCertificate(attempt)) });
 
 /** Every level: can it be taken now, and how has the student done at it. */
-export async function getLevels(req, res) {
+export async function getLevels(req: AuthedRequest, res: Response) {
   const userId = userIdOf(req);
   const openRow = await testAttempts.findOpen(userId);
   // Settled first: a test that times out on this read may issue a certificate.
@@ -117,7 +122,7 @@ export async function getLevels(req, res) {
     openAttempt: stillOpen ? { id: stillOpen.id, level: stillOpen.level, deadlineAt: stillOpen.deadlineAt } : null,
     levels: TEST_LEVELS.map((level) => {
       const mine = all.filter((a) => a.level === level.id);
-      const percent = (a) => (a.maxScore ? Math.round((a.score / a.maxScore) * 100) : 0);
+      const percent = (a: (typeof all)[number]) => (a.maxScore ? Math.round((a.score! / a.maxScore) * 100) : 0);
       const last = mine[0] ?? null;
       return {
         id: level.id,
@@ -136,7 +141,7 @@ export async function getLevels(req, res) {
   });
 }
 
-export async function startAttempt(req, res) {
+export async function startAttempt(req: AuthedRequest, res: Response) {
   const userId = userIdOf(req);
   const level = req.body?.level;
   if (!testLevel(level)) return res.status(400).json({ error: "Unknown level." });
@@ -167,7 +172,7 @@ export async function startAttempt(req, res) {
   res.status(201).json({ attempt: studentView(attempt) });
 }
 
-export async function getAttempt(req, res) {
+export async function getAttempt(req: AuthedRequest, res: Response) {
   const attempt = await load(req, res);
   if (attempt) res.json(await withCertificate(attempt));
 }
@@ -176,7 +181,7 @@ export async function getAttempt(req, res) {
  * One play of a clip: counted, then answered with a short-lived signed link.
  * A dictation clip comes with the stretch of the recording to play.
  */
-export async function playClip(req, res) {
+export async function playClip(req: AuthedRequest, res: Response) {
   const attempt = await load(req, res);
   if (!attempt) return;
   if (attempt.status !== "in_progress") return closedError(res, attempt);
@@ -186,11 +191,11 @@ export async function playClip(req, res) {
 
   // Signed before counting: a signing failure must not cost a play.
   const url = await signPrivateKey(clip.section.audioKey, PLAY_URL_TTL_SECONDS);
-  const limit = testLevel(attempt.level).plays;
+  const limit = testLevel(attempt.level)!.plays;
   const used = await testAttempts.countPlay(attempt.id, req.body.clip, limit);
   if (used === null) {
     const fresh = await testAttempts.findForUser(attempt.id, attempt.userId);
-    if (fresh?.status !== "in_progress") return closedError(res, fresh);
+    if (fresh?.status !== "in_progress") return closedError(res, fresh!);
     return res.status(409).json({ code: "no_plays_left", error: "No plays left for this recording." });
   }
   res.json({
@@ -201,19 +206,19 @@ export async function playClip(req, res) {
   });
 }
 
-export async function saveAnswers(req, res) {
+export async function saveAnswers(req: AuthedRequest, res: Response) {
   const attempt = await load(req, res);
   if (!attempt) return;
   if (attempt.status !== "in_progress") return closedError(res, attempt);
   const read = readAnswers(attempt.plan, req.body?.answers);
   if (!read.ok) return res.status(400).json({ error: read.error });
   const saved = await testAttempts.saveAnswers(attempt.id, read.answers);
-  if (!saved) return closedError(res, await testAttempts.findForUser(attempt.id, attempt.userId));
+  if (!saved) return closedError(res, (await testAttempts.findForUser(attempt.id, attempt.userId))!);
   res.json({ answers: saved.answers });
 }
 
 /** Marks and closes the test. Sending it twice returns the same result. */
-export async function submitAttempt(req, res) {
+export async function submitAttempt(req: AuthedRequest, res: Response) {
   let attempt = await load(req, res);
   if (!attempt) return;
   if (attempt.status === "in_progress" && req.body?.answers) {

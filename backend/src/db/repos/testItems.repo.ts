@@ -1,7 +1,7 @@
 // db/repos/testItems.repo.ts
 //
 // The listening tests' item bank (table test_item). What may be written, and
-// when an item may be approved, is decided in helpers/testItems.js; this file
+// when an item may be approved, is decided in helpers/testItems.ts; this file
 // only reads and writes rows.
 
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
@@ -55,7 +55,9 @@ export async function findById(id: string, tx: Tx = db()): Promise<TestItem | nu
 }
 
 export async function create(
-  fields: TestItemPatch & { level: string },
+  // The generator job also sends source, generator and checks (see
+  // readGenerated in controllers/testItems.controller.ts).
+  fields: TestItemPatch & { level: string } & Partial<Pick<TestItem, "source" | "generator" | "checks">>,
   tx: Tx = db(),
 ): Promise<TestItem> {
   const [row] = await tx

@@ -2,7 +2,7 @@
 //
 // Students' sittings of the listening tests (test_attempt) and the record of
 // every item a student has been given (test_item_seen). The rules live in
-// helpers/testAttempts.js; this file only reads and writes.
+// helpers/testAttempts.ts; this file only reads and writes.
 
 import { and, desc, eq, notExists, sql } from "drizzle-orm";
 
