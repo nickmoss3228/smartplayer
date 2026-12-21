@@ -824,7 +824,8 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
       track.current.x = s.pos.x;
       track.current.z = s.pos.z;
       track.current.moving = s.phase === 'walk' || s.phase === 'hopUp' || s.phase === 'hopDown';
-      const end = s.phase === 'walk' && s.path.length ? s.path[s.path.length - 1] : null;
+      // the last stop after the target, or (a straight walk, no stops) the target itself
+      const end = s.phase === 'walk' ? (s.path.length ? s.path[s.path.length - 1] : s.target) : null;
       track.current.to = end ? { x: end.x, z: end.z } : undefined;
       track.current.seat = s.phase === 'sit' || s.phase === 'settle' ? s.seat?.id : undefined;
       track.current.atFridge = s.phase === 'fridge';

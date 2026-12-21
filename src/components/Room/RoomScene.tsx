@@ -293,8 +293,9 @@ const EDGE_HARD = 0.85;
 /** The camera's spring: how stiff (1/s²); it is critically damped, so it never overshoots or wobbles. */
 const SPRING = 7;
 /**
- * At the fridge, and on his way there, he is kept this far right of the middle (a share of the
- * half-width): the fridge stands in the right-hand corner, and the room he came from is on the left.
+ * At the fridge he is kept this far right of the middle (a share of the half-width): the fridge
+ * stands in the right-hand corner, and the room he came from is on the left. On his way there the
+ * camera goes ahead of him (ZONE_KEEP), so he walks into the picture, not out of it.
  */
 const FRIDGE_KEEP = 0.35;
 /**
@@ -334,7 +335,7 @@ function CameraRig({ track, cam, start, fireX }: { track: { current: PenguinTrac
   const scn = useThree((s) => s.scene); // TEMP-DEBUG
   if (import.meta.env.DEV) (window as unknown as { __scene: unknown; __THREE: unknown }).__scene = scn; // TEMP-DEBUG
   if (import.meta.env.DEV) (window as unknown as { __THREE: unknown }).__THREE = THREE; // TEMP-DEBUG
-  const last = useRef({ x: start.x, dir: 0 });
+  const last = useRef({ x: start.x, dir: 0, v: 0 });
   // the views (camera x) and the lines between their areas
   const zones = useMemo(() => {
     const [a, b] = range;
@@ -358,6 +359,7 @@ function CameraRig({ track, cam, start, fireX }: { track: { current: PenguinTrac
     const vx = dt > 0 ? (t.x - last.current.x) / dt : 0;
     last.current.x = t.x;
     last.current.dir += (Math.max(-1, Math.min(1, vx / 0.4)) - last.current.dir) * Math.min(1, dt * 4);
+    last.current.v += (Math.max(-1, Math.min(1, vx)) - last.current.v) * Math.min(1, dt * 4);
     // the area that matters: where he is going, or (no end in sight) a little ahead of him
     const focus = t.moving && t.to ? t.to.x : t.moving ? t.x + last.current.dir * 0.6 : t.x;
     // lazing in the armchair: him and the fire he is looking at, together (no zones)
@@ -375,13 +377,19 @@ function CameraRig({ track, cam, start, fireX }: { track: { current: PenguinTrac
     // where his walk ends counts for the fridge framing, so the camera settles once, not twice
     const endX = t.moving && t.to ? t.to.x : t.x;
     let want = lounging ? (t.x + fireX!) / 2 : t.fridgeBound ? endX - FRIDGE_KEEP * half : views[zone.current];
+    // on his way to the fridge and still far from it: the camera rides ahead of him, the room he is
+    // walking into in the picture, and keeps his pace (below) instead of trailing behind
+    const ahead = t.fridgeBound && t.moving && Math.abs(want - t.x) > ZONE_KEEP * half;
     want = Math.max(t.x - ZONE_KEEP * half, Math.min(t.x + ZONE_KEEP * half, want));
     want = clamp(want, range);
     // and he is always in the picture, well clear of its edges: this comes after the slide range,
     // so it wins over it (he is the point of the app)
     want = Math.max(t.x - EDGE * half, Math.min(t.x + EDGE * half, want));
     // a critically damped spring to it: no snapping to his steps, no overshoot
-    vel.current += ((want - x.current) * SPRING - 2 * Math.sqrt(SPRING) * vel.current) * dt;
+    // (while it rides ahead of him its aim moves at his speed, so the spring is told that speed too:
+    // without it, it lags a step behind and shows the floor he has already crossed)
+    const pace = ahead ? last.current.v : 0;
+    vel.current += ((want - x.current) * SPRING + 2 * Math.sqrt(SPRING) * (pace - vel.current)) * dt;
     x.current += vel.current * dt;
     const lo = t.x - EDGE_HARD * half;
     const hi = t.x + EDGE_HARD * half;
