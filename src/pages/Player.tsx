@@ -61,6 +61,7 @@ import { formatPartList, skippedParts } from "../modules/hub/remainingParts";
 import { useGuide } from "../components/PenguinGuide/useGuide";
 import GuideButton from "../components/PenguinGuide/GuideButton";
 import PlayerGuide from "../components/PenguinGuide/PlayerGuide";
+import RunningTitle from "../components/Player/RunningTitle";
 
 // Whether a track's «Практика» button (the quiz and the practice games) stays
 // unlocked persists across visits (not just the current session) once the
@@ -744,6 +745,10 @@ const Player = React.memo(() => {
   // the player's only tour; the old GuidedTour went, so a new learner is not
   // shown round twice.
   const guide = useGuide("player", playerVisible);
+  // the buttons pinned at the right of the phone header: feedback always,
+  // repeat and the penguin's guide button when they show
+  const headerButtons =
+    1 + (canRepeat && playerVisible ? 1 : 0) + (playerVisible && (!guide.seen || guide.open) ? 1 : 0);
 
   return dbStoryLoading ? (
     <div className="flex justify-center items-center h-dvh">
@@ -868,11 +873,14 @@ const Player = React.memo(() => {
                 {t("player.partOf", { n: level, total: audioTracks.length })}
               </p>
               <h1
-                className={`text-lg text-black font-bold truncate md:px-0 md:text-[22px] md:font-extrabold md:leading-tight md:tracking-tight ${
-                  playerVisible ? (canRepeat ? "px-[8rem]" : "px-[5.5rem]") : "px-10"
-                }`}
+                // Phone: the title keeps clear of the pinned buttons, and no
+                // more: the back arrow on the left, and on the right one 40px
+                // button for each that is shown (repeat, the penguin, feedback).
+                className="text-lg text-black font-bold pl-9 pr-[var(--title-pr)] md:pl-0 md:pr-0 md:text-[22px] md:font-extrabold md:leading-tight md:tracking-tight"
+                style={{ "--title-pr": `${headerButtons * 40 + 4}px` } as React.CSSProperties}
               >
-                {audioTrack.title}
+                {/* on a phone a name too long for the header runs right to left */}
+                <RunningTitle text={audioTrack.title} />
               </h1>
             </div>
 
