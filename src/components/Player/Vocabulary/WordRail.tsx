@@ -159,7 +159,7 @@ export const WordRail: React.FC<WordRailProps> = ({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3.5" data-tour="tour-vocabulary">
+    <div className="flex min-h-0 flex-1 flex-col gap-3.5">
       {viewSwitch}
 
       {total > 0 && view === "text" && (

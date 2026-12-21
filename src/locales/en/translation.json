@@ -1126,53 +1126,6 @@
     "buy": "Unlock the story",
     "back": "Back"
   },
-  "guidedTour": {
-    "steps": [
-      {
-        "title": "Your Audio Track",
-        "body": "This is your English listening story. You can use it as a plain audio player — or switch on Enhanced Mode (we highly recommend it!) for a structured, segment-by-segment workout."
-      },
-      {
-        "title": "Playback Speed",
-        "body": "Speed sets how fast the audio plays: 0.65×, 0.8× or 1×. Pick the one where every word comes through clearly. After that, it is up to you!"
-      },
-      {
-        "title": "Enhanced Mode & Repeats",
-        "body": "With Enhanced Mode ON, every segment repeats automatically — pick ×1, ×2 or ×3."
-      }
-    ],
-    "stepCounter": "Step {{current}} of {{total}}",
-    "next": "Next",
-    "letsGo": "Let's go!",
-    "skip": "Skip",
-    "hints": {
-      "comics": {
-        "title": "Story Comics",
-        "body": "Every story comes with illustrated comics! Press the button and follow the visuals as you listen — seeing the scenes helps your brain connect English words to real meaning, making comprehension faster and more enjoyable."
-      },
-      "speed": {
-        "title": "Why three speeds?",
-        "body": "Think back to being a small child. Your mother explained everything to you slowly, word by word, and only later did you follow normal fast speech. Every child hears and speaks their first language slowly at first, then speeds up gradually. The three speeds retrace that path."
-      },
-      "repeat": {
-        "title": "Why three repetitions?",
-        "body": "The brain rarely remembers something after hearing it once. Think of a favourite song: the part you know best is the chorus, because it comes back again and again. Hearing each phrase three times turns it into a chorus."
-      },
-      "vocabulary": {
-        "title": "Key words",
-        "body": "Tap a word to hear it in English. They are written in Russian on purpose: English spelling often doesn't match the sound and gets in the way of hearing a word as it really is. First you hear the word and understand it; writing it comes later."
-      },
-      "mic": {
-        "title": "Repeat after me",
-        "body": "Now the player waits after each sentence for you to say it aloud, then moves on by itself. That is how the sounds of a new language become your own: a phrase you have said yourself is easier for your ear to catch later. Your takes are under Practice, on the \"Hear yourself\" tile. The recording stays on this device only."
-      },
-      "sos": {
-        "title": "SOS — sentence breakdown",
-        "body": "Can't make out a sentence? Press SOS for a short audio breakdown of exactly that sentence: what is said and how it sounds. Not every story has SOS yet; we are adding it gradually."
-      }
-    },
-    "gotIt": "Got it"
-  },
   "storyModal": {
     "grammarFocus": "Grammar",
     "tip": "Tips:",
