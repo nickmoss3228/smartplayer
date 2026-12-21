@@ -16,7 +16,6 @@ import { useProgress } from "../context/ProgressContext";
 import { useEntitlements } from "../context/EntitlementsContext";
 import { storyKey } from "../config/priceCatalog";
 import { useCatalog } from "../context/CatalogContext";
-import { GuidedTour } from "../components/GuidedTour/GuidedTour";
 import { useTranslation } from "react-i18next";
 import { IoChatbubbleEllipsesOutline, IoCloseOutline, IoCloudDoneOutline, IoMicOffOutline, IoMicOutline } from "react-icons/io5";
 import { saveLastPlayed } from "../services/lastPlayed";
@@ -740,10 +739,11 @@ const Player = React.memo(() => {
     [difficulty, resolvedStorySlug, level],
   );
 
-  // The penguin's tour of the player opens only from its button: the first
-  // visit already gets GuidedTour (three steps, then one-time hints), and two
-  // overlays at once would bury the player.
-  const guide = useGuide("player", false);
+  // The penguin's tour of the player: by itself the first time the player is
+  // on screen (not over a quiz or the practice), then from its button. It is
+  // the player's only tour; the old GuidedTour went, so a new learner is not
+  // shown round twice.
+  const guide = useGuide("player", playerVisible);
 
   return dbStoryLoading ? (
     <div className="flex justify-center items-center h-dvh">
@@ -773,7 +773,6 @@ const Player = React.memo(() => {
     <div
       className={`h-dvh overflow-hidden bg-gradient-to-br ${theme.background} pt-1`}
     >
-      <GuidedTour />
       {previewEnded && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 dialog-backdrop-in"
@@ -881,7 +880,6 @@ const Player = React.memo(() => {
               {canRepeat && playerVisible && (
                 <button
                   type="button"
-                  data-tour="tour-mic"
                   onClick={repeat.toggle}
                   aria-pressed={repeat.enabled}
                   aria-label={repeat.enabled ? t("repeatMode.buttonOn") : t("repeatMode.button")}

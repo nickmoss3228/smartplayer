@@ -123,7 +123,6 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
           {/* Row A — Help · Prev · Play/Pause · Next · Mode toggle */}
           <div className="flex items-center justify-between gap-0">
             <button
-              data-tour="tour-sos"
               data-guide="sos-m"
               onClick={onOpenHelp}
               disabled={!hasHelpAudio}
@@ -172,8 +171,6 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             : "bg-black/20 hover:bg-black/30"
         } text-white`}
                 onClick={onPlayPause}
-              data-tour-avoid=""
-              data-playing={showPauseIcon ? "true" : "false"}
                 aria-label={showPauseIcon ? t("controls.pause") : t("controls.play")}
               >
                 {showPauseIcon ? (
@@ -207,7 +204,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
 
           {/* Row B — Speed + Repeat (repeat sits right, under the mode toggle) */}
           <div className="grid grid-cols-2 gap-[clamp(0.75rem,4vw,2.5rem)]">
-            <div className="flex flex-col items-center" data-tour="tour-speed" data-guide="speed-m">
+            <div className="flex flex-col items-center" data-guide="speed-m">
               <div className="flex items-center justify-evenly w-full max-w-[220px]">
                 {PLAYBACK_RATES.map((speed) => (
                   <button
@@ -223,7 +220,6 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
 
             <div
               className={`flex flex-col items-center ${disabledClass}`}
-              data-tour="tour-repeat"
             >
               {/* w-full + justify-between → pills spread across their column */}
               {/* Ascending here, unlike desktop: this cluster sits on the right
@@ -270,7 +266,6 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
         <div className="grid grid-cols-[1fr_auto_1fr] items-center">
           <button
             type="button"
-            data-tour="tour-sos"
             data-guide="sos-d"
             onClick={onOpenHelp}
             disabled={!hasHelpAudio}
@@ -301,8 +296,6 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             <button
               type="button"
               onClick={onPlayPause}
-              data-tour-avoid=""
-              data-playing={showPauseIcon ? "true" : "false"}
               aria-label={showPauseIcon ? t("controls.pause") : t("controls.play")}
               className={`flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full border-none
                 text-white transition-all duration-200 active:scale-95 ${
@@ -363,7 +356,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             </div>
           </div>
 
-          <div className={`flex flex-col items-center gap-1.5 ${disabledClass}`} data-tour="tour-speed" data-guide="speed-d">
+          <div className={`flex flex-col items-center gap-1.5 ${disabledClass}`} data-guide="speed-d">
             <span className={deskLabel}>{t("controls.speed")}</span>
             <div className={segGroup}>
               {PLAYBACK_RATES.map((speed) => (
@@ -381,7 +374,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             </div>
           </div>
 
-          <div className={`flex flex-col items-end gap-1.5 justify-self-end ${disabledClass}`} data-tour="tour-repeat">
+          <div className={`flex flex-col items-end gap-1.5 justify-self-end ${disabledClass}`}>
             <span className={deskLabel}>{t("controls.repeat")}</span>
             <div className={segGroup}>
               {[1, 2, 3].map((count) => (

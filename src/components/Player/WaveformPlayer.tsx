@@ -426,7 +426,6 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
               justify-between needs to push the group down. */}
           <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 px-4 overflow-y-auto">
             {comicUrl && <div
-              data-tour="tour-comics"
               className="min-h-[56px] max-h-[32vh] flex items-center justify-center py-1"
             >
               <ComicsDisplay
@@ -439,7 +438,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
 
             <div className="shrink-0 flex flex-col gap-2">
               {windowWords.length > 0 && (
-                <div className="shrink-0" data-tour="tour-vocabulary" data-guide="words-m">
+                <div className="shrink-0" data-guide="words-m">
                   <WordsButton total={windowWords.length} learned={learnedInPart} onOpen={() => {
                     if (!isPreview) reachGoalOnce("vocab_opened", goalKey, goalParams);
                     setWordsOpen(true);
@@ -447,7 +446,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                 </div>
               )}
 
-              <div className="shrink-0" data-tour="tour-player">
+              <div className="shrink-0">
                 <WaveformDisplay
                   waveformRef={waveformRef}
                   isLoading={isLoading}
@@ -475,7 +474,6 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
        mt-4
        flex flex-col
        min-h-[180px]"
-            data-tour="tour-controls"
             data-guide="controls-m"
           >
             <PlayerControls
@@ -527,14 +525,13 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
             <div className={`flex shrink-0 flex-col gap-4 lg:min-h-0 ${comicUrl ? "lg:justify-start" : "lg:justify-center"}`}>
               {comicUrl && (
                 <div
-                  data-tour="tour-comics"
                   className="h-[clamp(120px,20vh,200px)] shrink-0 lg:h-auto lg:min-h-24 lg:max-h-[236px] lg:flex-1 lg:shrink"
                 >
                   <ComicsDisplay variant="banner" src={comicUrl} title={trackTitle} />
                 </div>
               )}
 
-              <div data-tour="tour-player" className="shrink-0">
+              <div className="shrink-0">
                 <WaveformDisplay
                   waveformRef={waveformRef}
                   isLoading={isLoading}
@@ -550,7 +547,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                 />
               </div>
 
-              <div data-tour="tour-controls" data-guide="controls-d" className="shrink-0">
+              <div data-guide="controls-d" className="shrink-0">
                 <PlayerControls
                   isPlaying={isPlaying}
                   isControlledMode={isControlledMode}
