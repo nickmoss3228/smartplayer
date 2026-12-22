@@ -36,10 +36,14 @@ function toonRamp() {
 
 /** How much of a texture's fine detail stays (the rest is its blurred colour): 1 photo, 0 flat paint. */
 const DETAIL = 0.45;
-/** A little more colour than the photos have, like the penguin's palette. */
-const SATURATION = 1.2;
+/**
+ * How far a coloured light may tint the room: 1 as physics has it, 0 only brighter or darker. The
+ * fire's and the lamps' orange on brown wood leaves almost no green or blue: the walls and the
+ * floor went blood red. (The penguin has the same, stronger: clayMaterials TOON_TINT.)
+ */
+const TINT = 0.55;
 /** Light a surface gives itself, so its shadow side keeps its colour (the penguin's TOON_SELF is 0.24). */
-const SELF = 0.06;
+const SELF = 0.2;
 
 type Lit = THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial | THREE.MeshLambertMaterial | THREE.MeshPhongMaterial;
 
@@ -94,7 +98,11 @@ function toToon(src: Lit): THREE.MeshToonMaterial {
       )
       .replace(
         '#include <opaque_fragment>',
-        `outgoingLight = mix( vec3( dot( outgoingLight, vec3( 0.299, 0.587, 0.114 ) ) ), outgoingLight, ${SATURATION.toFixed(2)} );
+        `{
+  vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+  float bright = dot( lit / max( diffuseColor.rgb, vec3( 1e-3 ) ), vec3( 0.299, 0.587, 0.114 ) );
+  outgoingLight += ( diffuseColor.rgb * bright - lit ) * ${(1 - TINT).toFixed(2)};
+}
 #include <opaque_fragment>`,
       );
   };

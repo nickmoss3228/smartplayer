@@ -25,9 +25,9 @@ function Oval({ w, d, h, y, material }: { w: number; d: number; h: number; y: nu
 }
 
 export default function CoffeeTable() {
-  const wood = useMemo(() => surfaceMaterial('cabinWood'), []);
+  const wood = useMemo(() => surfaceMaterial('houseWood'), []);
   const dark = useMemo(() => {
-    const m = (surfaceMaterial('cabinWood') as THREE.MeshStandardMaterial).clone();
+    const m = (surfaceMaterial('houseWood') as THREE.MeshStandardMaterial).clone();
     m.color.multiplyScalar(0.7);
     return m;
   }, []);
