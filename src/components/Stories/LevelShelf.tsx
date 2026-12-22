@@ -84,7 +84,7 @@ const OfferRow = ({ sku, title, meta, fullMinor, priceMinor, inCart, highlighted
       <button
         type="button"
         onClick={onToggle}
-        className={`font-mono cursor-pointer rounded-[2px] px-2.5 py-1.5 text-[11px] uppercase tracking-[0.18em] transition-colors ${
+        className={`font-mono cursor-pointer rounded-[2px] px-2.5 py-1.5 text-[12px] uppercase tracking-[0.08em] transition-colors ${
           inCart
             ? 'border border-gray-300 text-gray-500 hover:bg-gray-50'
             : 'bg-gray-900 text-white hover:bg-gray-700'
@@ -157,7 +157,7 @@ export const LevelShelf = ({ difficulty, filter, highlightSku, onPreview }: Prop
         <h2 className="text-xl font-extrabold uppercase leading-none tracking-tight text-gray-900 sm:text-2xl">
           {t(`list.difficultyTitle.${difficulty}`)}
         </h2>
-        <span className="font-mono shrink-0 text-[11px] uppercase tracking-[0.18em] text-gray-500 tabular-nums">
+        <span className="font-mono shrink-0 text-[12px] uppercase tracking-[0.08em] text-gray-500 tabular-nums">
           {t('levels.fatLabel')}{' '}
           <span className="font-semibold text-gray-800">{t(`levels.${levelFat[difficulty]}`)}</span>
           <span className="mx-1.5 text-gray-300">·</span>
@@ -177,7 +177,7 @@ export const LevelShelf = ({ difficulty, filter, highlightSku, onPreview }: Prop
       ) : (
         groups.map(({ category, stories: groupStories }) => (
           <div key={category} className="flex flex-col gap-2">
-            <h3 className="font-mono px-0.5 text-[10px] uppercase tracking-[0.16em] text-gray-500">
+            <h3 className="font-mono px-0.5 text-[12px] uppercase tracking-[0.08em] text-gray-500">
               {t(`list.category.${category}`)}
             </h3>
 

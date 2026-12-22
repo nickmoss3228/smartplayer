@@ -12,7 +12,7 @@ import { IoChevronForward, IoCreateOutline, IoGridOutline } from 'react-icons/io
 import { MILESTONES, jarProgress, type StageBucket } from '../../modules/vocab/kopilkaModel';
 import leoSketch from '../../assets/landing/cast/leo-sketch.webp';
 
-const mono = 'font-mono text-[10px] uppercase tracking-[0.16em]';
+const mono = 'font-mono text-[12px] uppercase tracking-[0.08em]';
 
 /** A stage drawn by shape, not colour: empty, half, full. */
 export const StageDot = ({ bucket, className = '' }: { bucket: StageBucket; className?: string }) => (
@@ -107,7 +107,7 @@ export const KopilkaHero = ({
             style={{ width: `${milestoneShare(count) * 100}%` }}
           />
         </div>
-        <div className="mt-1.5 grid grid-cols-5 text-right text-[11px] font-semibold tabular-nums">
+        <div className="mt-1.5 grid grid-cols-5 text-right text-[12px] font-semibold tabular-nums">
           {MILESTONES.map((m) => (
             <span key={m} className={reached.includes(m) ? 'text-white' : 'text-white/50'}>
               {m}

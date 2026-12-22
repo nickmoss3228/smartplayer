@@ -226,7 +226,7 @@ export const StoryCard = ({
         ) : (
           (hasStarted || isCompleted) && (
             <span
-              className={`list-card__chip absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-chip px-1.5 py-[3px] text-[10px] font-semibold tabular-nums ${
+              className={`list-card__chip absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-chip px-1.5 py-[3px] text-[12px] font-semibold tabular-nums ${
                 isCompleted ? 'bg-gray-900 text-white' : 'bg-[var(--level-accent)] text-white'
               }`}
             >
@@ -252,7 +252,7 @@ export const StoryCard = ({
             the top-left corner, and the accent progress bar runs along the
             bottom edge. */}
         <span className="absolute inset-x-[7%] top-1/2 z-10 block -translate-y-1/2 rounded-tile bg-gray-900 px-2.5 py-2 text-white transition-transform duration-500 ease-out sm:group-hover:translate-y-0">
-          <span className="block text-[11px] font-bold uppercase leading-tight tracking-wide line-clamp-3 sm:text-[13px]">
+          <span className="block text-[12px] font-bold uppercase leading-tight tracking-wide line-clamp-3 sm:text-[13px]">
             {story.title}
           </span>
         </span>
@@ -272,7 +272,7 @@ export const StoryCard = ({
       {/* Below the panel: "available", or parts · price · buy. Kept outside
           the card button so "open" and "buy" are two separate targets —
           nesting them would make the whole card ambiguous to a keyboard. */}
-      <div className="font-mono mt-1.5 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.16em]">
+      <div className="font-mono mt-1.5 flex items-center justify-between gap-2 text-[12px] uppercase tracking-[0.08em]">
         {!isShop && isLocked ? (
           <>
             {/* "3 parts free" only means something next to a shop that sells
@@ -308,7 +308,7 @@ export const StoryCard = ({
               <button
                 type="button"
                 onClick={onBuy}
-                className={`font-mono shrink-0 cursor-pointer rounded-chip px-2 py-1 text-[10px] uppercase tracking-[0.16em] transition-colors ${
+                className={`font-mono shrink-0 cursor-pointer rounded-chip px-2 py-1 text-[12px] uppercase tracking-[0.08em] transition-colors ${
                   isShop && inCart
                     ? 'border border-gray-300 text-gray-500 hover:bg-gray-50'
                     : 'bg-gray-900 text-white hover:bg-gray-700'
@@ -321,7 +321,7 @@ export const StoryCard = ({
         )}
       </div>
       {isLocked && isShop && (freeHint || onPreview) && (
-        <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-gray-400">
+        <div className="mt-1 flex items-center justify-between gap-2 text-[12px] text-gray-400">
           <span className="min-w-0 truncate">{freeHint}</span>
           {onPreview && (
             <button

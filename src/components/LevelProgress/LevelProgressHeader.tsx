@@ -42,7 +42,7 @@ export const LevelProgressHeader: React.FC<Props> = ({ difficulty, theme, storyT
       </button>
 
       <div className="min-w-0 flex-1">
-        <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-dim">
+        <div className="font-mono text-[12px] uppercase tracking-[0.08em] text-dim">
           {t(`levelProgress.${difficulty}Title`)}
         </div>
         <h1 className="m-0 text-[22px] md:text-[32px] font-extrabold tracking-[-0.03em] leading-tight text-ink line-clamp-2 break-words animate-slide-up">

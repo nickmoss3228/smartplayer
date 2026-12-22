@@ -145,7 +145,7 @@ const DifficultyModal: React.FC<DifficultyModalProps> = ({
                     <p className="font-bold text-black/85 truncate text-sm">
                       {groupFor(story.storyId)?.title ?? story.storyName}
                     </p>
-                    <p className="text-[11px] text-black/50 mt-0.5">
+                    <p className="text-[12px] text-black/50 mt-0.5">
                       {t("dashboard.home.partsOf", { completed: story.completedParts.length, count: story.totalParts })}
                     </p>
                     {/* Mini bar */}
@@ -165,7 +165,7 @@ const DifficultyModal: React.FC<DifficultyModalProps> = ({
                 {/* Parts grid — shown when expanded */}
                 {isExpanded && (
                   <div className="px-4 pb-4 pt-1 animate-fade-in">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-black/30 mb-3">
+                    <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-black/30 mb-3">
                       {t("dashboard.modal.storyParts")}
                     </p>
                     <div className="grid grid-cols-5 gap-2">
@@ -190,7 +190,7 @@ const DifficultyModal: React.FC<DifficultyModalProps> = ({
                               `}
                               title={`${t("dashboard.modal.part")} ${partNumber} — ${t(`dashboard.status.${status}`)}`}
                             >
-                              <span className="text-[10px] opacity-60">
+                              <span className="text-[12px] opacity-60">
                                 {partNumber}
                               </span>
                               {renderStatusIcon(status)}
@@ -201,7 +201,7 @@ const DifficultyModal: React.FC<DifficultyModalProps> = ({
                     </div>
 
                     {/* Legend */}
-                    <div className="mt-4 flex flex-wrap gap-3 text-[11px] text-black/40">
+                    <div className="mt-4 flex flex-wrap gap-3 text-[12px] text-black/40">
                       {(
                         [
                           { status: "completed" as LevelStatus, label: t("dashboard.status.completed") },

@@ -189,7 +189,7 @@ const TestRulesSheet = ({ level: id, onClose, standing }: TestRulesSheetProps) =
             <p className="m-0 text-[13px] font-extrabold text-ink">{t('testing.sheet.tries', { count: standing?.attempts ?? 0 })}</p>
             <div className="mt-2 flex h-[76px] items-end gap-2">
               {tries.map((x) => (
-                <div key={x.key} className="flex flex-1 flex-col items-center gap-1 text-center text-[11px] font-bold text-ink">
+                <div key={x.key} className="flex flex-1 flex-col items-center gap-1 text-center text-[12px] font-bold text-ink">
                   <div
                     className={`w-full rounded-[6px] ${x.target ? 'box-border border-2 border-dashed border-[#888]' : 'bg-ink'}`}
                     style={{ height: `${Math.max(6, Math.round(x.percent * 0.5))}px` }}

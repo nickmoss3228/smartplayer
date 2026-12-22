@@ -93,7 +93,7 @@ const StoryProgressModal: React.FC<StoryProgressModalProps> = ({
 
         {/* Parts Grid */}
         <div className="p-5 overflow-y-auto flex-1">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-gray-400 mb-3">
+          <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-gray-400 mb-3">
             {t("dashboard.modal.storyParts")}
           </p>
           <div className="grid grid-cols-5 gap-3">

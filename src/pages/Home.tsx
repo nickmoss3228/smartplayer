@@ -17,8 +17,10 @@ import { useProfile } from '../context/ProfileContext';
 import { loadLastPlayed } from '../services/lastPlayed';
 import { readLastLevel } from '../services/lastLevel';
 import { pickContinue, startedStories, partsCompletedSince, partsPerDaySince, startOfWeek } from '../modules/hub/hubData';
+import { moscowDay, partsByDay } from '../modules/profile/profileModel';
+import { usePrefs } from '../modules/settings/preferences';
 import { difficultyForLevel, isEnglishLevel } from '../modules/onboarding/onboardingOptions';
-import { useHubProgress } from '../components/Home/useHubData';
+import { useHubProgress, useHubStreak } from '../components/Home/useHubData';
 import { ContinueCard, LevelsCard, ReviewDueCard, StartedCard } from '../components/Home/HubCards';
 import { KopilkaHubCard, TestingHubCard, WeekCard } from '../components/Home/HubMonoCards';
 import { useVocabDue } from '../modules/vocab/useVocabDue';
@@ -58,6 +60,11 @@ const Home = () => {
   const weekParts = useMemo(() => partsCompletedSince(detailed, weekStart), [detailed, weekStart]);
   const weekPerDay = useMemo(() => partsPerDaySince(detailed, weekStart), [detailed, weekStart]);
 
+  // The day streak and the daily goal, counted as the profile page counts them.
+  const streak = useHubStreak();
+  const { dailyGoalParts } = usePrefs();
+  const partsToday = useMemo(() => partsByDay(detailed).get(moscowDay(new Date())) ?? 0, [detailed]);
+
   const name = profile?.nickname?.trim();
 
   return (
@@ -86,7 +93,7 @@ const Home = () => {
             <LevelsCard overview={overview} current={target?.difficulty ?? lastLevel} />
           </div>
           <div data-guide="week" className="animate-fade-in-delay-2">
-            <WeekCard parts={weekParts} perDay={weekPerDay} weekStart={weekStart} />
+            <WeekCard parts={weekParts} perDay={weekPerDay} weekStart={weekStart} habit={{ streak, today: partsToday, goal: dailyGoalParts }} />
           </div>
 
           {started.length > 0 && (

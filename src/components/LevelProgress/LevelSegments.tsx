@@ -29,7 +29,7 @@ export const LevelSegments: React.FC<Props> = ({
 
   return (
     <div className="flex flex-none flex-col gap-1.5 animate-fade-in-delay-2">
-      <div className="flex justify-between gap-4 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">
+      <div className="flex justify-between gap-4 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">
         <span>{doneText}</span>
         {done >= totalLevels ? (
           <span>{t('levelProgress.allDone')}</span>

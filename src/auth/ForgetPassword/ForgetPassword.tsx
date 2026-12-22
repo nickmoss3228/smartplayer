@@ -150,7 +150,7 @@ const ForgotPassword = () => {
           asideFoot={t('auth.aside.newFoot')}
         >
           <Badge stroke="#1f8a4c"><path d="M4 12.5 9.5 18 20 6.5" /></Badge>
-          <p className="m-0 mb-3.5 font-mono text-[11px] tracking-[0.18em] uppercase text-[#1f6b3f]">
+          <p className="m-0 mb-3.5 font-mono text-[12px] tracking-[0.08em] uppercase text-[#1f6b3f]">
             {t('forgotPassword.resetSuccess.title')}
           </p>
           <CardTitle>{t('forgotPassword.resetSuccess.title')}</CardTitle>

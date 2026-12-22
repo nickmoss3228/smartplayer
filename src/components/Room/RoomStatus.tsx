@@ -157,7 +157,7 @@ function StatusPanel({ s }: { s: RoomStatusData }) {
           ))}
         </div>
         {s.daysOfMilk !== undefined && !s.hungry && (
-          <span className="text-[11px] leading-none text-ink/55">{t('house.status.milk.days', { count: s.daysOfMilk })}</span>
+          <span className="text-[12px] leading-none text-ink/55">{t('house.status.milk.days', { count: s.daysOfMilk })}</span>
         )}
       </Row>
       <Row icon={mood.icon} color={mood.color} title={t('house.status.mood.title')} value={t(`house.status.mood.${mood.key}`)}>
@@ -165,7 +165,7 @@ function StatusPanel({ s }: { s: RoomStatusData }) {
         {s.mood.reasons.length > 0 && (
           <div className="flex flex-wrap gap-1">
             {s.mood.reasons.map((r) => (
-              <span key={r} className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${r === 'cold' || r === 'hungry' ? 'bg-[#c23b3b]/10 text-[#a83232]' : 'bg-ink/5 text-ink/70'}`}>
+              <span key={r} className={`rounded-full px-1.5 py-0.5 text-[12px] leading-none ${r === 'cold' || r === 'hungry' ? 'bg-[#c23b3b]/10 text-[#a83232]' : 'bg-ink/5 text-ink/70'}`}>
                 {t(`house.status.why.${r}`)}
               </span>
             ))}
@@ -184,7 +184,7 @@ function StatusPanel({ s }: { s: RoomStatusData }) {
                 <li key={n.id} className="flex items-center gap-2 text-[12.5px] leading-snug text-ink">
                   <Icon size={14} aria-hidden="true" className={`flex-none ${NOTE_BAD[n.kind] ? 'text-[#c8642c]' : 'text-ink/50'}`} />
                   <span className="min-w-0 flex-1">{t(`house.status.note.${n.kind}`)}</span>
-                  <span className="flex-none text-[11px] text-ink/45">{ago(t, n.at, now)}</span>
+                  <span className="flex-none text-[12px] text-ink/45">{ago(t, n.at, now)}</span>
                 </li>
               );
             })}

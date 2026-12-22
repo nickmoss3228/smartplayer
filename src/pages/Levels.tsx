@@ -21,8 +21,8 @@ const MotionLink = motion.create(Link);
  * reading a word — which matters most on the phone, where all three have to
  * share one screen width.
  *
- * The fat percentages are the other half of it. Russian milk is sold by
- * жирность, printed larger than the brand on the carton, and the tints follow
+ * The fat percentages are the other half of it, printed on the glass as
+ * decoration: Russian milk is sold by жирность, and the tints follow
  * the real thing: skim milk is genuinely blue-tinged, cream genuinely yellow.
  * So the colour ramp doubles as the difficulty ramp.
  *
@@ -95,9 +95,6 @@ const Levels = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={motionEnter}
         >
-          <p className="font-mono text-[10px] tracking-[0.16em] uppercase text-gray-400 mb-2">
-            {t('levels.fatLabel')}
-          </p>
           <div className="flex items-center justify-center gap-3">
             <h1 className="text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-black">
               {t('levels.selectProficiency')}
@@ -145,34 +142,27 @@ const Levels = () => {
                   <MilkGlass
                     fill={level.fill}
                     selected={isSelected}
+                    label={level.fat}
                     className="w-full max-w-[112px] sm:max-w-[150px] h-auto"
                     style={{ color: themes[level.id].accent }}
                   />
 
-                  {/* Жирность, printed the way a carton prints it — the
-                      biggest thing on the pack. Unselected it stays readable
-                      (dim ink, 5:1 on the page; gray-400 was 2.3:1): the lift
-                      and the pour mark the choice, not a faded label. */}
+                  {/* The level's name and its CEFR band are what a learner picks by.
+                      The fat is printed on the glass: on its own, big, «1%» read as
+                      progress. Unselected it stays readable (dim ink, 5:1 on the
+                      page): the lift and the pour mark the choice, not a faded label. */}
                   <span
-                    className={`mt-2 sm:mt-3 font-extrabold tabular-nums leading-none
-                      text-xl sm:text-3xl transition-colors duration-200
-                      ${isSelected ? 'text-black' : 'text-dim'}`}
-                  >
-                    {level.fat}
-                  </span>
-
-                  {/* No subtitle: in RU it reads "Базовый" then "Базовый
-                      уровень", which is the same word twice. The percentage
-                      already carries the ranking the subtitle was doing. */}
-                  <span
-                    className={`mt-1 text-[11px] sm:text-sm font-bold leading-tight
+                    className={`mt-3 text-lg sm:text-2xl font-extrabold leading-tight
                       transition-colors duration-200
                       ${isSelected ? 'text-black' : 'text-dim'}`}
                   >
                     {level.title}
                   </span>
 
-                  <span className="mt-1 font-mono text-[10px] tracking-[0.16em] text-dim">
+                  <span
+                    className={`mt-0.5 text-[15px] sm:text-base font-semibold transition-colors duration-200
+                      ${isSelected ? 'text-black' : 'text-dim'}`}
+                  >
                     {level.cefr}
                   </span>
                 </motion.div>

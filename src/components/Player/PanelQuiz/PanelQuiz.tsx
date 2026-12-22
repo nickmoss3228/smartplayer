@@ -196,10 +196,10 @@ export const PanelQuiz: React.FC<PanelQuizProps> = ({ comicUrl, audioUrl, quiz, 
     <div className="flex flex-col h-full min-h-0 px-3 pb-3 lg:grid lg:grid-cols-[220px_minmax(0,1fr)_220px] lg:grid-rows-[minmax(0,1fr)] lg:items-center lg:gap-x-8 lg:px-0 lg:pb-0">
       <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:gap-3 lg:text-left">
         <div className="shrink-0 flex items-center justify-between gap-3 py-2 lg:flex-col lg:items-start lg:gap-2 lg:py-0">
-          <p className="font-mono text-black/60 text-[10px] uppercase tracking-[0.16em] text-left lg:text-[11px] lg:leading-relaxed lg:text-black/70">
+          <p className="font-mono text-black/60 text-[12px] uppercase tracking-[0.08em] text-left lg:text-[12px] lg:leading-relaxed lg:text-black/70">
             {t("panelQuiz.prompt")}
           </p>
-          <span className="shrink-0 font-mono text-[11px] text-black/60 tabular-nums">
+          <span className="shrink-0 font-mono text-[12px] text-black/60 tabular-nums">
             {round + 1} / {order.length} · {t("panelQuiz.score", { score })}
           </span>
         </div>

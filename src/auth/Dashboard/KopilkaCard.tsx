@@ -21,7 +21,7 @@ const KopilkaCard: React.FC<{ quiet?: boolean }> = ({ quiet = false }) => {
       <div className="flex items-center gap-4">
         <JarDrawing fresh={3} className="h-[70px] w-[62px] flex-shrink-0" />
         <div className="min-w-0">
-          <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{t("kopilka.title")}</p>
+          <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{t("kopilka.title")}</p>
           <p className="m-0 text-2xl font-extrabold text-ink">{t("kopilka.words", { count })}</p>
           <p className="m-0 mt-0.5 flex items-center gap-1 text-[13px] text-dim">
             <IoBookmark size={12} aria-hidden="true" />

@@ -121,10 +121,10 @@ const Testing = () => {
               className="relative mx-auto mt-1.5 w-[250px] max-w-full -rotate-3 rounded-[10px] border-[3px] border-white bg-white px-4 py-3.5 text-center text-ink outline-2 -outline-offset-8 outline-ink"
               aria-hidden={!best}
             >
-              <p className="m-0 text-[10px] font-extrabold uppercase tracking-[0.2em]">{t('testing.main.certificate')}</p>
+              <p className="m-0 text-[12px] font-extrabold uppercase tracking-[0.08em]">{t('testing.main.certificate')}</p>
               <p className="m-0 mt-1.5 text-[52px] font-black leading-none">{heroLevel}</p>
               <p className="m-0 mt-1 truncate text-[13px] font-bold">{heroName}</p>
-              <p className="m-0 mt-1.5 text-[10px] text-[#555]">{t('testing.main.check')}</p>
+              <p className="m-0 mt-1.5 text-[12px] text-[#555]">{t('testing.main.check')}</p>
             </div>
             <h2 className="relative m-0 mt-[18px] text-[22px] font-black leading-tight">{t('testing.main.heroTitle')}</h2>
             <p className="relative m-0 mt-1.5 text-[14px] leading-snug text-white/80">{t('testing.main.heroText')}</p>

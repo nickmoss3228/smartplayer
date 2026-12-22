@@ -93,7 +93,7 @@ const AchievementCard: React.FC<Props> = ({ category, value, index, onOpen }) =>
           </p>
           {/* Tier is named in words, so it never rests on color alone. */}
           <p
-            className="font-mono text-[10px] uppercase tracking-[0.16em] mt-0.5 truncate"
+            className="font-mono text-[12px] uppercase tracking-[0.08em] mt-0.5 truncate"
             style={{ color: medallionInk }}
           >
             {tierName}
@@ -142,14 +142,14 @@ const AchievementCard: React.FC<Props> = ({ category, value, index, onOpen }) =>
         {/* ── Footer: what is next, or the finished state ── */}
         {allEarned ? (
           <p
-            className="text-[11px] font-bold flex items-center gap-1"
+            className="text-[12px] font-bold flex items-center gap-1"
             style={{ color: TIER_COLORS.crown.hex }}
           >
             <IoSparkles size={12} aria-hidden="true" />
             {t("dashboard.achievements.maxAchieved")}
           </p>
         ) : (
-          <p className="text-[11px] text-black/45 flex items-center gap-1">
+          <p className="text-[12px] text-black/45 flex items-center gap-1">
             <IoLockClosed size={10} aria-hidden="true" className="text-black/25 flex-shrink-0" />
             <span className="truncate">
               {t("dashboard.achievements.next", {
@@ -159,7 +159,7 @@ const AchievementCard: React.FC<Props> = ({ category, value, index, onOpen }) =>
           </p>
         )}
 
-        <p className="text-[10px] text-black/30 tabular-nums">
+        <p className="text-[12px] text-black/30 tabular-nums">
           {t("dashboard.achievements.tierCount", {
             earned: earnedCount,
             total: category.tiers.length,

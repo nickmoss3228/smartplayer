@@ -45,7 +45,7 @@ const dots = 'bg-[radial-gradient(rgba(255,255,255,.16)_1px,transparent_1.4px)] 
 // Fixed bottom bar of both screens; the inner box keeps the buttons as wide as the page.
 const bottomBar = 'fixed bottom-(--tabbar-h) inset-x-0 z-20 bg-white border-t-2 border-ink px-4 pt-3 pb-5';
 const WAVE = [40, 80, 55, 95, 60, 30, 70, 45, 85, 50, 65, 35, 90, 55, 75, 40, 60, 85, 45, 70];
-const eyebrow = 'm-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim';
+const eyebrow = 'm-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim';
 const SAVE_DELAY_MS = 800;
 const REFETCH_GAP_MS = 2000;
 
@@ -657,7 +657,7 @@ const ResultView = ({ attempt, certificate: earned }: { attempt: Attempt; certif
             className="relative mx-auto mt-4 w-60 -rotate-3 rounded-[10px] bg-white text-ink px-3.5 py-3
               outline-2 -outline-offset-[7px] outline-ink"
           >
-            <p className="m-0 text-[10px] font-extrabold uppercase tracking-[0.2em]">
+            <p className="m-0 text-[12px] font-extrabold uppercase tracking-[0.2em]">
               {t('testing.attempt.result.certCard')}
             </p>
             <p className="m-0 mt-1 text-[44px] font-black leading-none">{earnedCert.level}</p>

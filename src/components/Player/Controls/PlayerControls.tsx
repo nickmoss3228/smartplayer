@@ -14,8 +14,7 @@ import { useTranslation } from "react-i18next";
 
 // Both layouts draw straight on the level gradient, with no white panel
 // behind them. The phone's round pills use these two tokens; desktop groups
-// the same choices into segmented controls (segBtn below), and both share
-// GHOST_BTN for the round transport buttons.
+// the same choices into segmented controls (segBtn below).
 const ACTIVE_PILL = "bg-gray-700/30 text-white";
 const IDLE_PILL = "text-black/80 hover:bg-black/10";
 /** Round transport/utility button: no fill until hover. */
@@ -119,7 +118,9 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
         "rounded-full flex items-center justify-center cursor-pointer font-medium transition-all active:scale-95 w-[clamp(38px,11vw,52px)] h-[clamp(38px,11vw,52px)] text-[clamp(11px,3.2vw,14px)]";
 
       return (
-        <div className="relative flex flex-col w-full h-full justify-start gap-6">
+        <div className="relative flex flex-col w-full h-full justify-start gap-5">
+          {/* No captions: the penguin's tour explains each group (PlayerGuide), by the
+              data-guide names, and screen readers get the names below. */}
           {/* Row A — Help · Prev · Play/Pause · Next · Mode toggle */}
           <div className="flex items-center justify-between gap-0">
             <button
@@ -146,7 +147,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             </button>
 
             {/* transport group: justify-evenly instead of a capped gap → spreads with width */}
-            <div className="flex flex-1 items-center justify-evenly px-[clamp(0.5rem,4vw,3rem)]">
+            <div data-guide="controls-m" className="flex flex-1 items-center justify-evenly px-[clamp(0.5rem,4vw,3rem)]">
               <button
                 onClick={onPrev}
                 disabled={!canGoPrev}
@@ -194,22 +195,25 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
               </button>
             </div>
 
-            <div className="shrink-0 scale-90 origin-right">
+            <div data-guide="mode-m" className="shrink-0">
               <ToggleSwitch
                 checked={isEnhancedMode}
                 onChange={onToggleEnhancedMode}
+                label={t("controls.modePhrases")}
               />
             </div>
           </div>
 
           {/* Row B — Speed + Repeat (repeat sits right, under the mode toggle) */}
           <div className="grid grid-cols-2 gap-[clamp(0.75rem,4vw,2.5rem)]">
-            <div className="flex flex-col items-center" data-guide="speed-m">
+            <div className="flex flex-col items-center" data-guide="speed-m" role="group" aria-label={t("controls.speed")}>
               <div className="flex items-center justify-evenly w-full max-w-[220px]">
                 {PLAYBACK_RATES.map((speed) => (
                   <button
                     key={speed}
-                    className={`${speedBtnBase} ${pillFor(playbackRate === speed)}`}
+                    // the speed works in both modes, so it shows in both
+                    className={`${speedBtnBase} ${playbackRate === speed ? ACTIVE_PILL : IDLE_PILL}`}
+                    aria-pressed={playbackRate === speed}
                     onClick={() => onSpeedChange(speed)}
                   >
                     {speed}
@@ -219,6 +223,9 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             </div>
 
             <div
+              data-guide="repeat-m"
+              role="group"
+              aria-label={t("controls.repeat")}
               className={`flex flex-col items-center ${disabledClass}`}
             >
               {/* w-full + justify-between → pills spread across their column */}
@@ -229,8 +236,9 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
                   <button
                     key={count}
                     className={`${repeatBtnBase} ${pillFor(repeatCount === count)}`}
+                    aria-pressed={repeatCount === count}
                     onClick={() => onRepeatCountChange(count)}
-                    title={t("controls.repeatEach", { count })}
+                    aria-label={t("controls.repeatEach", { count })}
                   >
                     x{count}
                   </button>
@@ -250,7 +258,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
     // keyboard shortcuts usePlayerControls already listens for — which nothing
     // on screen used to mention. The comic left this row for the column above.
     const deskLabel =
-      "text-black/80 text-[10px] uppercase tracking-[0.16em] font-mono whitespace-nowrap";
+      "text-black/80 text-[12px] uppercase tracking-[0.08em] font-mono whitespace-nowrap";
     const segGroup = "inline-flex rounded-full bg-black/15 p-[3px]";
     const segBtn = (on: boolean) =>
       "h-[30px] min-w-10 cursor-pointer rounded-full px-2.5 text-[13px] font-semibold tabular-nums " +
@@ -282,7 +290,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             {t("controls.help", "SOS")}
           </button>
 
-          <div className="flex items-center gap-5">
+          <div data-guide="controls-d" className="flex items-center gap-5">
             <button
               type="button"
               onClick={onPrev}
@@ -332,7 +340,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             three columns (speed under Play), so the bar never wraps — inline
             labels made it two ragged lines at laptop widths. */}
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-x-3 rounded-card bg-black/10 px-3.5 pb-2.5 pt-2">
-          <div className="flex flex-col items-start gap-1.5 justify-self-start">
+          <div data-guide="mode-d" className="flex flex-col items-start gap-1.5 justify-self-start">
             <span className={deskLabel} id={modeLabelId}>{t("controls.mode")}</span>
             <div role="radiogroup" aria-labelledby={modeLabelId} className={segGroup}>
               <button
@@ -374,7 +382,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             </div>
           </div>
 
-          <div className={`flex flex-col items-end gap-1.5 justify-self-end ${disabledClass}`}>
+          <div data-guide="repeat-d" className={`flex flex-col items-end gap-1.5 justify-self-end ${disabledClass}`}>
             <span className={deskLabel}>{t("controls.repeat")}</span>
             <div className={segGroup}>
               {[1, 2, 3].map((count) => (
@@ -394,7 +402,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
           </div>
         </div>
 
-        <p className="hidden justify-center gap-5 font-mono text-[10px] uppercase tracking-[0.1em] text-black/80 lg:flex">
+        <p className="hidden justify-center gap-5 font-mono text-[12px] uppercase tracking-[0.1em] text-black/80 lg:flex">
           <span>
             <kbd className={kbd}>{t("controls.keySpace")}</kbd>
             {t("controls.keyPause")}

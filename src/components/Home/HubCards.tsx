@@ -17,17 +17,14 @@ import type { ContinueTarget, StartedStory } from '../../modules/hub/hubData';
 import type { OverviewData } from '../../types/Dashboard';
 import { formatPartList } from '../../modules/hub/remainingParts';
 import { useContinueComic, usePartTitles } from './useHubData';
-import { CHARACTER_COVER } from '../../types/storyGroups';
-import { ComicBackdrop } from './ComicBackdrop';
-import startedPanel from '../../assets/landing/cast/p-love-life-3-01.webp';
 
 const card = 'bg-white rounded-card border border-line';
-const eyebrow = 'm-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim';
+const eyebrow = 'm-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim';
 
-const LEVELS: { id: LevelId; fill: number; fatKey: string }[] = [
-  { id: 'easy', fill: 0.28, fatKey: 'levels.fatEasy' },
-  { id: 'medium', fill: 0.58, fatKey: 'levels.fatMedium' },
-  { id: 'hard', fill: 0.92, fatKey: 'levels.fatHard' },
+const LEVELS: { id: LevelId; fill: number; fatKey: string; cefrKey: string }[] = [
+  { id: 'easy', fill: 0.28, fatKey: 'levels.fatEasy', cefrKey: 'levels.cefrEasy' },
+  { id: 'medium', fill: 0.58, fatKey: 'levels.fatMedium', cefrKey: 'levels.cefrMedium' },
+  { id: 'hard', fill: 0.92, fatKey: 'levels.fatHard', cefrKey: 'levels.cefrHard' },
 ];
 
 /** Parts as segments, never a percentage (design manifest, Dashboard). */
@@ -93,7 +90,7 @@ export const ContinueCard = ({ target, loading }: { target: ContinueTarget | nul
           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
       >
         <span className="min-w-0">
-          <span className="block font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">{t('hub.continue.startEyebrow')}</span>
+          <span className="block font-mono text-[12px] uppercase tracking-[0.08em] text-white/70">{t('hub.continue.startEyebrow')}</span>
           <span className="mt-1 block text-[15px] font-semibold text-white/90">{t('hub.continue.empty')}</span>
         </span>
         <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-white text-ink transition-transform group-hover:scale-105">
@@ -168,7 +165,7 @@ const ContinueRow = ({ target }: { target: ContinueTarget }) => {
   const { t } = useTranslation();
   const comic = useContinueComic(target);
   const theme = themes[target.difficulty] ?? themes.easy;
-  const fat = LEVELS.find((l) => l.id === target.difficulty)?.fatKey ?? 'levels.fatEasy';
+  const cefr = LEVELS.find((l) => l.id === target.difficulty)?.cefrKey ?? 'levels.cefrEasy';
   const isStart = target.source === 'start';
   const partLine = target.totalParts
     ? t('hub.continue.part', { part: target.part, total: target.totalParts })
@@ -193,12 +190,12 @@ const ContinueRow = ({ target }: { target: ContinueTarget }) => {
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-center gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-white/70">
+          <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-white/70">
             {t(isStart ? 'hub.continue.startEyebrow' : 'hub.continue.eyebrow')}
           </span>
           <span className="hidden items-center gap-1.5 text-[12px] font-semibold text-white/70 sm:flex">
             <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: theme.accent }} />
-            {t(fat)} · {t(`levels.${target.difficulty}`)}
+            {t(`levels.${target.difficulty}`)} · {t(cefr)}
           </span>
         </span>
         <span className="truncate text-[16px] font-extrabold leading-tight tracking-[-0.01em] sm:text-lg">{target.title}</span>
@@ -246,11 +243,11 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
   const { t } = useTranslation();
 
   return (
-    // Three tiles, one per level, each on its story's cover in greyscale under a
-    // comic dot screen (ComicBackdrop): the milk glass in a frosted chip at the
-    // top, the fat and the progress at the bottom. The level last used wears
-    // its accent as a ring. No "all levels" link: the three levels ARE all of
-    // them, and the full-screen picker is the «Уровни» tab.
+    // Three tiles, one per level: its glass of milk (how full it is = how hard it
+    // is, the fat printed on it as decoration), then the level's name and its
+    // CEFR band, then the progress. The level last used wears its accent as a
+    // ring. No "all levels" link: the three levels ARE all of them, and the
+    // full-screen picker is the «Уровни» tab.
     <ul aria-label={t('hub.levels.title')} className="m-0 grid h-full list-none grid-cols-3 gap-2 p-0 sm:gap-3">
       {LEVELS.map((level) => {
         const info = overview?.[level.id];
@@ -266,25 +263,22 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
                 saveShelfBack('/home');
               }}
               aria-current={on ? 'true' : undefined}
-              className="group relative flex h-full min-h-[190px] flex-col overflow-hidden rounded-card bg-ink text-white no-underline
+              className="group relative flex h-full min-h-[190px] flex-col overflow-hidden rounded-card bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] text-white no-underline
                 transition-transform duration-200 active:scale-[0.98]
                 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
               style={on ? { boxShadow: `0 0 0 2px ${accent}, 0 8px 24px -8px ${accent}` } : undefined}
             >
-              <ComicBackdrop src={CHARACTER_COVER[level.id]} position="50% 25%" fade="both" />
-              <span className="relative p-2">
-                <span className="hub-chip-glass inline-flex h-11 w-9 items-center justify-center rounded-tile">
-                  <MilkGlass fill={level.fill} selected={on} className="h-auto w-6" style={{ color: accent }} />
-                </span>
+              <span className="flex flex-1 items-center justify-center px-2 pt-3">
+                <MilkGlass fill={level.fill} selected={on} label={t(level.fatKey)} className="h-auto w-[clamp(52px,16vw,68px)]" style={{ color: accent }} />
               </span>
 
-              <span className="relative mt-auto p-2.5 sm:p-3">
-                <span className="block text-[18px] font-extrabold leading-none tabular-nums">{t(level.fatKey)}</span>
-                <span className="mt-1 block truncate text-[12px] font-semibold text-white/85">{t(`levels.${level.id}`)}</span>
+              <span className="p-2.5 sm:p-3">
+                <span className="block truncate text-[15px] font-extrabold leading-tight sm:text-[17px] lg:text-[15px] xl:text-[17px]">{t(`levels.${level.id}`)}</span>
+                <span className="mt-0.5 block text-[13px] font-semibold leading-tight text-white/85">{t(level.cefrKey)}</span>
                 <span className="mt-2 block h-1 overflow-hidden rounded-full bg-white/25" aria-hidden="true">
                   <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: accent }} />
                 </span>
-                <span className="mt-1 block min-h-[1lh] truncate text-[11px] text-white/75 tabular-nums">
+                <span className="mt-1 block min-h-[1lh] truncate text-[12px] text-white/75 tabular-nums">
                   {!info
                     ? ''
                     : info.completed === 0
@@ -304,8 +298,8 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
 
 /**
  * Stories begun and not finished, besides the one Continue offers. Drawn like
- * the hub's black-and-white cards below it (HubMonoCards): a dark card over a
- * greyscale comic panel, each story a glass row with its parts as segments.
+ * the hub's black-and-white cards below it (HubMonoCards): a plain dark card,
+ * each story a glass row with its parts as segments.
  */
 export const StartedCard = ({ stories }: { stories: StartedStory[] }) => {
   const { t } = useTranslation();
@@ -313,8 +307,7 @@ export const StartedCard = ({ stories }: { stories: StartedStory[] }) => {
 
   return (
     <div className="relative h-full overflow-hidden rounded-card bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] p-4 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] sm:p-5">
-      <ComicBackdrop src={startedPanel} position="50% 30%" fade="up" dim={0.55} />
-      <p className="relative m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-white/65">{t('hub.started.title')}</p>
+      <p className="relative m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-white/65">{t('hub.started.title')}</p>
       <ul className="relative m-0 mt-3 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
         {stories.slice(0, 4).map((s) => (
           <li key={`${s.difficulty}/${s.storyId}`}>

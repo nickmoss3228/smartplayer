@@ -111,7 +111,7 @@ export const AuthPanel = () => {
       )}
 
       <div className="flex items-center justify-between gap-4">
-        <p className="m-0 font-mono text-[10px] lg:text-[11px] tracking-[0.16em] uppercase text-[#7d8d9c]">
+        <p className="m-0 font-mono text-[12px] lg:text-[12px] tracking-[0.08em] uppercase text-[#7d8d9c]">
           {t(`auth.panel.${scene.id}`)}
         </p>
         {!reduce && (

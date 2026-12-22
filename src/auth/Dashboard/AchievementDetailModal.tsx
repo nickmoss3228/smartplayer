@@ -80,7 +80,7 @@ const AchievementDetailModal: React.FC<Props> = ({ category, value, onClose }) =
               {t(`dashboard.achievements.categories.${category.key}.title`)}
             </h2>
             <p
-              className="font-mono text-[11px] uppercase tracking-[0.18em] mt-0.5"
+              className="font-mono text-[12px] uppercase tracking-[0.08em] mt-0.5"
               style={{ color: headerInk }}
             >
               {highest
@@ -134,7 +134,7 @@ const AchievementDetailModal: React.FC<Props> = ({ category, value, onClose }) =
 
       {/* ── The ladder, rung by rung ── */}
       <div className="overflow-y-auto flex-1 px-5 pb-5">
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-black/30 mb-3">
+        <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-black/30 mb-3">
           {t("dashboard.achievements.allTiers", {
             earned: earnedCount,
             total: category.tiers.length,
@@ -200,7 +200,7 @@ const AchievementDetailModal: React.FC<Props> = ({ category, value, onClose }) =
                     </p>
                     {/* State in words — the medal colour never carries it alone. */}
                     <span
-                      className={`font-mono text-[10px] uppercase tracking-[0.16em] flex-shrink-0 ${
+                      className={`font-mono text-[12px] uppercase tracking-[0.08em] flex-shrink-0 ${
                         earned
                           ? "text-black/45"
                           : current

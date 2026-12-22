@@ -59,7 +59,7 @@ export const CastStack: React.FC<{
         )}
       </span>
       <span className="hidden flex-col items-start leading-tight md:flex">
-        <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{t('cast.label')}</span>
+        <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{t('cast.label')}</span>
         <span className="text-sm font-semibold text-ink">{count}</span>
       </span>
     </button>

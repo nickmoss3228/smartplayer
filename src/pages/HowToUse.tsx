@@ -318,7 +318,7 @@ const HowToUse: React.FC = () => {
       {/* ═══════════════ HERO: the surface ═══════════════ */}
       <header className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-x-14 gap-y-10 px-4 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-16 lg:px-14">
         <div className="min-w-0 flex-[1_1_440px]">
-          <p className="m-0 font-mono text-[11px] uppercase tracking-[0.16em] text-dim">
+          <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">
             {t('howToUse.intro.eyebrow')}
           </p>
           <h1 className="mt-4 text-balance text-[clamp(44px,7.4vw,84px)] font-extrabold leading-[0.98] tracking-[-0.05em]">
@@ -538,7 +538,7 @@ const HowToUse: React.FC = () => {
       </section>
 
       <footer className="border-t border-line py-8 text-center">
-        <p className="m-0 px-4 font-mono text-[11px] uppercase tracking-[0.16em] text-dim">{t('howToUse.footer')}</p>
+        <p className="m-0 px-4 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{t('howToUse.footer')}</p>
       </footer>
     </div>
   );

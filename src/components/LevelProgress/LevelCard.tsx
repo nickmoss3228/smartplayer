@@ -146,11 +146,11 @@ export const LevelCard: React.FC<Props> = ({
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
             {signupLock ? (
-              <span className="max-w-[90%] text-center text-[11px] font-semibold leading-tight text-white drop-shadow">
+              <span className="max-w-[90%] text-center text-[12px] font-semibold leading-tight text-white drop-shadow">
                 {t('signupWall.lockLabel')}
               </span>
             ) : (
-              <span className="font-mono text-white/90 text-[10px] tracking-[0.16em] uppercase drop-shadow">
+              <span className="font-mono text-white/90 text-[12px] tracking-[0.08em] uppercase drop-shadow">
                 {t('paywall.locked')}
               </span>
             )}
@@ -196,7 +196,7 @@ export const LevelCard: React.FC<Props> = ({
 
         {/* FREE / preview badge */}
         {(isFree || isPreview) && (
-          <div className="font-mono absolute top-2 right-2 z-10 bg-gray-900 text-white text-[10px] px-1.5 py-0.5 rounded-chip tracking-[0.16em] uppercase">
+          <div className="font-mono absolute top-2 right-2 z-10 bg-gray-900 text-white text-[12px] px-1.5 py-0.5 rounded-chip tracking-[0.08em] uppercase">
             {isFree ? t('trial.free') : t('shelf.previewBadge', { seconds: previewSeconds })}
           </div>
         )}

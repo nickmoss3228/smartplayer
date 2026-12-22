@@ -392,14 +392,6 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.14);
 }
 
-/* A comic's dot screen over the hub cards' greyscale art (components/Home/ComicBackdrop):
-   it ties photos and panels of different looks into one printed page. */
-.comic-dots {
-  background-image: radial-gradient(rgb(0 0 0 / 0.55) 1.1px, transparent 1.5px);
-  background-size: 5px 5px;
-  mix-blend-mode: multiply;
-}
-
 /* The penguin guide's speech card pops in on every step (components/PenguinGuide). */
 @keyframes guide-pop {
   from { opacity: 0; transform: translateY(8px) scale(0.96); }

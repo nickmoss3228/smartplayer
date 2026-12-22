@@ -78,7 +78,7 @@ const WalletRow: React.FC<WalletRowProps> = ({ compact = false }) => {
 
   return (
     <div className="mb-6">
-      <h2 className="font-mono text-[10px] text-black/40 mb-3 uppercase tracking-[0.16em]">
+      <h2 className="font-mono text-[12px] text-black/40 mb-3 uppercase tracking-[0.08em]">
         {t("dashboard.wallet.title")}
       </h2>
       <div className="grid grid-cols-3 gap-3 sm:gap-4">

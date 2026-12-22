@@ -49,7 +49,7 @@ const DeviceLimitPanel = ({ limit, onFreed, onCancel }: DeviceLimitPanelProps) =
   return (
     <div className="mb-5 bg-white border border-line rounded-[3px] animate-fade-in">
       <div className="px-4 py-3.5 border-b border-line">
-        <p className="m-0 font-mono text-[10px] tracking-[0.16em] uppercase text-dim">
+        <p className="m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-dim">
           {t("login.deviceLimit.title")}
         </p>
         <p className="m-0 mt-2 text-sm leading-relaxed text-[#47586a]">
@@ -78,7 +78,7 @@ const DeviceLimitPanel = ({ limit, onFreed, onCancel }: DeviceLimitPanelProps) =
               </svg>
               <div className="min-w-0">
                 <p className="m-0 text-sm font-semibold text-ink truncate">{device.label}</p>
-                <p className="m-0 font-mono text-[11px] text-muted">
+                <p className="m-0 font-mono text-[12px] text-muted">
                   {t("login.deviceLimit.lastUsed", {
                     when: formatRelativeTime(device.lastSeenAt, i18n.language),
                   })}

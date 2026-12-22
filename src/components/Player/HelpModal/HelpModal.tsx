@@ -224,7 +224,7 @@ const HelpModal: React.FC<HelpModalProps> = ({
                 style={{ left: `calc(${progress * 100}% - 7px)` }}
               />
             </div>
-            <div className="flex justify-between text-[11px] tabular-nums text-gray-400">
+            <div className="flex justify-between text-[12px] tabular-nums text-gray-400">
               <span>{fmt(elapsed)}</span>
               <span>{segDur > 0 ? fmt(segDur) : "--:--"}</span>
             </div>

@@ -197,7 +197,7 @@ export const MobileProgressBar: React.FC<MobileProgressBarProps> = ({
       {/* ── Time labels ── */}
       <div
         className="flex justify-between -mt-2 px-0.5
-                   text-[11px] font-medium
+                   text-[12px] font-medium
                    tabular-nums text-black/80"
       >
         <span>{currentTime}</span>

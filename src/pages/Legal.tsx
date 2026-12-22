@@ -36,7 +36,7 @@ const Legal = () => {
         </Link>
 
         <h1 className="mt-6 text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight">{doc.title}</h1>
-        <p className="font-mono mt-2 text-[10px] uppercase tracking-[0.16em] text-gray-400">
+        <p className="font-mono mt-2 text-[12px] uppercase tracking-[0.08em] text-gray-400">
           {t('legal.updated')} {doc.updated} · {t('legal.version')} {LEGAL_VERSION}
         </p>
 

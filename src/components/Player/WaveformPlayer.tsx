@@ -310,7 +310,6 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     // practice window (Practice/PracticeModal.tsx), which also opens by itself
     // the moment the part ends. It used to be one button per game, and a
     // third game no longer fit a phone's width.
-    const showPractice = hasListenedFully && practices.length > 0 && onOpenPractice;
     const practiceIcon: Record<PracticeKind, React.ReactNode> = {
       quiz: <IoListOutline key="quiz" size={16} />,
       words: <IoVolumeHighOutline key="words" size={16} />,
@@ -319,26 +318,30 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       comic: <IoGridOutline key="comic" size={16} />,
       voice: <IoMicOutline key="voice" size={16} />,
     };
-    const practiceButton = (
+    const hasPractices = practices.length > 0 && Boolean(onOpenPractice);
+    // The phone's «Практика», beside the part's words from the start. Until the part is
+    // heard it is dimmed, plainly not available yet beside the brighter words button;
+    // it still opens, and the window then shows what will be there.
+    const practiceButton = hasPractices && (
       <button
         type="button"
         data-guide="practice-m"
         onClick={onOpenPractice}
-        aria-label={
-          practicesDone > 0
-            ? t("practice.buttonProgress", { done: practicesDone, total: practices.length })
-            : undefined
-        }
-        className="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded-[3px] border border-white/20 bg-gray-500/25 px-6 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-sm transition-all duration-200 hover:bg-gray-500/40 active:scale-95"
+        aria-haspopup="dialog"
+        className={`flex min-h-16 w-full flex-col items-start justify-center rounded-tile px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+          hasListenedFully ? "bg-ink text-panel-text shadow-lg" : "bg-white/[0.07] text-ink/50"
+        }`}
       >
-        <span className="inline-flex gap-1" aria-hidden="true">
-          {practices.map((kind) => practiceIcon[kind])}
-        </span>
-        {t("practice.button")}
-        {/* What is left, at a glance: "3" when nothing is done yet, "2/3" after.
-            Not green icons — on the easy level's green gradient they vanish. */}
-        <span className="rounded-[2px] bg-black/25 px-1.5 font-mono text-[11px] tabular-nums" aria-hidden="true">
-          {practicesDone > 0 ? `${practicesDone}/${practices.length}` : practices.length}
+        <b className="flex items-center gap-1.5 text-[15px] font-bold leading-snug">
+          {!hasListenedFully && <IoLockClosedOutline size={15} className="shrink-0" aria-hidden="true" />}
+          {t("practice.button")}
+        </b>
+        <span className={`text-[12.5px] leading-snug ${hasListenedFully ? "text-panel-dim" : ""}`}>
+          {!hasListenedFully
+            ? t("practice.lockedShort")
+            : practicesDone > 0
+              ? t("practice.cardProgress", { done: practicesDone, total: practices.length })
+              : t("practice.cardCount", { count: practices.length })}
         </span>
       </button>
     );
@@ -363,10 +366,8 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     );
 
     // Desktop keeps «Практика» in one place from the start: locked until the
-    // part has been heard, then the way into the practice window. (The phone
-    // button above still appears only once the part is heard.) A part with
+    // part has been heard, then the way into the practice window. A part with
     // nothing to practise shows no card at all.
-    const hasPractices = practices.length > 0 && Boolean(onOpenPractice);
     const practiceIcons = practices.map((kind) => practiceIcon[kind]);
     const practiceCard = !hasPractices ? null : hasListenedFully ? (
       <button
@@ -380,7 +381,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[15px] font-bold">{t("practice.button")}</span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-panel-dim">
+          <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim">
             {practicesDone > 0
               ? t("practice.cardProgress", { done: practicesDone, total: practices.length })
               : t("practice.cardCount", { count: practices.length })}
@@ -397,7 +398,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
         <IoLockClosedOutline size={18} className="shrink-0" aria-hidden="true" />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-[15px] font-bold">{t("practice.button")}</span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-black/90">
+          <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-black/90">
             {t("practice.locked")}
           </span>
         </span>
@@ -413,19 +414,14 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       <div className="waveform-overlay h-full min-h-0">
         <div className="md:hidden flex flex-col h-full min-h-0">
           {/* MIDDLE ZONE — scrollable content, no more huge bottom padding.
-              justify-between puts any leftover vertical space (tall viewports,
-              e.g. iPhone 14+) between the comics block and the vocab+progress-bar
-              group below — keeping vocab chips tight against the progress bar
-              (easy thumb reach) instead of spreading evenly and pushing them apart.
-              Comics still keeps an explicit min-h (overriding the flex-item default
-              min-height:auto, which otherwise pins it to its content size) so it can
-              shrink first under pressure on short viewports — that's what stops it
-              from squeezing the vocab rows/progress bar off-screen — but no longer
-              flex-1, so it doesn't force itself to consume the leftover space that
-              justify-between needs to push the group down. */}
+              The comic takes whatever height is left, so no empty bands sit round it on a
+              tall screen, and it is the first to shrink on a short one (its min-h
+              overrides the flex default, which would pin it to its content). */}
           <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 px-4 overflow-y-auto">
+            {/* As wide as the row of buttons under it and as tall as the screen can spare,
+                up to the whole page (they are 2:3 sheets). */}
             {comicUrl && <div
-              className="min-h-[56px] max-h-[32vh] flex items-center justify-center py-1"
+              className="mx-auto w-full max-w-[520px] min-h-[56px] max-h-[min(780px,calc((100vw-32px)*1.5))] flex-1 pb-1 pt-2"
             >
               <ComicsDisplay
                 storyIndex={Number(trackId)}
@@ -436,12 +432,18 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
             </div>}
 
             <div className="shrink-0 flex flex-col gap-2">
-              {windowWords.length > 0 && (
-                <div className="shrink-0" data-guide="words-m">
-                  <WordsButton total={windowWords.length} learned={learnedInPart} onOpen={() => {
-                    if (!isPreview) reachGoalOnce("vocab_opened", goalKey, goalParams);
-                    setWordsOpen(true);
-                  }} />
+              {/* The part's words and its practice, side by side: what to do with it. */}
+              {(windowWords.length > 0 || hasPractices) && (
+                <div className={`grid shrink-0 gap-2 ${windowWords.length > 0 && hasPractices ? "grid-cols-2" : "grid-cols-1"}`}>
+                  {windowWords.length > 0 && (
+                    <div data-guide="words-m">
+                      <WordsButton compact={hasPractices} total={windowWords.length} learned={learnedInPart} onOpen={() => {
+                        if (!isPreview) reachGoalOnce("vocab_opened", goalKey, goalParams);
+                        setWordsOpen(true);
+                      }} />
+                    </div>
+                  )}
+                  {practiceButton}
                 </div>
               )}
 
@@ -468,12 +470,10 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
           {/* BOTTOM ZONE — normal flex child now, sits right under the content, no more fixed positioning */}
           <div
             className="shrink-0
-       px-[clamp(1rem,5vw,2rem)] pt-[clamp(0.25rem,1vh,0.75rem)]
-       pb-[max(1rem,env(safe-area-inset-bottom))]
+       px-4 pt-[clamp(0.25rem,1vh,0.75rem)]
+       pb-[max(1.5rem,env(safe-area-inset-bottom))]
        mt-4
-       flex flex-col
-       min-h-[180px]"
-            data-guide="controls-m"
+       flex flex-col"
           >
             <PlayerControls
               isPlaying={isPlaying}
@@ -496,12 +496,6 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
               hasHelpAudio={hasHelpAudio}
               onOpenFeedback={feedback.open}
             />
-
-            {/* min-h reserved even when hidden — appearing shouldn't grow this
-                zone and shrink everything above it a second time on top of
-                the comics-flex change above; total bottom-zone height now
-                stays constant whether or not hasListenedFully is true. */}
-            <div className="mt-6 flex min-h-[44px] flex-col">{showPractice && practiceButton}</div>
           </div>
         </div>
 
@@ -546,7 +540,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                 />
               </div>
 
-              <div data-guide="controls-d" className="shrink-0">
+              <div className="shrink-0">
                 <PlayerControls
                   isPlaying={isPlaying}
                   isControlledMode={isControlledMode}

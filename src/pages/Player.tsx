@@ -868,7 +868,7 @@ const Player = React.memo(() => {
             </button>
 
             <div className="min-w-0 md:flex-1 md:text-left">
-              <p className="hidden md:block truncate font-mono text-[10px] uppercase tracking-[0.16em] text-black/55">
+              <p className="hidden md:block truncate font-mono text-[12px] uppercase tracking-[0.08em] text-black/55">
                 {storyTitle ? `${storyTitle} · ` : ""}
                 {t("player.partOf", { n: level, total: audioTracks.length })}
               </p>
@@ -1145,6 +1145,7 @@ const Player = React.memo(() => {
           options={practiceOptions}
           onPick={handlePickPractice}
           onClose={closePractice}
+          locked={!hasListenedFully}
         />
       )}
     </div>
