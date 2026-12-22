@@ -16,7 +16,7 @@ const TestingCard = () => {
   return (
     <div className="bg-white rounded-card border border-line p-4 sm:p-6 grid gap-4 lg:grid-cols-[1fr_1.4fr] lg:items-center">
       <div className="min-w-0">
-        <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{t('testing.card.eyebrow')}</p>
+        <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{t('testing.card.eyebrow')}</p>
         <p className="m-0 mt-1 text-[15px] sm:text-lg font-bold text-ink">{t('testing.card.title')}</p>
         <p className="m-0 mt-1 text-sm leading-relaxed text-dim">{t('testing.card.body')}</p>
         <Link

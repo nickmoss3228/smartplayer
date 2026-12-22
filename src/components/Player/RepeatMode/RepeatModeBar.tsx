@@ -110,7 +110,7 @@ export const RepeatModeBar: React.FC<RepeatModeBarProps> = ({ phase, mic, count,
           {text}
           {phase === "count" && mic === "off" && (
             // The crossed-out microphone in the header says it on a phone.
-            <span className="ml-2 hidden font-mono text-[10px] font-normal uppercase tracking-[0.16em] text-panel-dim sm:inline">
+            <span className="ml-2 hidden font-mono text-[12px] font-normal uppercase tracking-[0.08em] text-panel-dim sm:inline">
               {t("repeatMode.noMic")}
             </span>
           )}

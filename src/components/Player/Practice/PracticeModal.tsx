@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { IoCheckmark, IoClose } from "react-icons/io5";
+import { IoCheckmark, IoClose, IoLockClosedOutline } from "react-icons/io5";
 import { formatPartList } from "../../../modules/hub/remainingParts";
 
 export type PracticeKind = "quiz" | "words" | "dictation" | "gapFill" | "comic" | "voice";
@@ -20,7 +20,7 @@ export interface PracticeOption {
 interface PracticeModalProps {
   /** The part just heard, as students count it (from 1). */
   part: number;
-  /** The part the quiz opens; null on the last one. */
+  /** The part that comes after; null on the last one. */
   nextPart: number | null;
   /** Earlier parts of the story not passed yet; offered as a choice. */
   skipped?: { part: number; title?: string }[];
@@ -29,6 +29,8 @@ interface PracticeModalProps {
   options: PracticeOption[];
   onPick: (kind: PracticeKind) => void;
   onClose: () => void;
+  /** The part is not heard yet: shows what will be here, but nothing starts. */
+  locked?: boolean;
 }
 
 // ── drawings ────────────────────────────────────────────────────────────────
@@ -124,8 +126,8 @@ const GAME_COLUMNS: Record<number, string> = {
 };
 
 /**
- * What to do with a part once it has been heard — the quiz that opens the next
- * part, and whichever practice games this part has. Opens by itself when the
+ * What to do with a part once it has been heard — the quiz, and
+ * whichever practice games this part has. Opens by itself when the
  * part plays to the end, and again from the player's «Практика» button.
  *
  * The dark panel and its drawings are the method scenes' (login, onboarding):
@@ -133,14 +135,16 @@ const GAME_COLUMNS: Record<number, string> = {
  * than a menu. Dialog rules from the design manifest §8: flat 70% backdrop,
  * no blur, dialog-backdrop-in / dialog-panel-in.
  */
-export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, skipped = [], onPickPart, options, onPick, onClose }) => {
+export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, skipped = [], onPickPart, options, onPick, onClose, locked = false }) => {
   const { t, i18n } = useTranslation();
   const titleId = useId();
   const firstRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   // Focus moves in once, on open — not on every render of the player behind.
   useEffect(() => {
-    firstRef.current?.focus({ preventScroll: true });
+    (locked ? closeRef : firstRef).current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
   }, []);
 
   useEffect(() => {
@@ -164,7 +168,7 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
     return `${t("practice.questions", { count: o.count })} · ${unlock}`;
   };
 
-  // The quiz is the step that opens the next part, so on desktop it keeps a
+  // The quiz is the step that counts, so on desktop it keeps a
   // row of its own; everything else is a game. A part without a quiz but with
   // a single game shows that game in the same wide row.
   const hero = options[0]?.kind === "quiz" ? options[0] : null;
@@ -186,19 +190,20 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
       ? `${wide ? "h-[60px] w-[92px] shrink-0" : "h-16 w-full"} md:h-[108px] md:w-[168px] md:shrink-0`
       : `${wide ? "h-[60px] w-[92px] shrink-0" : "h-16 w-full"} md:mb-1 md:h-24 md:w-full`;
     const metaClass = wide
-      ? `text-[12.5px] leading-snug text-panel-dim ${row ? "md:text-sm" : "md:font-mono md:text-[10px] md:uppercase md:leading-normal md:tracking-[0.16em]"}`
-      : `font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim ${row ? "md:font-sans md:text-sm md:normal-case md:tracking-normal" : ""}`;
+      ? `text-[12.5px] leading-snug text-panel-dim ${row ? "md:text-sm" : "md:font-mono md:text-[12px] md:uppercase md:leading-normal md:tracking-[0.08em]"}`
+      : `font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim ${row ? "md:font-sans md:text-sm md:normal-case md:tracking-normal" : ""}`;
 
     return (
       <button
         key={o.kind}
         ref={i === 0 ? firstRef : undefined}
         type="button"
+        disabled={locked}
         onClick={() => onPick(o.kind)}
         className={`relative flex rounded-tile border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal ${
           o.done
             ? "border-green-500 bg-green-500/10 hover:border-green-400"
-            : "border-panel-line bg-white/[0.04] hover:border-panel-dim"
+            : `border-panel-line bg-white/[0.04] ${locked ? "opacity-70" : "hover:border-panel-dim"}`
         } ${wide ? "col-span-2 flex-row items-center gap-3" : "flex-col gap-2"} ${desk}`}
       >
         {o.done && (
@@ -211,10 +216,10 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
         )}
         <Art className={art} />
         <span className={`flex min-w-0 flex-col gap-0.5 ${o.done ? "pr-5" : ""} ${row ? "md:gap-1" : ""}`}>
-          {o.kind === "quiz" && !o.done && (
+          {o.kind === "quiz" && !o.done && !locked && (
             // The step that counts — the signal dot is what the
             // manifest keeps it for: "you are here", "this next".
-            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim">
               <span className="h-1.5 w-1.5 rounded-full bg-signal" aria-hidden="true" />
               {t("practice.next")}
             </span>
@@ -242,6 +247,7 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
         className="relative flex w-full max-w-sm flex-col gap-3 rounded-card bg-ink p-4 text-panel-text shadow-xl dialog-panel-in sm:p-5 md:max-w-[880px] md:gap-4 md:px-9 md:pb-4 md:pt-8"
       >
         <button
+          ref={closeRef}
           type="button"
           onClick={onClose}
           aria-label={t("practice.close")}
@@ -250,12 +256,18 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
           <IoClose size={20} />
         </button>
 
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim">
-          {t("practice.eyebrow", { n: part })}
+        <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim">
+          {t(locked ? "practice.lockedEyebrow" : "practice.eyebrow", { n: part })}
         </p>
         <h2 id={titleId} className="-mt-1 pr-10 text-[22px] font-extrabold leading-tight tracking-tight md:-mt-2 md:text-[28px]">
-          {t("practice.title")}
+          {t(locked ? "practice.button" : "practice.title")}
         </h2>
+        {locked && (
+          <p className="-mt-1 flex items-center gap-2 text-[14px] leading-snug text-panel-dim">
+            <IoLockClosedOutline size={16} className="shrink-0" aria-hidden="true" />
+            {t("practice.lockedHint")}
+          </p>
+        )}
 
         {/* Phone: one 2-column grid, the quiz (and a lone pair) full width.
             Desktop (md+): the quiz as its own wide row, then the games in a
@@ -265,7 +277,7 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
         <div className="grid grid-cols-2 gap-2 md:flex md:flex-col md:gap-3">
           {hero && renderTile(hero, 0)}
           {games.length > 0 && hero && (
-            <p className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim md:mt-1 md:block">
+            <p className="hidden font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim md:mt-1 md:block">
               {t("practice.gamesLabel")}
             </p>
           )}
@@ -274,7 +286,7 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
           </div>
         </div>
 
-        {skipped.length > 0 && onPickPart && (
+        {!locked && skipped.length > 0 && onPickPart && (
           <div className="flex flex-col gap-2 border-t border-panel-line pt-3">
             <p className="text-[13px] text-panel-dim">
               {t("skippedParts.prompt", {
@@ -308,7 +320,7 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
           onClick={onClose}
           className="min-h-11 self-center px-4 text-sm font-semibold text-panel-dim transition-colors hover:text-panel-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
         >
-          {t("practice.later")}
+          {t(locked ? "practice.close" : "practice.later")}
         </button>
       </div>
     </div>,

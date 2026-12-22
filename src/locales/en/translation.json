@@ -425,11 +425,11 @@
     "toResult": "Results",
     "end": {
       "of": "of {{total}}",
-      "passedNext": "Part {{n}} is open",
+      "passedNext": "Quiz passed",
       "passedLast": "Quiz passed",
       "passMark": "The pass mark is {{pass}} of {{total}}.",
       "failTitle": "Almost. You need {{pass}} of {{total}}",
-      "failSubNext": "Part {{n}} opens at {{pass}} of {{total}}.",
+      "failSubNext": "The pass mark is {{pass}} of {{total}}. Try again, or listen on: part {{n}} is open.",
       "failSubLast": "Try again: the pass mark is {{pass}} of {{total}}.",
       "reward_one": "+{{count}} glass of milk",
       "reward_other": "+{{count}} glasses of milk",
@@ -590,7 +590,7 @@
       },
       "quiz": {
         "title": "Quizzes",
-        "text": "After each part, listening questions, at normal and slowed speed. A passed quiz opens the next part and a PDF with the text and translation."
+        "text": "After each part, listening questions, at normal and slowed speed. A passed quiz opens a PDF with the text and translation."
       },
       "points": {
         "title": "Points",
@@ -1021,7 +1021,7 @@
       },
       "s6": {
         "title": "Answer, then advance",
-        "text": "A spoken quiz — every question in a normal and a slow version. Pass it and the next story unlocks."
+        "text": "A spoken quiz — every question in a normal and a slow version. Pass it and a PDF with the text and translation opens."
       },
       "wordsNote": "Meaning in Russian, sound in English",
       "repeatLink": "How the recording works",
@@ -1983,13 +1983,16 @@
     "words_other": "{{count}} words",
     "lines_one": "{{count}} line",
     "lines_other": "{{count}} lines",
-    "opensPart": "opens part {{n}}",
-    "partOpen": "part {{n}} is open",
+    "opensPart": "then part {{n}}",
+    "partOpen": "next: part {{n}}",
     "lastPart": "the last part",
     "done": "done",
     "later": "Later",
     "close": "Close",
     "locked": "opens once you finish listening",
+    "lockedShort": "opens at the end",
+    "lockedEyebrow": "part {{n}}",
+    "lockedHint": "Listen to the end of the part and all of this opens.",
     "cardCount_one": "{{count}} exercise",
     "cardCount_other": "{{count}} exercises",
     "cardProgress": "{{done}} of {{total}} done",
@@ -2628,7 +2631,7 @@
     "label": "Sections",
     "home": "Home",
     "levels": "Levels",
-    "words": "Words",
+    "words": "Word jar",
     "testing": "Tests",
     "school": "School",
     "house": "House"
@@ -2945,6 +2948,8 @@
       "chooseLevel": "Choose a level"
     },
     "week": {
+      "noStreak": "No streak yet",
+      "goal": "Daily goal: {{done}} of {{goal}}",
       "today": "today",
       "empty": "No parts yet this week. One part a day keeps the penguin fed.",
       "allStats": "All statistics",
@@ -3313,12 +3318,20 @@
         "body": "I'll show you the buttons that help you catch every word. It takes a minute."
       },
       "controls": {
-        "title": "Sentence by sentence",
-        "body": "The arrows switch sentences. Tap a mark on the waveform and that sentence plays again."
+        "title": "Play and move between phrases",
+        "body": "The big button plays and pauses. The arrows on each side go to the previous and the next phrase."
+      },
+      "mode": {
+        "title": "The “Phrase by phrase” switch",
+        "body": "On: the story goes one phrase at a time, with repeats. Off: it plays straight through."
       },
       "speed": {
-        "title": "Slower, and again",
-        "body": "In \"Phrase by phrase\" mode, choose the speed and how many times each sentence repeats. Start with 0.65, where every word is easy to catch."
+        "title": "Speed",
+        "body": "Too fast? Tap 0.65 for slow or 0.8 for a little slower; 1 is real life. The speed changes at once."
+      },
+      "repeat": {
+        "title": "Repeats",
+        "body": "How many times each phrase plays, a little faster each time. x2: slower, then normal. x3: slow, slower, then normal. Works in “Phrase by phrase”."
       },
       "sos": {
         "title": "Missed it? SOS",

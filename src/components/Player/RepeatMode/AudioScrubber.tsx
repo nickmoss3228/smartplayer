@@ -95,7 +95,7 @@ export const AudioScrubber: React.FC<AudioScrubberProps> = ({ url, pendingText, 
             className={`absolute inset-0 h-full w-full cursor-pointer opacity-0 ${focus}`}
           />
         </div>
-        <div className="flex justify-between font-mono text-[11px] tabular-nums text-panel-dim">
+        <div className="flex justify-between font-mono text-[12px] tabular-nums text-panel-dim">
           <span>{clock(time)}</span>
           <span>{url && duration ? clock(duration) : pendingText}</span>
         </div>

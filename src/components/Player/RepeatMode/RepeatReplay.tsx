@@ -22,7 +22,7 @@ type ShareState =
   | { step: "idle" | "confirm" | "uploading" | "error" }
   | { step: "done"; url: string; expiresAt: string };
 
-const micro = "font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim";
+const micro = "font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
 const panelButton = `inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] px-4 text-sm font-semibold transition-colors ${focus}`;
 

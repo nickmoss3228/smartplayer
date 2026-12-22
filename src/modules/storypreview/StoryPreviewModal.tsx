@@ -127,7 +127,7 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
               difficulty/duration to keep this compact for the grammar dropdown below */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
-              <p className="font-mono text-[10px] text-white/45 uppercase tracking-[0.16em]">
+              <p className="font-mono text-[12px] text-white/45 uppercase tracking-[0.08em]">
                 {duration ? `${difficulty} · ${duration}` : difficulty}
               </p>
               <div className="flex items-center gap-3 shrink-0">
@@ -165,14 +165,14 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
               {/* Grammar points — smaller text on mobile */}
               {safeGrammarPoints.length > 0 && (
               <div>
-                <p className="font-mono text-[10px] text-white/60 uppercase tracking-[0.16em] mb-2">
+                <p className="font-mono text-[12px] text-white/60 uppercase tracking-[0.08em] mb-2">
                   {t("storyModal.grammarFocus")}
                 </p>
                 <div className="flex flex-col gap-2">
                   {safeGrammarPoints.map((point, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <span className="mt-0.5 flex-shrink-0 w-4 h-4 sm:w-5 sm:h-5 rounded-full
-                                       bg-white/10 text-white/80 text-[9px] sm:text-[10px]
+                                       bg-white/10 text-white/80 text-[12px] sm:text-[12px]
                                        font-bold flex items-center justify-center border border-white/20">
                         {i + 1}
                       </span>

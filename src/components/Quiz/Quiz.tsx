@@ -27,7 +27,7 @@ interface Answer {
 }
 
 // Inside the ink panel (the Practice window's material): text, secondary text, dividers.
-const micro = "font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim";
+const micro = "font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim";
 const chip =
   "inline-flex min-h-10 items-center gap-1.5 rounded-[3px] border border-panel-line px-3 text-[13px] font-semibold text-panel-text transition-colors hover:border-panel-dim focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
 const primaryOnInk =
@@ -293,7 +293,7 @@ const Quiz: React.FC<QuizProps> = ({
                 aria-expanded={open}
                 className="flex min-h-9 min-w-0 flex-1 items-center gap-2.5 text-left font-semibold focus-visible:outline-2 focus-visible:outline-signal"
               >
-                <span className="w-4 shrink-0 font-mono text-[11px] text-panel-dim">{i + 1}</span>
+                <span className="w-4 shrink-0 font-mono text-[12px] text-panel-dim">{i + 1}</span>
                 <span className="min-w-0 flex-1">{t("quiz.end.questionN", { n: i + 1 })}</span>
                 <IoChevronDown
                   size={15}
@@ -331,7 +331,7 @@ const Quiz: React.FC<QuizProps> = ({
                         : "border-panel-line text-panel-dim";
                     return (
                       <div key={j} className={`flex items-start gap-2 rounded-tile border px-2.5 py-2 leading-snug ${tone}`}>
-                        <span className="mt-px w-4 shrink-0 font-mono text-[11px]">
+                        <span className="mt-px w-4 shrink-0 font-mono text-[12px]">
                           {isRight ? (
                             <IoCheckmark size={14} className="text-green-400" aria-label={t("quiz.end.right")} />
                           ) : isPicked ? (
@@ -452,7 +452,7 @@ const Quiz: React.FC<QuizProps> = ({
     <div className={card}>
       <div className="flex items-center justify-between">
         <span className={micro}>{t("quiz.eyebrow", { n: partNumber })}</span>
-        <span className="font-mono text-[11px] tabular-nums text-panel-dim">
+        <span className="font-mono text-[12px] tabular-nums text-panel-dim">
           {index + 1} / {total}
         </span>
       </div>
@@ -564,7 +564,7 @@ const Quiz: React.FC<QuizProps> = ({
                   <IoCheckmark size={18} aria-hidden="true" />
                   {t("quiz.right")}
                   {streak >= 2 && (
-                    <span className="rounded-chip bg-green-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em]">
+                    <span className="rounded-chip bg-green-500/15 px-1.5 py-0.5 font-mono text-[12px] uppercase tracking-[0.08em]">
                       {t("quiz.streak", { count: streak })}
                     </span>
                   )}

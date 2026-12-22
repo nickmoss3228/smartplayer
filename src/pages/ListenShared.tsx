@@ -58,7 +58,7 @@ const ListenShared = () => {
           ) : (
             <>
               <div className="flex flex-col gap-1">
-                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim">
+                <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim">
                   {t("listenShared.eyebrow")}
                 </span>
                 <h1 className="min-h-[1.2em] text-balance text-[24px] font-extrabold leading-tight tracking-tight sm:text-[28px]">

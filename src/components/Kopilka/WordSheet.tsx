@@ -77,7 +77,7 @@ const WordSheet = ({ places, learned, stage, marked, onToggleMark, onPlay, cover
       <div className="flex max-h-[85dvh] flex-col gap-5 overflow-y-auto p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{t('kopilka.sheet.eyebrow')}</p>
+            <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{t('kopilka.sheet.eyebrow')}</p>
             <h2 id={titleId} className="m-0 mt-1.5 break-words text-[32px] font-extrabold leading-[1.05] tracking-[-0.03em] text-ink">
               {spelled ?? first.word}
             </h2>
@@ -126,7 +126,7 @@ const WordSheet = ({ places, learned, stage, marked, onToggleMark, onPlay, cover
                 <span key={n} className={`h-1.5 rounded-full ${n <= passed ? 'bg-ink' : 'bg-line'}`} />
               ))}
             </div>
-            <div className="mt-1.5 grid grid-cols-3 gap-1.5 text-[11px] font-semibold text-dim">
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5 text-[12px] font-semibold text-dim">
               {[1, 2, 3].map((n) => (
                 <span key={n} className={n <= passed ? 'text-ink' : undefined}>
                   {t(`kopilka.sheet.step${n}`)}
@@ -137,7 +137,7 @@ const WordSheet = ({ places, learned, stage, marked, onToggleMark, onPlay, cover
         )}
 
         <div>
-          <p className="m-0 mb-2 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{t('kopilka.sheet.where')}</p>
+          <p className="m-0 mb-2 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{t('kopilka.sheet.where')}</p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {places.map((p) => {
               const cover = coverFor(p);

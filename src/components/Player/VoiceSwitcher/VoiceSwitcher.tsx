@@ -55,17 +55,17 @@ export default function VoiceSwitcher() {
 
         {/* Subtle overlay hint */}
         <div className="absolute inset-0 bg-black/0 hover:bg-black/20 transition-colors duration-200 flex items-end justify-center pb-1">
-          <span className="text-white text-[9px] font-mono tracking-[0.16em] opacity-0 group-hover:opacity-100 drop-shadow">
+          <span className="text-white text-[12px] font-mono tracking-[0.08em] opacity-0 group-hover:opacity-100 drop-shadow">
             CHANGE
           </span>
         </div>
       </button>
 
       {/* ── Name below avatar ── */}
-      <p className="text-black/80 text-[11px] font-mono mt-1.5 select-none">
+      <p className="text-black/80 text-[12px] font-mono mt-1.5 select-none">
         {selected.label}
       </p>
-      <p className="text-black/40 text-[9px] font-mono select-none -mt-0.5">
+      <p className="text-black/40 text-[12px] font-mono select-none -mt-0.5">
         {selected.age}
       </p>
       
@@ -80,7 +80,7 @@ export default function VoiceSwitcher() {
           {/* Arrow pointing down */}
           <span className="absolute top-full left-1/2 -translate-x-1/2 border-8 border-transparent border-t-gray-900/95" />
 
-          <p className="text-white/40 text-[9px] uppercase tracking-[0.16em] font-mono mb-2.5 text-center select-none">
+          <p className="text-white/40 text-[12px] uppercase tracking-[0.08em] font-mono mb-2.5 text-center select-none">
             Choose a voice
           </p>
 
@@ -105,11 +105,11 @@ export default function VoiceSwitcher() {
                       className="w-full h-full object-cover"
                     />
                   </div>
-                  <span className={`text-[10px] font-semibold leading-tight
+                  <span className={`text-[12px] font-semibold leading-tight
                     ${isActive ? "text-[#05df3bff]" : "text-white/80"}`}>
                     {voice.label}
                   </span>
-                  <span className="text-white/35 text-[8px] -mt-0.5 leading-tight">
+                  <span className="text-white/35 text-[12px] -mt-0.5 leading-tight">
                     {voice.age}
                   </span>
                 </button>

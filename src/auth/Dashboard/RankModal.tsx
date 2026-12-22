@@ -108,7 +108,7 @@ const RankModal: React.FC<RankModalProps> = ({ completed, total, onClose }) => {
                   {t(`dashboard.ranks.${rank.title}`)}
                 </p>
                 <p
-                  className={`font-mono text-[10px] uppercase tracking-[0.16em] ${
+                  className={`font-mono text-[12px] uppercase tracking-[0.08em] ${
                     isCurrent ? "text-white/75" : "text-black/40"
                   }`}
                 >

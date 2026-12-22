@@ -43,7 +43,7 @@ const shuffle = <T,>(list: readonly T[]): T[] => {
   return out;
 };
 
-const micro = "font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim";
+const micro = "font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
 const primaryOnInk = `min-h-12 rounded-[3px] bg-white px-5 text-[15px] font-semibold text-ink transition-opacity hover:opacity-90 ${focus}`;
 const secondaryOnInk = `min-h-12 rounded-[3px] border border-panel-line px-5 text-[15px] font-semibold text-panel-text transition-colors hover:border-panel-dim ${focus}`;
@@ -427,7 +427,7 @@ export const WordBoard: React.FC<WordBoardProps> = ({ words, onPlay, learnedWord
         </div>
       </div>
 
-      <div className="mt-3 flex items-center justify-between font-mono text-[10.5px] uppercase tracking-[0.14em] text-panel-dim">
+      <div className="mt-3 flex items-center justify-between font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim">
         <span>{t("wordGame.lap", { n: lap, count: board.length })}</span>
         <button
           type="button"

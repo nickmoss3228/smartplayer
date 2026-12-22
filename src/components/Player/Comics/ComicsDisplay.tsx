@@ -9,7 +9,7 @@ interface ComicsDisplayProps {
   storyIndex?: number;
   difficulty?: string;
   title?: string;
-  /** card: the phone's square preview. banner: the desktop column's wide crop. */
+  /** card: the phone's preview, from the top of the page. banner: the desktop column's wide crop. */
   variant?: "card" | "banner";
   /**
    * The page to show, already resolved by modules/story/resolveStory.ts.
@@ -40,11 +40,11 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
     if (variant === "banner") return null;
     return (
       <div
-        className="w-[70%] max-w-[280px] aspect-square mx-auto rounded-[3px]
+        className="w-[70%] max-w-[280px] aspect-square mx-auto rounded-[24px]
                       bg-white/10 border border-white/15 flex items-center justify-center"
       >
         <span
-          className="text-white/40 text-[10px] uppercase tracking-[0.16em] font-mono"
+          className="text-white/40 text-[12px] uppercase tracking-[0.08em] font-mono"
         >
           Comics
         </span>
@@ -61,7 +61,7 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
         <button
           onClick={handleOpen}
           aria-label={t("player.wholeComic")}
-          className="group relative block h-full w-full cursor-pointer overflow-hidden rounded-card bg-white/10
+          className="group relative block h-full w-full cursor-pointer overflow-hidden rounded-[24px] bg-white/10
             focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
           <img
@@ -88,7 +88,7 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
         onClick={handleOpen}
         aria-label={t("player.aria.openComic")}
         className="
-        h-full max-h-full w-auto max-w-full aspect-square rounded-[3px] overflow-hidden
+        h-full w-full rounded-[24px] overflow-hidden
         bg-white/10 border border-white/15 cursor-pointer group relative block
         focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60
       "
@@ -98,8 +98,8 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
           alt={title ?? "Comics preview"}
           draggable={false}
           className="
-          w-full h-full object-cover object-center
-          scale-[1.65] group-hover:scale-[1.82]
+          w-full h-full object-cover object-top
+          group-hover:scale-[1.03]
           transition-transform duration-500 ease-out
         "
         />

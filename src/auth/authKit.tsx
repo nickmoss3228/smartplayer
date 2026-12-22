@@ -36,7 +36,7 @@ export const signal = '#e5484d'
 export const signalInk = '#c2262b'
 
 const microLabel =
-  'block font-mono text-[10px] tracking-[0.16em] uppercase text-dim'
+  'block font-mono text-[12px] tracking-[0.08em] uppercase text-dim'
 
 const fieldBase =
   'w-full h-12 px-3.5 bg-white border border-line rounded-[3px] text-[15px] text-ink ' +
@@ -79,7 +79,7 @@ export const AuthShell = ({ aside, asideFoot, children }: AuthShellProps) => (
         {aside && <div className="hidden lg:block">{aside}</div>}
       </div>
       {asideFoot && (
-        <p className="hidden lg:block m-0 font-mono text-[11px] tracking-[0.16em] uppercase text-dim">
+        <p className="hidden lg:block m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-dim">
           {asideFoot}
         </p>
       )}
@@ -177,7 +177,7 @@ export const StepRail = ({ current }: { current: 1 | 2 | 3 }) => {
 /* ── card header ───────────────────────────────────────────────────────── */
 
 export const Eyebrow = ({ children }: { children: ReactNode }) => (
-  <p className="m-0 mb-3.5 font-mono text-[11px] tracking-[0.18em] uppercase text-signal">
+  <p className="m-0 mb-3.5 font-mono text-[12px] tracking-[0.08em] uppercase text-signal">
     {children}
   </p>
 )
@@ -325,7 +325,7 @@ export const PasswordField = ({
         <button
           type="button"
           onClick={onToggleShow}
-          className="font-mono text-[10px] tracking-[0.16em] uppercase text-dim hover:text-ink py-1 cursor-pointer"
+          className="font-mono text-[12px] tracking-[0.08em] uppercase text-dim hover:text-ink py-1 cursor-pointer"
         >
           {t(show ? 'auth.hidePassword' : 'auth.showPassword')}
         </button>
@@ -497,7 +497,7 @@ export const PasswordStrength = ({ value }: { value: string }) => {
           />
         ))}
       </div>
-      <span className="font-mono text-[10px] tracking-[0.14em] uppercase" style={{ color: tone }}>
+      <span className="font-mono text-[12px] tracking-[0.08em] uppercase" style={{ color: tone }}>
         {t(`auth.strength.${label}`)}
       </span>
     </div>
@@ -566,7 +566,7 @@ export const QuietLink = ({ to, children }: { to: string; children: ReactNode })
 export const Divider = ({ children }: { children: ReactNode }) => (
   <div className="flex items-center gap-3.5 my-7 [@media(max-height:700px)]:my-4">
     <span className="flex-1 h-px bg-line" />
-    <span className="font-mono text-[10px] tracking-[0.16em] uppercase text-muted">{children}</span>
+    <span className="font-mono text-[12px] tracking-[0.08em] uppercase text-muted">{children}</span>
     <span className="flex-1 h-px bg-line" />
   </div>
 )

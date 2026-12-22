@@ -35,6 +35,8 @@ type Props = {
   /** 0 = empty, 1 = brim-full. */
   fill: number;
   selected: boolean;
+  /** Printed on the glass like the fat on a milk carton: decoration, not read out. */
+  label?: string;
   className?: string;
   /** Carries the level accent in as `color`; the glass paints from it. */
   style?: React.CSSProperties;
@@ -46,7 +48,7 @@ type Props = {
  * almost no contrast, so rather than darkening the whole page, the contrast is
  * created *inside* the glass — tinted glass behind, white milk in front.
  */
-const MilkGlass = ({ fill, selected, className, style }: Props) => {
+const MilkGlass = ({ fill, selected, label, className, style }: Props) => {
   const shouldReduceMotion = useReducedMotion();
   // useId() emits colons, which are not valid inside a url(#…) reference.
   const clipId = `milk-${useId().replace(/:/g, '')}`;
@@ -139,6 +141,14 @@ const MilkGlass = ({ fill, selected, className, style }: Props) => {
         animate={{ strokeWidth: selected ? 3.5 : 2.25, opacity: selected ? 1 : 0.55 }}
         transition={{ duration: 0.25 }}
       />
+
+      {/* A paper tag, so the figure reads over milk, tinted glass and any card. */}
+      {label && (
+        <g>
+          <rect x="25" y="68" width="50" height="25" rx="5" fill="#ffffff" stroke="currentColor" strokeWidth="1.5" />
+          <text x="50" y="86" textAnchor="middle" fontSize="16" fontWeight="800" fill="#3d4a57">{label}</text>
+        </g>
+      )}
     </svg>
   );
 };

@@ -50,7 +50,7 @@ const TOTAL_RU = PAIRS.reduce((n, p) => n + countOf(p.ru.marked), 0);
 const TOTAL_EN = PAIRS.reduce((n, p) => n + countOf(p.en.marked), 0);
 
 export default function Speed() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [playing, setPlaying] = useState<string | null>(null);
   const [ref, seen] = useInView<HTMLDivElement>(0.2);
 
@@ -106,7 +106,8 @@ export default function Speed() {
           <Trans t={t} i18nKey="iceberg.speed.total" components={{ hi: <span className="ib-sp-ratio" />, b: <b /> }} values={{
             ru: t('iceberg.speed.syllables', { count: TOTAL_RU }),
             en: t('iceberg.speed.syllables', { count: TOTAL_EN }),
-            ratio: (TOTAL_RU / TOTAL_EN).toFixed(2),
+            // 1,68 in Russian, 1.68 in English
+            ratio: (TOTAL_RU / TOTAL_EN).toLocaleString(i18n.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
           }} />
         </Outro>
       </div>

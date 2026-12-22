@@ -177,7 +177,7 @@ const List = () => {
           groupedStories.map(({ category, stories: groupStories }) => (
             <div key={category}>
               {groupedStories.length > 1 && (
-                <h2 className="font-mono text-[10px] text-gray-500 uppercase tracking-[0.16em] mb-2 px-1 animate-fade-in-delay-2">
+                <h2 className="font-mono text-[12px] text-gray-500 uppercase tracking-[0.08em] mb-2 px-1 animate-fade-in-delay-2">
                   {t(`list.category.${category}`)}
                 </h2>
               )}

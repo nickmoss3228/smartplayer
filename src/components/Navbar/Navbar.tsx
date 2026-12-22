@@ -186,7 +186,7 @@ const Navbar = () => {
                 {cartCount > 0 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gray-900 px-1 text-[10px] font-bold leading-none text-white tabular-nums"
+                    className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gray-900 px-1 text-[12px] font-bold leading-none text-white tabular-nums"
                   >
                     {cartCount}
                   </span>
@@ -232,7 +232,7 @@ const Navbar = () => {
                     {user && (
                       <>
                         <div className="sm:hidden px-4 py-2">
-                          <div className="font-mono flex items-center text-[10px] text-gray-600 uppercase tracking-[0.16em] mb-2">
+                          <div className="font-mono flex items-center text-[12px] text-gray-600 uppercase tracking-[0.08em] mb-2">
                             {t("navbar.wallet")}
                           </div>
                           <WalletChips variant="dropdown" />
@@ -261,7 +261,7 @@ const Navbar = () => {
                     <div className="border-t border-gray-200 my-1" />
 
                     <div className="px-4 py-2">
-                      <div className="font-mono flex items-center text-[10px] text-gray-600 uppercase tracking-[0.16em] mb-2">
+                      <div className="font-mono flex items-center text-[12px] text-gray-600 uppercase tracking-[0.08em] mb-2">
                         <IoGlobeOutline className="w-3 h-3 mr-2" />
                         {t("navbar.language")}
                       </div>

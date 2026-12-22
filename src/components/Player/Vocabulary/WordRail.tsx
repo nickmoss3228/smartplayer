@@ -184,7 +184,7 @@ export const WordRail: React.FC<WordRailProps> = ({
           <div className="flex shrink-0 flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-base font-bold text-white">{t("player.wordsTitle")}</h2>
-              <span className="font-mono text-[11px] tabular-nums text-white/85">
+              <span className="font-mono text-[12px] tabular-nums text-white/85">
                 {t("player.wordsKnown", { known, total })}
               </span>
             </div>
@@ -214,7 +214,7 @@ export const WordRail: React.FC<WordRailProps> = ({
                   }`}
                 >
                   {tab.label}
-                  <span className="ml-1.5 font-mono text-[11px] opacity-75">{tab.words.length}</span>
+                  <span className="ml-1.5 font-mono text-[12px] opacity-75">{tab.words.length}</span>
                 </button>
               );
             })}

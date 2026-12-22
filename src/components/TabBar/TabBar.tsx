@@ -88,18 +88,18 @@ const TabBar = () => {
         ${keyboard ? 'opacity-0 translate-y-4' : ''}`}
       aria-hidden={keyboard || undefined}
     >
-      <ul className="tabbar-glass pointer-events-auto m-0 mx-auto grid h-16 max-w-md list-none grid-cols-5 gap-0.5 rounded-full p-1.5">
+      <ul className="tabbar-glass pointer-events-auto m-0 mx-auto flex h-16 max-w-md list-none gap-0.5 rounded-full p-1.5">
         {HUB_TABS.map((tab) => {
           const active = tab.isActive(pathname);
           const Icon = tab.icon;
           return (
-            <li key={tab.id} className="h-full min-w-0">
+            <li key={tab.id} className="h-full min-w-0 flex-auto">
               <Link
                 to={tab.to(user?.englishLevel)}
                 aria-current={active ? 'page' : undefined}
                 tabIndex={keyboard ? -1 : undefined}
                 className={`relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full
-                  text-[10.5px] font-semibold leading-none no-underline transition-colors
+                  text-[11px] font-semibold leading-none no-underline transition-colors
                   focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal
                   ${active ? 'tabbar-lens text-ink' : 'text-ink/60 hover:text-ink'}`}
               >

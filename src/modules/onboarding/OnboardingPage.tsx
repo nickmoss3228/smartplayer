@@ -261,7 +261,7 @@ const OnboardingPage: React.FC = () => {
             <span className="text-lg font-extrabold lowercase tracking-tight">{t('brand')}</span>
           </span>
           <span className="flex items-center gap-4">
-            <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-dim">
+            <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-dim">
               {t('onboarding.stepOf', { n: step + 1 - firstStep, total: totalSteps })}
             </span>
             {!isTour && (

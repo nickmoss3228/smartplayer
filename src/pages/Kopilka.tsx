@@ -308,7 +308,7 @@ const Kopilka: React.FC = () => {
           <span className="block truncate text-[13px] text-dim">
             {spelled ? p.word : !learned ? t("kopilka.spellingLocked") : ""}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] font-bold text-dim">
+          <span className="mt-0.5 flex items-center gap-1.5 truncate text-[12px] font-bold text-dim">
             {stage && (
               <>
                 <StageDot bucket={stage.bucket} />

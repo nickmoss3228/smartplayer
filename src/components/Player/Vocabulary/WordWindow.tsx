@@ -235,7 +235,7 @@ export const WordWindow: React.FC<WordWindowProps> = ({
     <div className={`word-vars-${tone} flex min-h-0 flex-1 flex-col text-left ${L.text} ${variant === "sheet" ? "px-5" : surface === "clear" ? "" : "px-4 pt-4"}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className={`font-mono text-[10px] uppercase tracking-[0.16em] ${L.dim}`}>
+          <span className={`font-mono text-[12px] uppercase tracking-[0.08em] ${L.dim}`}>
             {t("words.eyebrow", { n: partNumber })}
           </span>
           {/* The phone's sheet keeps its title for screen readers only: the
@@ -302,7 +302,7 @@ export const WordWindow: React.FC<WordWindowProps> = ({
             }`}
           >
             {f.label}
-            <span className="font-mono text-[10.5px] opacity-70">{f.n}</span>
+            <span className="font-mono text-[12px] opacity-70">{f.n}</span>
           </button>
         ))}
       </div>
@@ -360,7 +360,7 @@ export const WordWindow: React.FC<WordWindowProps> = ({
         {selectedWord ? (
           <>
             <div className="flex min-w-0 flex-col">
-              <span className={`font-mono text-[10px] uppercase tracking-[0.14em] ${L.dim}`}>
+              <span className={`font-mono text-[12px] uppercase tracking-[0.08em] ${L.dim}`}>
                 {learned(selectedWord.key) ? t("words.stateLearned") : t("words.stateNew")}
                 {selectedWord.phrasal ? ` · ${t("words.statePhrasal")}` : ""}
               </span>

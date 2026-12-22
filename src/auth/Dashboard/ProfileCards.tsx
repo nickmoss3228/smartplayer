@@ -162,7 +162,7 @@ export const StreakCard: React.FC<StreakProps> = ({ current, longest, week, goal
         {week.map((d) => {
           const on = d.parts > 0;
           return (
-            <li key={d.day} className="text-[11px] font-bold text-dim">
+            <li key={d.day} className="text-[12px] font-bold text-dim">
               <span
                 className={`block h-[34px] rounded-[10px] ${
                   on ? 'bg-ink' : d.isFuture ? 'border-2 border-dashed border-line-strong' : 'border-2 border-line-strong bg-room'
@@ -195,7 +195,7 @@ const BadgeMedal: React.FC<{ badge: Badge }> = ({ badge }) => {
         {dots}
         <Icon size={26} aria-hidden="true" className="relative text-white" />
       </span>
-      <span className="block mt-1.5 text-[11px] font-bold leading-tight text-ink">
+      <span className="block mt-1.5 text-[12px] font-bold leading-tight text-ink">
         {t(`profile.badges.names.${badge.category.key}`, { tier: t(`profile.badges.tiers.${badge.tier.tier}`) })}
       </span>
     </li>
@@ -241,7 +241,7 @@ export const BadgeShelf: React.FC<ShelfProps> = ({ earned, next, onOpenAll }) =>
                 {next.percent}%
               </span>
             </span>
-            <span className="block mt-1.5 text-[11px] font-bold leading-tight text-dim">
+            <span className="block mt-1.5 text-[12px] font-bold leading-tight text-dim">
               {t(`profile.badges.names.${next.category.key}`, { tier: t(`profile.badges.tiers.${next.tier.tier}`) })}
             </span>
           </li>

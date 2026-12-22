@@ -14,7 +14,7 @@ interface ReviewBoardProps {
 }
 
 // The word game's panel language, as in DictationBoard: the dark ink card and its buttons.
-const micro = "font-mono text-[10px] uppercase tracking-[0.16em] text-panel-dim";
+const micro = "font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
 const primaryOnInk = `min-h-12 rounded-[3px] bg-white px-5 text-[15px] font-semibold text-ink transition-opacity hover:opacity-90 disabled:opacity-40 ${focus}`;
 const card =
@@ -79,7 +79,7 @@ export const ReviewBoard: React.FC<ReviewBoardProps> = ({ cards, onPlay, onFinis
     <div className={card}>
       <div className="flex items-center justify-between">
         <span className={micro}>{t("review.eyebrow")}</span>
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-panel-dim">
+        <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-panel-dim">
           {t("review.progress", { n: index + 1, total: cards.length })}
         </span>
       </div>

@@ -2,8 +2,8 @@
 //
 // The hub's lower cards: this week, milk and cream, the копилка and the
 // certificate. They are drawn in black and white, like the level tiles above
-// them: black cards, white type, the house props in greyscale (no comic
-// pictures behind the копилка and the certificate: they were too much). Each card is one button that
+// them: plain black cards, white type, the house props in greyscale (no
+// pictures behind the words: they were hard to read over). Each card is one button that
 // opens a sheet with the details (components/Sheet), so the hub stays a page
 // of pictures and the numbers and explanations live one tap away.
 
@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { IoBookmark, IoChevronForward } from 'react-icons/io5';
+import { IoBookmark, IoCheckmarkCircle, IoChevronForward, IoEllipseOutline, IoFlame, IoFlameOutline } from 'react-icons/io5';
 import Sheet from '../Sheet/Sheet';
 import { buttonPrimary, buttonSecondary } from '../ui/buttonStyles';
 import { CURRENCIES, ICE_CREAM_META, SHELF_LIFE_DAYS } from '../../config/currencies';
@@ -22,11 +22,6 @@ import LevelLine from '../Testing/LevelLine';
 import { TEST_LEVELS } from '../../modules/testing/testLevels';
 import milkGlassArt from '../../assets/house/milk_glass.webp';
 import milkChurnArt from '../../assets/house/milk_churn.webp';
-import houseRoomArt from '../../assets/house/house_room.webp';
-import weekPanel from '../../assets/landing/cast/p-leo-4-02.webp';
-import kopilkaPanel from '../../assets/landing/cast/leo-sketch.webp';
-import testingPanel from '../../assets/landing/cast/p-friendships-1-00.webp';
-import { ComicBackdrop } from './ComicBackdrop';
 
 const DAY_MS = 86_400_000;
 
@@ -41,7 +36,7 @@ const COIN_ART: Record<string, string> = {
 const monoSurface =
   'bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]';
 
-const eyebrowOnDark = 'block font-mono text-[10px] uppercase tracking-[0.16em] text-white/65';
+const eyebrowOnDark = 'block font-mono text-[12px] uppercase tracking-[0.08em] text-white/65';
 
 /**
  * A whole card as one button: it presses in a little on a tap and opens its
@@ -119,7 +114,7 @@ const HubSheet = ({
   return createPortal(
     <Sheet onClose={onClose} labelledBy={titleId}>
       <div className="max-h-[80dvh] overflow-y-auto p-5 sm:p-6">
-        {eyebrow && <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{eyebrow}</p>}
+        {eyebrow && <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{eyebrow}</p>}
         <h2 id={titleId} className="m-0 mt-1 text-xl font-extrabold tracking-[-0.02em] text-ink">
           {title}
         </h2>
@@ -140,16 +135,24 @@ const HubSheet = ({
 
 // ── This week + milk and cream ───────────────────────────────────────────────
 
-export const WeekCard = ({ parts, perDay, weekStart }: { parts: number; perDay: number[]; weekStart: number }) => {
+/** The run of days and today's parts against the daily goal (the profile page's numbers). */
+export interface WeekHabit {
+  /** Days in a row; null until it is known. */
+  streak: number | null;
+  today: number;
+  goal: number;
+}
+
+export const WeekCard = ({ parts, perDay, weekStart, habit }: { parts: number; perDay: number[]; weekStart: number; habit: WeekHabit }) => {
   const [open, setOpen] = useState<'week' | 'coins' | null>(null);
   const close = () => setOpen(null);
 
   return (
     // Two cards side by side at every width.
     <div className="grid h-full grid-cols-2 gap-3">
-      <WeekChartCard parts={parts} perDay={perDay} weekStart={weekStart} onOpen={() => setOpen('week')} />
+      <WeekChartCard parts={parts} perDay={perDay} weekStart={weekStart} habit={habit} onOpen={() => setOpen('week')} />
       <CoinsCard onOpen={() => setOpen('coins')} />
-      {open === 'week' && <WeekSheet parts={parts} perDay={perDay} weekStart={weekStart} onClose={close} />}
+      {open === 'week' && <WeekSheet parts={parts} perDay={perDay} weekStart={weekStart} habit={habit} onClose={close} />}
       {open === 'coins' && <CoinsSheet onClose={close} />}
     </div>
   );
@@ -168,11 +171,13 @@ const WeekChartCard = ({
   parts,
   perDay,
   weekStart,
+  habit,
   onOpen,
 }: {
   parts: number;
   perDay: number[];
   weekStart: number;
+  habit: WeekHabit;
   onOpen: () => void;
 }) => {
   const { t, i18n } = useTranslation();
@@ -180,18 +185,21 @@ const WeekChartCard = ({
   const today = todayIndex(weekStart);
   const dayName = new Intl.DateTimeFormat(i18n.language.startsWith('en') ? 'en' : 'ru', { weekday: 'narrow' });
   const count = t('hub.week.parts', { count: parts });
+  const streakLine = habit.streak === null ? null : habit.streak > 0 ? t('profile.streak.days', { count: habit.streak }) : t('hub.week.noStreak');
+  const goalLine = t('hub.week.goal', { done: habit.today, goal: habit.goal });
+  const label = [`${t('hub.week.title')}: ${count}`, streakLine, goalLine].filter(Boolean).join('. ');
 
   return (
-    <MonoCardButton onClick={onOpen} label={`${t('hub.week.title')}: ${count}`} className={`px-3.5 py-3 ${monoSurface}`}>
-      <ComicBackdrop src={weekPanel} position="50% 30%" fade="both" dim={0.9} />
+    <MonoCardButton onClick={onOpen} label={label} className={`px-3.5 py-3 ${monoSurface}`}>
       <span className={`relative ${eyebrowOnDark}`}>{t('hub.week.title')}</span>
       <span className="relative mt-1 block pr-6 text-2xl font-extrabold leading-tight tabular-nums">{count}</span>
+      <HabitLines habit={habit} className="mt-2 text-white/85" />
       <span className="relative mt-auto flex items-end gap-1 pt-3" aria-hidden="true">
         {perDay.map((n, i) => {
           const isToday = i === today;
           return (
             <span key={i} className="flex flex-1 flex-col items-center gap-1">
-              <span className="flex h-12 w-full items-end">
+              <span className="flex h-10 w-full items-end">
                 <span
                   className={`w-full rounded-full ${
                     n > 0 ? 'bg-gradient-to-t from-neutral-400 to-white shadow-[0_0_10px_rgb(255_255_255/0.35)]' : 'bg-white/15'
@@ -199,7 +207,7 @@ const WeekChartCard = ({
                   style={{ height: n > 0 ? `${Math.max(18, (n / max) * 100)}%` : '4px' }}
                 />
               </span>
-              <span className={`text-[9px] font-semibold uppercase leading-none ${isToday ? 'text-white' : 'text-white/50'}`}>
+              <span className={`text-[12px] font-semibold uppercase leading-none ${isToday ? 'text-white' : 'text-white/65'}`}>
                 {dayName.format(dayDate(weekStart, i))}
               </span>
             </span>
@@ -210,16 +218,40 @@ const WeekChartCard = ({
   );
 };
 
+/** «3 дня подряд» with a flame, «Цель дня: 1 из 2» with a tick once it is met. */
+const HabitLines = ({ habit, className = '' }: { habit: WeekHabit; className?: string }) => {
+  const { t } = useTranslation();
+  const met = habit.today >= habit.goal;
+  const Flame = habit.streak ? IoFlame : IoFlameOutline;
+  const Goal = met ? IoCheckmarkCircle : IoEllipseOutline;
+  return (
+    <span className={`flex flex-col gap-1 text-[13px] font-semibold leading-snug ${className}`}>
+      {habit.streak !== null && (
+        <span className="flex items-center gap-1.5">
+          <Flame size={15} className="flex-none" aria-hidden="true" />
+          {habit.streak > 0 ? t('profile.streak.days', { count: habit.streak }) : t('hub.week.noStreak')}
+        </span>
+      )}
+      <span className="flex items-center gap-1.5 tabular-nums">
+        <Goal size={15} className="flex-none" aria-hidden="true" />
+        {t('hub.week.goal', { done: habit.today, goal: habit.goal })}
+      </span>
+    </span>
+  );
+};
+
 /** The week day by day, with a way to the full statistics on the profile page. */
 const WeekSheet = ({
   parts,
   perDay,
   weekStart,
+  habit,
   onClose,
 }: {
   parts: number;
   perDay: number[];
   weekStart: number;
+  habit: WeekHabit;
   onClose: () => void;
 }) => {
   const { t, i18n } = useTranslation();
@@ -229,6 +261,7 @@ const WeekSheet = ({
 
   return (
     <HubSheet onClose={onClose} eyebrow={t('hub.week.title')} title={t('hub.week.parts', { count: parts })}>
+      <HabitLines habit={habit} className="-mt-2 mb-4 text-ink" />
       {parts === 0 && <p className="m-0 mb-4 text-sm leading-relaxed text-dim">{t('hub.week.empty')}</p>}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {perDay.map((n, i) => {
@@ -236,9 +269,9 @@ const WeekSheet = ({
           const future = i > today;
           return (
             <li key={i} className={`flex items-center gap-3 ${future ? 'opacity-40' : ''}`}>
-              <span className={`w-28 flex-none text-sm capitalize ${isToday ? 'font-bold text-ink' : 'text-dim'}`}>
+              <span className={`w-36 flex-none text-sm capitalize ${isToday ? 'font-bold text-ink' : 'text-dim'}`}>
                 {dayName.format(dayDate(weekStart, i))}
-                {isToday && <span className="ml-1 text-[11px] font-semibold normal-case text-ink">· {t('hub.week.today')}</span>}
+                {isToday && <span className="ml-1 text-[12px] font-semibold normal-case text-ink">· {t('hub.week.today')}</span>}
               </span>
               <span className="h-2 flex-1 overflow-hidden rounded-full bg-black/[0.06]" aria-hidden="true">
                 <span className="block h-full rounded-full bg-ink" style={{ width: `${(n / max) * 100}%` }} />
@@ -263,7 +296,6 @@ const CoinsCard = ({ onOpen }: { onOpen: () => void }) => {
 
   return (
     <MonoCardButton onClick={onOpen} label={`${t('hub.week.earned')}: ${summary}`} className={`px-3 py-3 ${monoSurface}`}>
-      <ComicBackdrop src={houseRoomArt} position="50% 60%" fade="both" />
       <span className={`relative ${eyebrowOnDark}`}>{t('hub.week.earned')}</span>
       <span className="relative mt-2 flex flex-1 flex-col justify-center gap-1.5">
         {CURRENCIES.map(({ key, labelKey }) => (
@@ -273,7 +305,7 @@ const CoinsCard = ({ onOpen }: { onOpen: () => void }) => {
             </span>
             <span className="min-w-0">
               <span className="block text-[17px] font-extrabold leading-none tabular-nums">{wallet ? wallet[key] : '–'}</span>
-              <span className="mt-0.5 block truncate text-[11px] leading-none text-white/70">{t(labelKey)}</span>
+              <span className="mt-0.5 block truncate text-[12px] leading-none text-white/70">{t(labelKey)}</span>
             </span>
           </span>
         ))}
@@ -342,8 +374,8 @@ export const KopilkaHubCard = () => {
 
   return (
     <>
-      <MonoCardButton onClick={() => setOpen(true)} label={`${t('kopilka.title')}: ${words}`} className="min-h-[170px] bg-[#0a0a0a]">
-        <ComicBackdrop src={kopilkaPanel} position="70% 35%" fade="right" />
+      <MonoCardButton onClick={() => setOpen(true)} label={`${t('kopilka.title')}: ${words}`} className={`min-h-[150px] ${monoSurface}`}>
+        <JarDrawing tone="ink" fresh={Math.min(count, 3)} className="absolute bottom-4 right-5 h-[92px] w-[82px] opacity-80" />
         <span className="relative flex flex-1 flex-col p-4 sm:p-5">
           <span className={eyebrowOnDark}>{t('kopilka.title')}</span>
           <span className="mt-1 block text-2xl font-extrabold leading-tight tabular-nums">{words}</span>
@@ -406,7 +438,7 @@ const KopilkaSheet = ({
         <>
           {chips.length > 0 && (
             <>
-              <p className="m-0 mt-5 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">{t('kopilka.recent')}</p>
+              <p className="m-0 mt-5 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">{t('kopilka.recent')}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {chips.map((p) => (
                   <span key={p.key} className="rounded-chip border border-line bg-room px-2 py-1 text-[13px] font-semibold text-ink">
@@ -450,9 +482,8 @@ export const TestingHubCard = () => {
       <MonoCardButton
         onClick={() => setOpen(true)}
         label={`${t('testing.card.eyebrow')}: ${t('testing.card.title')}`}
-        className="min-h-[170px] bg-[#0a0a0a]"
+        className={`min-h-[150px] ${monoSurface}`}
       >
-        <ComicBackdrop src={testingPanel} position="50% 30%" fade="both" />
         <span className="relative flex flex-1 flex-col p-4 sm:p-5">
           <span className={eyebrowOnDark}>{t('testing.card.eyebrow')}</span>
           <span className="mt-auto block pt-6 text-xl font-extrabold leading-tight tracking-[-0.02em] sm:text-2xl">
@@ -464,7 +495,7 @@ export const TestingHubCard = () => {
             {TEST_LEVELS.map((l) => (
               <span
                 key={l.id}
-                className="hub-chip-glass flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-extrabold"
+                className="hub-chip-glass flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-extrabold"
               >
                 {l.id}
               </span>

@@ -179,7 +179,7 @@ const AchievementsRow: React.FC<AchievementsRowProps> = ({ collapsible = false }
   return (
     <div className="mb-6">
       <div className="flex items-baseline justify-between gap-3 mb-3">
-        <h2 className="font-mono text-[10px] text-black/40 uppercase tracking-[0.16em]">
+        <h2 className="font-mono text-[12px] text-black/40 uppercase tracking-[0.08em]">
           {t("dashboard.achievements.title")}
         </h2>
         <p className="text-xs text-black/35 font-semibold tabular-nums flex-shrink-0">

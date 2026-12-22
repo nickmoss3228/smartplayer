@@ -41,7 +41,7 @@ const NotFound = () => {
           animate={{ opacity: 1, y: 0 }}
           transition={motionEnter}
         >
-          <p className="font-mono text-[10px] tracking-[0.16em] uppercase text-gray-400 mb-2">
+          <p className="font-mono text-[12px] tracking-[0.08em] uppercase text-gray-400 mb-2">
             {t('notFound.eyebrow')}
           </p>
 

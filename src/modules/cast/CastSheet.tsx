@@ -5,7 +5,7 @@ import Sheet from '../../components/Sheet/Sheet';
 import { CastAvatar } from './CastAvatar';
 import { castTimeline, defaultCastFocus, type CastCard } from './castReveal';
 
-const micro = 'font-mono text-[10px] uppercase tracking-[0.16em]';
+const micro = 'font-mono text-[12px] uppercase tracking-[0.08em]';
 
 /**
  * The story's characters laid out along its parts: who arrived where, where
@@ -150,7 +150,7 @@ export const CastSheet: React.FC<{
                         <CastAvatar card={card} accent={accent} size={44} />
                       </span>
                       <span
-                        className={`max-w-full truncate text-[11px] leading-tight ${
+                        className={`max-w-full truncate text-[12px] leading-tight ${
                           isSelected ? 'font-semibold text-ink' : 'text-dim'
                         }`}
                       >

@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import { fetchAllDashboardData } from '../../services/dashboardServices';
 import { type WalletBalances } from '../../services/schoolServices';
+import { fetchAchievements } from '../../services/achievementServices';
 import { fetchHouse, type HouseState } from '../../services/houseServices';
 import { useWallet } from '../../context/WalletContext';
 import { fetchPublishedStory } from '../../services/storyServices';
@@ -77,6 +78,30 @@ export const useHubProgress = () => {
   }, []);
 
   return { ...progress, loading };
+};
+
+/** Days in a row (the profile page's number); null until it is known, or if it never comes. */
+export const useHubStreak = (): number | null => {
+  const [streak, setStreak] = useState<number | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const t = token();
+      if (!t) return;
+      try {
+        const { stats } = await fetchAchievements(t);
+        if (alive) setStreak(stats?.currentStreak ?? 0);
+      } catch {
+        // The card simply leaves the line out.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return streak;
 };
 
 export const useHubHouse = () => {

@@ -226,7 +226,7 @@ export default function PenguinGuide({
             </div>
             <div className="min-w-0 flex-1 pt-0.5">
               {steps.length > 1 && !hello && (
-                <p className="m-0 font-mono text-[10px] uppercase tracking-[0.16em] text-dim">
+                <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">
                   {t('guide.step', { n: index + 1, total: steps.length })}
                 </p>
               )}
