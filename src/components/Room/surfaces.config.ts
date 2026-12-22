@@ -71,6 +71,8 @@ export const SURFACES = {
   cabinFloor: { set: 'woodfloor064', tile: 3.2, tint: '#ffffff', roughness: 1.6, normalScale: 1, scuff: 0.35 },
   /** the ceiling, and the beams, posts, mantel and window seat */
   cabinWood: { set: 'wood066', tile: 1.6, tint: '#d9a77a', roughness: 1, normalScale: 0.8 },
+  /** the ArchiCAD house's ceiling, beams, trim, shelves, window frames and door: the same wood, honey rather than cherry */
+  houseWood: { set: 'wood066', tile: 1.6, tint: '#f2dcb4', roughness: 1, normalScale: 0.8 },
   /** the fireplace's stone (hearth, body, arch, chimney) */
   fireplaceStone: { set: 'bricks102', tile: [2.6, 1.3], tint: '#e8d2c4', roughness: 1, normalScale: 1.2, ao: 1 },
   /** the round rug (its colour is the tint: the texture is a plain wool) */
@@ -101,9 +103,9 @@ export const SURFACES = {
 
   // ── the ArchiCAD house's fireplace ──
   /** its mantel shelf: a thick oak beam, warm and a little darker than the window frames */
-  mantelWood: { set: 'wood066', tile: 0.9, tint: '#e0a46c', roughness: 0.9, normalScale: 1.1 },
+  mantelWood: { set: 'wood066', tile: 0.9, tint: '#f4d6a4', roughness: 0.9, normalScale: 1.1 },
   /** its footing: dark oak boards, a shade deeper, so the hearth reads apart from the floor */
-  hearthWood: { set: 'wood066', tile: 1.1, tint: '#a87048', roughness: 0.85, normalScale: 1 },
+  hearthWood: { set: 'wood066', tile: 1.1, tint: '#c09a68', roughness: 0.85, normalScale: 1 },
 } as const satisfies Record<string, SurfaceSpec>;
 
 export type SurfaceId = keyof typeof SURFACES;
@@ -116,7 +118,7 @@ export type SurfaceId = keyof typeof SURFACES;
 export const HOUSE_MATERIALS: Partial<Record<string, SurfaceId>> = {
   oak: 'cabinFloor',
   pine: 'houseLogWall',
-  paint_lightgrey: 'cabinWood', // the roof: seen from inside, it is the ceiling
+  paint_lightgrey: 'houseWood', // the roof: seen from inside, it is the ceiling
   marble_black: 'fireplaceStone',
   marble_white: 'fireplaceStone',
   paint_burgundy: 'armchairFabric',
@@ -125,9 +127,9 @@ export const HOUSE_MATERIALS: Partial<Record<string, SurfaceId>> = {
 
 /** Per element (the glTF node's name), a different surface for one of its materials. */
 export const HOUSE_PARTS: Partial<Record<string, Partial<Record<string, SurfaceId>>>> = {
-  window_big: { pine: 'cabinWood' },
-  window_2: { pine: 'cabinWood' },
-  door_1: { pine: 'cabinWood' },
+  window_big: { pine: 'houseWood' },
+  window_2: { pine: 'houseWood' },
+  door_1: { pine: 'houseWood' },
   armchair: { pine: 'kitchenWood' },
 };
 

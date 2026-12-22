@@ -59,6 +59,8 @@ export interface LivingSpec {
     at: { x: number; z: number };
     /** Where he throws a log on from. */
     stoke: Floor;
+    /** How far he turns from us to the fire there (0 facing us, 1 facing it); unset: 0.6 warming up, 0.7 throwing. */
+    turn?: number;
   };
   window: {
     /** The middle of the window in the wall (he faces it). */
@@ -150,7 +152,7 @@ export function deriveLiving(spec: LivingSpec): Living {
     entry: paths.settle(spec.entry),
     basketStand,
     // hands out to the fire, rubbing them
-    warm: { kind: 'do', to: fireSpot, facing: partWay(fireSpot, spec.fire.at, 0.6), act: { action: 'warm', face: 'smiling', secs: 7 } },
+    warm: { kind: 'do', to: fireSpot, facing: partWay(fireSpot, spec.fire.at, spec.fire.turn ?? 0.6), act: { action: 'warm', face: 'smiling', secs: 7 } },
     // nose to the glass
     window: {
       kind: 'do',
@@ -205,7 +207,7 @@ export function deriveLiving(spec: LivingSpec): Living {
     stoke: {
       kind: 'do',
       to: stokeSpot,
-      facing: partWay(stokeSpot, spec.fire.at, 0.7),
+      facing: partWay(stokeSpot, spec.fire.at, spec.fire.turn ?? 0.7),
       act: {
         action: 'toss',
         face: 'excited',

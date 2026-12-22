@@ -232,6 +232,11 @@ function toonGradient() {
 
 /** How much of its own colour a cartoon part keeps whatever the light (the 2D puppet's flat colours). */
 const TOON_SELF = 0.24;
+/**
+ * How far a coloured light may tint him: 1 as physics has it, 0 only brighter or darker. The fire's
+ * orange has almost no blue in it, so by the hearth his blue came out slate grey.
+ */
+const TOON_TINT = 0.35;
 
 /**
  * The 2D puppet's cel tones (PenguinPuppet TONE): each part's shadow side and its reflex,
@@ -315,6 +320,16 @@ function toon(color: string, belly = false, tone?: Tone) {
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
   totalEmissiveRadiance += diffuseColor.rgb * ${TOON_SELF.toFixed(2)};`,
+    );
+    // the light on him, with most of its colour taken out (its brightness stays)
+    frag = frag.replace(
+      '#include <opaque_fragment>',
+      `{
+    vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+    float bright = dot( lit / max( diffuseColor.rgb, vec3( 1e-3 ) ), vec3( 0.299, 0.587, 0.114 ) );
+    outgoingLight += ( diffuseColor.rgb * bright - lit ) * ${(1 - TOON_TINT).toFixed(2)};
+  }
+#include <opaque_fragment>`,
     );
     shader.fragmentShader = frag;
   };

@@ -21,7 +21,7 @@ const SIDE_LEN = (F - B) / Math.cos(SPLAY);
 
 function useWood(key: string, darken: number) {
   return useMemo(() => {
-    const m = surfaceMaterial("cabinWood", undefined, key) as THREE.MeshStandardMaterial;
+    const m = surfaceMaterial("houseWood", undefined, key) as THREE.MeshStandardMaterial;
     m.color.multiplyScalar(darken);
     return m;
   }, [key, darken]);
@@ -62,7 +62,7 @@ function AlongWall({
 
 /** Wooden beams under the ceiling, from the back wall toward us, and a plate along the back wall's top. */
 export function Beams() {
-  const wood = useWood("beam", 0.62);
+  const wood = useWood("beam", 0.8);
   const w = 0.17;
   const h = 0.22;
   const mid = (X0 + X1) / 2;
@@ -85,8 +85,8 @@ export function Beams() {
 
 /** Skirting at the floor and a moulding at the ceiling, along the back wall and both side walls (not across the door). */
 export function Trim() {
-  const skirting = useWood("skirting", 0.5);
-  const moulding = useWood("moulding", 0.72);
+  const skirting = useWood("skirting", 0.7);
+  const moulding = useWood("moulding", 0.8);
   const door = { from: DOOR_ALONG - 0.55, to: DOOR_ALONG + 0.55 };
   const sk = { y: 0.065, h: 0.13, d: 0.03 };
   const mo = { y: CEILING_Y - 0.05, h: 0.1, d: 0.07 };

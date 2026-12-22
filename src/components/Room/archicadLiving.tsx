@@ -66,7 +66,7 @@ const B = HOUSE_ROOM.back;
  * the night's level (night is untouched), and the sun no longer gets a boost.
  */
 const NIGHT_AMBIENT = 1.0;
-const DAY_AMBIENT_KEEP = 0.3; // of the sky light above the night's level
+const DAY_AMBIENT_KEEP = 0.55; // of the sky light above the night's level
 const SUN_GAIN = 1.0;
 const FILL_GAIN = 0.8;
 const ambientHere = (a: number) => (a <= NIGHT_AMBIENT ? a : NIGHT_AMBIENT + (a - NIGHT_AMBIENT) * DAY_AMBIENT_KEEP);
@@ -529,12 +529,16 @@ export const ARCHICAD_LIVING: LivingSpec = {
   entryFacing: ENTRY.turn,
   camera: CAMERA,
   fire: {
-    // straight in front of it
-    spot: atFire(0.7, 0),
+    // (both spots in game units, by eye: the open floor before the hearth, between the coffee table
+    // and the armchair where they were placed. They must be clear of the furniture's margins: a spot
+    // inside one has no way round it, and he walked through the armchair to get there)
+    spot: { x: -1.1, z: -1.88 },
     at: atFire(-0.3, 0),
-    // off to the back-corner side of the hearth: from straight in front his body hid the log
-    // flying in (the camera looks over his shoulder); from here the arc shows
-    stoke: atFire(0.6, -0.75),
+    // a step to the right of the fire as we see it, on our side of the armchair: he, the log's
+    // arc and the flames all show
+    stoke: { x: -0.95, z: -1.8 },
+    // the fire is behind him from here: half turned, his face (and the cheer) still shows
+    turn: 0.5,
   },
   window: {
     at: { x: WINDOW.x, z: BACK_Z },

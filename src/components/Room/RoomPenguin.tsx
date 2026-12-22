@@ -87,10 +87,19 @@ const scaleTmp = new THREE.Vector3();
 /** Penguin heights a second. */
 const WALK_SPEED = 0.55;
 const TURN_RATE = 9;
-const HOP_TIME = 0.55;
+/**
+ * A hop up onto a seat (or down), in seconds, timed to the "jump" clip (penguin_rig.py, 30 fps): he
+ * crouches where he stands, leaves the floor as the clip springs (frame 9), is over the top as it
+ * tucks (19), touches down as it lands (28), and stays put while it squashes, before he sits or
+ * walks on. Moved any earlier he slides through the air still crouching, and jumps again up there.
+ */
+const HOP_CROUCH = 9 / 30;
+const HOP_TIME = 19 / 30;
+const HOP_LAND = 4 / 30;
 /** Running (something exciting, like snow): this much faster, legs and all. */
 const HURRY = 1.7;
-const HOP_ARC = 0.18;
+/** The hop's arc on top of the clip's own leap (which is 0.2 high). */
+const HOP_ARC = 0.06;
 /** Left alone this long (seconds, a range) he finds something to do. */
 const IDLE_STAND: readonly [number, number] = [6, 12];
 const IDLE_SIT: readonly [number, number] = [10, 20];
@@ -610,11 +619,9 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
         s.target = null;
         if (s.seat) {
           s.hop = { from: s.pos.clone(), to: s.seat.at.clone(), t: 0, facing: s.seat.facing ?? Math.atan2(-s.seat.at.x, -s.seat.at.z) };
-          sfx('hop');
           go('hopUp');
           if (s.nap) setNapping(true);
         } else if (s.act && s.upTo) {
-          sfx('hop');
           s.hop = { from: s.pos.clone(), to: s.upTo.clone(), t: 0, facing: s.actFacing ?? s.heading };
           s.perch = { x: s.pos.x, z: s.pos.z };
           s.upTo = null;
@@ -637,12 +644,15 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
       if (dist > 1e-3) want = Math.atan2(dx, dz);
     } else if (s.phase === 'hopUp' || s.phase === 'hopDown') {
       const h = s.hop;
-      h.t = Math.min(1, h.t + step / HOP_TIME);
-      s.pos.lerpVectors(h.from, h.to, h.t);
-      s.pos.y += Math.sin(Math.PI * h.t) * HOP_ARC;
+      const before = h.t;
+      h.t += step;
+      const air = Math.max(0, Math.min(1, (h.t - HOP_CROUCH) / HOP_TIME));
+      s.pos.lerpVectors(h.from, h.to, air);
+      s.pos.y += Math.sin(Math.PI * air) * HOP_ARC;
+      if (before < HOP_CROUCH && h.t >= HOP_CROUCH) sfx('hop');
+      if (before < HOP_CROUCH + HOP_TIME && h.t >= HOP_CROUCH + HOP_TIME) sfx('land');
       want = s.phase === 'hopUp' ? h.facing : Math.atan2(h.to.x - h.from.x, h.to.z - h.from.z);
-      if (h.t >= 1) {
-        sfx('land');
+      if (h.t >= HOP_CROUCH + HOP_TIME + HOP_LAND) {
         if (s.phase === 'hopUp') {
           if (s.act) startBusy(s.act, s.actFacing); // up on the window seat
           else go('settle');
