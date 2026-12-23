@@ -1,54 +1,37 @@
 import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useStoryGroupsWithStatus, DifficultySlug, StoryGroup } from '../types/storyGroups';
 import { useProgress } from '../context/ProgressContext';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { IoCloseOutline, IoSearchOutline } from 'react-icons/io5';
 import { useTranslation } from 'react-i18next';
 import { themes } from '../modules/levelprogress/themes.levelprogress';
-import StoryCard from '../components/Stories/StoryCard';
-import { StoryCardSkeletonGrid } from '../components/Stories/StoryCardSkeleton';
+import { saveLastListened } from '../modules/levelprogress/levelprogress.module';
+import ComicStoryCard from '../components/Stories/ComicStoryCard';
+import { ComicShelf, ComicShelfSkeleton } from '../components/Stories/ComicShelf';
+import { LONG_STORY } from '../components/Stories/comicPage';
+import { SignupWallSheet } from '../components/LevelProgress/SignupWallSheet';
+import { useCatalog } from '../context/CatalogContext';
+import { getGuestStoryProgress } from '../services/guestProgress';
 import { useAuth } from '../context/AuthContext';
 import { HUB_ENABLED } from '../config/features';
 import { readShelfBack } from '../services/shelfBack';
 
 /**
- * One level's shelf, reached from the level picker: every story on the level.
+ * One level's shelf, reached from the level picker: every story on the level,
+ * each drawn as a comic page with one panel per part (ComicStoryCard).
  *
- * The card itself lives in components/Stories/StoryCard — the same component
- * the merged /stories page uses. There were briefly two near-identical card
- * implementations, here and there; they would have drifted the first time a
- * price or a lock state changed shape.
- *
- * Do NOT add a scroll-reveal IntersectionObserver here. It lives on StoryCard
- * itself, because when it lived on this page every other surface rendering the
- * same card showed cards that were clickable but invisible.
- *
- * The page header is the level name and the owned-of-total count, and that is
- * all. The milk-fat tag ("1% FAT" plus its segment meter) used to sit between
- * the header and the shelf; the level picker at /levels already states the fat
- * for every level, and repeating it on the page you reached BY choosing that
- * level was a line nobody needed to read twice. levelFat/FatMeter went with it.
+ * The page header is the level name and the story count, and that is all.
  *
  * EVERY story on the level is listed, and that is the whole rule. There is no
- * price and no buy button here — selling is switched off entirely for now
- * (config/features.ts) — and a story whose first parts play carries no padlock,
- * because a lock on a card that plays confused people.
+ * price and no buy button here: selling is switched off for now
+ * (config/features.ts). What a signed-out visitor cannot yet HEAR is still
+ * shown, with a padlock on the part itself; pressing one asks them to sign up,
+ * which is the point of showing it.
  *
- * This page used to be a LIBRARY: it showed only what you could already hear,
- * and each category ended with a dashed "+" tile leading to the shop. Both are
- * gone. With nothing for sale there is no second place for a story to live, so
- * a shelf that hid stories was hiding them from everyone for no reason, and a
- * "+" that added nothing was an invitation to a page that redirects. What a
- * signed-out visitor cannot yet HEAR is still shown — they are asked to sign
- * up when they reach it, which is the point of showing it.
- *
- * Nothing here renders until the server's story list has arrived. The shelf
- * used to paint twice: the static catalogue first — every story unlocked,
- * hidden ones still present, published ones missing — and then the real list,
- * so padlocks appeared, cards vanished and the header count changed under the
- * reader. A skeleton the same size and shape as the answer is a better first
- * frame than a wrong answer, and on a repeat visit there is no skeleton at all
- * because useStoryGroupsWithStatus already has the list (see its cache).
+ * Nothing here renders until the server's story list has arrived, so padlocks,
+ * counts and cards never change under the reader. On a repeat visit there is
+ * no skeleton at all, because useStoryGroupsWithStatus already has the list
+ * (see its cache).
  */
 const categoryOrder: StoryGroup['category'][] = ['general', 'news'];
 
@@ -56,7 +39,8 @@ const List = () => {
   const { difficulty } = useParams<{ difficulty: string }>();
   const navigate = useNavigate();
   const location = useLocation();
-  const { getStoryData } = useProgress();
+  const { getStoryData, storyProgress, refreshStoryProgress, isInitialLoad } = useProgress();
+  const { paywallEnabled, signupWallEnabled } = useCatalog();
   const { t } = useTranslation();
   const { user } = useAuth();
   // Back returns to the way in: the hub's levels card or the picker (the
@@ -93,9 +77,38 @@ const List = () => {
       .map(cat => ({ category: cat, stories: byCategory.get(cat)! }));
   }, [stories]);
 
-  // While loading, `stories` is the static catalogue — not what the shelf will
-  // end up showing, but the right count of tiles to reserve.
-  const skeletonCount = stories.length;
+  // ProgressContext preloads only the built-in stories. Any other one (the
+  // news, a Story Builder story) is asked for here, once, or its passed parts
+  // would read as untouched until the learner opened it.
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!user || loading || isInitialLoad) return;
+    for (const { slug } of stories) {
+      const key = `${user.id}:${diff}:${slug}`;
+      if (storyProgress[`${diff}:${slug}`] || asked.current.has(key)) continue;
+      asked.current.add(key);
+      void refreshStoryProgress(diff, slug);
+    }
+  }, [user, loading, isInitialLoad, stories, storyProgress, diff, refreshStoryProgress]);
+
+  // A guest's progress lives in this browser.
+  const completedOf = (story: StoryGroup): number[] =>
+    (user ? getStoryData(diff, story.slug) : getGuestStoryProgress(diff, story.slug)).completedParts;
+
+  // One filled button on the page: the long story already under way, or the first.
+  const unfinished = groupedStories
+    .flatMap((group) => group.stories)
+    .filter((story) => story.totalTracks >= LONG_STORY && completedOf(story).length < story.totalTracks);
+  const leadSlug = (unfinished.find((story) => completedOf(story).length > 0) ?? unfinished[0])?.slug;
+
+  // While nothing is sold, an account is all a locked part needs. With the
+  // shop on, the story's own page makes the offer.
+  const signupLock = !paywallEnabled && !user && signupWallEnabled;
+  const [signupOpen, setSignupOpen] = useState(false);
+  const openLocked = (story: StoryGroup) => {
+    if (signupLock) setSignupOpen(true);
+    else navigate(`/levels/${diff}/${story.slug}`, { state: { openPaywall: true } });
+  };
 
   const libraryCount = groupedStories.reduce((n, g) => n + g.stories.length, 0);
 
@@ -168,11 +181,7 @@ const List = () => {
           </div>
         )}
         {loading ? (
-          /* Sized from the static catalogue, which is the best guess available
-             without the server and is almost always the right number — so the
-             real cards drop into the space the skeleton was already holding
-             instead of reflowing the page. */
-          <StoryCardSkeletonGrid count={skeletonCount} />
+          <ComicShelfSkeleton />
         ) : groupedStories.length > 0 ? (
           groupedStories.map(({ category, stories: groupStories }) => (
             <div key={category}>
@@ -181,25 +190,22 @@ const List = () => {
                   {t(`list.category.${category}`)}
                 </h2>
               )}
-              {/* A grid rather than the old horizontal rail: a row you have to
-                  scroll sideways hid half the catalogue behind a gesture that
-                  gives no hint there is more. */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
-                {groupStories.map((story, index) => (
-                  <StoryCard
-                    key={story.slug}
+              <ComicShelf stories={groupStories}>
+                {(story, slot, index) => (
+                  <ComicStoryCard
                     story={story}
                     difficulty={diff}
                     accent={theme.accent}
-                    completed={getStoryData(diff, story.slug).completedParts.length}
+                    completed={completedOf(story)}
+                    slot={slot}
                     index={index}
-                    /* A free-to-start story opens like any other: its free
-                       parts play, and the level grid is where a signed-out
-                       visitor is asked to sign up for the rest. */
-                    href={`/levels/${diff}/${story.slug}`}
+                    lead={story.slug === leadSlug}
+                    signupLock={signupLock}
+                    onOpenPart={(part) => saveLastListened(diff, part)}
+                    onLockedPart={() => openLocked(story)}
                   />
-                ))}
-              </div>
+                )}
+              </ComicShelf>
             </div>
           ))
         ) : (
@@ -211,6 +217,8 @@ const List = () => {
         )}
 
       </div>
+
+      {signupOpen && <SignupWallSheet onClose={() => setSignupOpen(false)} />}
     </div>
   );
 };

@@ -299,6 +299,43 @@ export async function list(
     .orderBy(asc(story.storyId));
 }
 
+/** A part as the shelf shows it. */
+export interface PartCard {
+  partNumber: number;
+  title: LocalizedPair;
+  comicUrl: string | null;
+}
+
+/**
+ * Every part of a difficulty's published stories, by story row id, in part
+ * order. One query for the whole shelf, naming its columns: whole part rows are
+ * heavy (transcripts, translations).
+ */
+export async function listPartCards(difficulty: Difficulty, tx: Tx = db()): Promise<Map<string, PartCard[]>> {
+  const rows = await tx
+    .select({
+      storyPk: story.id,
+      partNumber: storyPart.partNumber,
+      title: storyPart.title,
+      intro: storyPart.intro,
+      comicUrl: storyPart.comicUrl,
+    })
+    .from(storyPart)
+    .innerJoin(story, eq(story.id, storyPart.storyPk))
+    .where(and(eq(story.difficulty, difficulty), eq(story.published, true)))
+    .orderBy(asc(storyPart.partNumber));
+
+  const byStory = new Map<string, PartCard[]>();
+  for (const row of rows) {
+    const cards = byStory.get(row.storyPk) ?? [];
+    // The card's title in each language, else the track name.
+    const name = (locale: "en" | "ru") => row.intro?.title?.[locale]?.trim() || row.title.trim();
+    cards.push({ partNumber: row.partNumber, title: { en: name("en"), ru: name("ru") }, comicUrl: row.comicUrl });
+    byStory.set(row.storyPk, cards);
+  }
+  return byStory;
+}
+
 /**
  * Load a story with everything hanging off it.
  *

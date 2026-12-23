@@ -179,7 +179,15 @@ export const PublishedStory = z.object({
 });
 export type PublishedStory = z.infer<typeof PublishedStory>;
 
-/** One card of the shelf: GET /api/stories/:difficulty. No part content. */
+/** A part as the shelf shows it: its number, name and comic page. */
+export const StoryListPart = z.object({
+  partNumber: z.number().int(),
+  title: LocalizedText,
+  comicUrl: z.string().nullable(),
+});
+export type StoryListPart = z.infer<typeof StoryListPart>;
+
+/** One card of the shelf: GET /api/stories/:difficulty. Part names and pictures, no content. */
 export const PublishedStoryListItem = z.object({
   _id: z.string(),
   storyId: z.string(),
@@ -194,6 +202,8 @@ export const PublishedStoryListItem = z.object({
   freeParts: z.number().int(),
   previewSeconds: z.number().nullable(),
   requiredSkus: z.array(z.string()),
+  /** In part order. */
+  parts: z.array(StoryListPart),
 });
 export type PublishedStoryListItem = z.infer<typeof PublishedStoryListItem>;
 

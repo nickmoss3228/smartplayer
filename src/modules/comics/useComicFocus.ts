@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FocusRect } from './comicFocus';
+import { TALL_ASPECT, type FocusRect } from './comicFocus';
 
 /** The panel to show from a comic page, plus the page's width/height ratio. */
 export interface ComicFocus extends FocusRect {
@@ -55,23 +55,31 @@ function getWorker(): Worker | null {
   return worker;
 }
 
-function focusFor(src: string): Promise<Known> {
-  if (known.has(src)) return Promise.resolve(known.get(src) ?? null);
-  const inFlight = pending.get(src);
+/** One page can answer twice: its best landscape panel and its best upright one. */
+const keyFor = (src: string, tall: boolean) => (tall ? `${src}|tall` : src);
+
+function focusFor(src: string, tall: boolean): Promise<Known> {
+  const key = keyFor(src, tall);
+  if (known.has(key)) return Promise.resolve(known.get(key) ?? null);
+  const inFlight = pending.get(key);
   if (inFlight) return inFlight;
 
   const w = getWorker();
   if (!w) return Promise.resolve(null);
   const id = nextId++;
   const promise = new Promise<Known>((resolve) => waiting.set(id, resolve)).then((focus) => {
-    known.set(src, focus);
-    pending.delete(src);
+    known.set(key, focus);
+    pending.delete(key);
     writeStore();
     return focus;
   });
-  pending.set(src, promise);
+  pending.set(key, promise);
   // Absolute, because a relative URL would resolve against the worker's own.
-  w.postMessage({ id, url: new URL(src, window.location.href).href });
+  w.postMessage({
+    id,
+    url: new URL(src, window.location.href).href,
+    aspect: tall ? TALL_ASPECT : undefined,
+  });
   return promise;
 }
 
@@ -82,40 +90,46 @@ const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.(PHONE
  *
  * `ready` is false only while a page is being analysed for the first time on
  * a phone, so the tile can wait instead of jumping from the ordinary crop to
- * the panel. Desktop never analyses and is always ready.
+ * the panel. Desktop never analyses and is always ready, unless the caller
+ * asks for it `everywhere` (the story card's comic page). `tall` looks for an
+ * upright panel instead of a landscape one.
  */
-export function useComicFocus(src: string | undefined): { focus: Known; ready: boolean } {
-  const cached = src && known.has(src) ? (known.get(src) ?? null) : undefined;
-  const readyNow = cached !== undefined || !src || !isPhone();
-  const [state, setState] = useState<{ src?: string; focus: Known; ready: boolean }>({
-    src,
+export function useComicFocus(
+  src: string | undefined,
+  { everywhere = false, tall = false }: { everywhere?: boolean; tall?: boolean } = {},
+): { focus: Known; ready: boolean } {
+  const key = src && keyFor(src, tall);
+  const cached = key && known.has(key) ? (known.get(key) ?? null) : undefined;
+  const readyNow = cached !== undefined || !src || !(everywhere || isPhone());
+  const [state, setState] = useState<{ key?: string; focus: Known; ready: boolean }>({
+    key,
     focus: cached ?? null,
     ready: readyNow,
   });
 
   useEffect(() => {
-    if (!src || !isPhone()) {
-      setState({ src, focus: null, ready: true });
+    if (!src || !key || !(everywhere || isPhone())) {
+      setState({ key, focus: null, ready: true });
       return;
     }
-    if (known.has(src)) {
-      setState({ src, focus: known.get(src) ?? null, ready: true });
+    if (known.has(key)) {
+      setState({ key, focus: known.get(key) ?? null, ready: true });
       return;
     }
     let alive = true;
-    setState({ src, focus: null, ready: false });
+    setState({ key, focus: null, ready: false });
     const giveUp = window.setTimeout(() => {
-      if (alive) setState((s) => (s.ready ? s : { src, focus: null, ready: true }));
+      if (alive) setState((s) => (s.ready ? s : { key, focus: null, ready: true }));
     }, GIVE_UP_MS);
-    void focusFor(src).then((focus) => {
-      if (alive) setState({ src, focus, ready: true });
+    void focusFor(src, tall).then((focus) => {
+      if (alive) setState({ key, focus, ready: true });
     });
     return () => {
       alive = false;
       window.clearTimeout(giveUp);
     };
-  }, [src]);
+  }, [src, key, everywhere, tall]);
 
-  // A new src renders once before the effect above catches up.
-  return state.src === src ? state : { focus: cached ?? null, ready: readyNow };
+  // A new page renders once before the effect above catches up.
+  return state.key === key ? state : { focus: cached ?? null, ready: readyNow };
 }
