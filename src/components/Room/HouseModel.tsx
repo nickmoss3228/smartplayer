@@ -157,6 +157,9 @@ export default function HouseModel({ hide = [], children, onElement, ceiling }: 
         }
         mesh.castShadow = el.name !== 'roof' && !el.name.startsWith('wall') && el.name !== 'floor';
         mesh.receiveShadow = true;
+        // the fire's light hangs a hand's breadth off its own fireplace and skims along the stone,
+        // where a shadow map only makes speckles: the fireplace neither throws nor takes its shadows
+        if (el.name === 'fireplace') mesh.castShadow = mesh.receiveShadow = false;
       });
     }
     return scene;

@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { getHour, litness } from './roomTime';
 import * as THREE from 'three';
 import FairyLights, { WARM_MULTI } from './FairyLights';
 import { cabinTextures } from './cabinTextures';
@@ -273,6 +274,7 @@ function Star({ still }: { still?: boolean }) {
     [T],
   );
   useFrame(({ clock }) => {
+    haloMat.opacity = 0.25 + 0.5 * litness(getHour()); // by day hardly a glow, or it hazes the wall behind
     if (!halo.current || still) return;
     const k = 1 + 0.12 * Math.sin(clock.elapsedTime * 2.3);
     halo.current.scale.set(0.55 * k, 0.55 * k, 1);

@@ -196,7 +196,7 @@ function StatusPanel({ s }: { s: RoomStatusData }) {
 }
 
 /** The button in the room's bar; a dot shows when something needs a look. */
-export function StatusButton({ status }: { status: RoomStatusData }) {
+export function StatusButton({ status, className = '', wordClassName = '' }: { status: RoomStatusData; className?: string; wordClassName?: string }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -217,13 +217,16 @@ export function StatusButton({ status }: { status: RoomStatusData }) {
         aria-label={t('house.status.title')}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`relative flex h-8 w-8 items-center justify-center rounded-full text-ink transition active:scale-90 sm:h-9 sm:w-9 ${open ? 'bg-[#e8f2fb]' : 'bg-white hover:bg-[#e8f2fb]'}`}
+        className={`relative ${className} ${open ? 'bg-[#e8f2fb]' : 'hover:bg-[#e8f2fb]'}`}
       >
-        <LuHeartPulse size={18} aria-hidden="true" />
+        <LuHeartPulse size={20} aria-hidden="true" />
+        <span aria-hidden="true" className={wordClassName}>
+          {t('house.status.title')}
+        </span>
         {alert && (
           <span
             aria-hidden="true"
-            className={`absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${alert === 'red' ? 'bg-[#d6453d]' : 'bg-[#e0a52a]'} ${alert === 'red' ? 'animate-pulse' : ''}`}
+            className={`absolute right-2 top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white ${alert === 'red' ? 'bg-[#d6453d]' : 'bg-[#e0a52a]'} ${alert === 'red' ? 'animate-pulse' : ''}`}
           />
         )}
       </button>

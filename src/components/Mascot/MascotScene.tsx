@@ -89,6 +89,10 @@ export interface MascotSceneProps {
 export interface PenguinProps extends Omit<MascotSceneProps, 'active' | 'speed'> {
   /** The soft oval on the floor under it; off where it swims or flies. */
   shadow?: boolean;
+  /** How high over the floor it lies (the model's units: over a rug), how strong it is, and how much wider. */
+  shadowY?: number;
+  shadowOpacity?: number;
+  shadowSize?: number;
   motion?: RefObject<PenguinMotion>;
   /** Seconds to cross-fade from one body clip to the next (longer reads softer, as in the landing's dive). */
   bodyFade?: number;
@@ -127,7 +131,7 @@ const EYE_SIZE: Partial<Record<MascotExpression, number>> = { pleading: 1.22 };
 /** Faces that make the eyes pop up off his head, and how hard (upward speed). */
 const EYE_POPS: Partial<Record<MascotExpression, number>> = { surprised: 2.1, excited: 1.4, crazy: 1.7 };
 
-export function Penguin({ expression, action, replay, still, model, onReady, onActionEnd, shadow: withShadow = true, motion, bodyFade = BODY_FADE, wear, closedEyes = false, glassFill = 1, startAt = 0, milkMoustache = false, belly = 1, look, toon = true }: PenguinProps) {
+export function Penguin({ expression, action, replay, still, model, onReady, onActionEnd, shadow: withShadow = true, shadowY = 0.003, shadowOpacity = SHADOW_OPACITY, shadowSize = 1, motion, bodyFade = BODY_FADE, wear, closedEyes = false, glassFill = 1, startAt = 0, milkMoustache = false, belly = 1, look, toon = true }: PenguinProps) {
   const gltf = useGLTF(model ?? penguinUrl, DRACO_PATH);
 
   // own copy of the scene (several mascots may share one cached GLB), own materials
@@ -570,9 +574,9 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
       root.getWorldPosition(rootPos);
       shadow.current.parent?.worldToLocal(rootPos);
       const k = 1 - Math.min(Math.max(rootPos.y, 0), 0.6) * 0.85;
-      shadow.current.position.set(rootPos.x, 0.003, rootPos.z + 0.04);
-      shadow.current.scale.setScalar(k);
-      (shadow.current.material as THREE.MeshBasicMaterial).opacity = SHADOW_OPACITY * k;
+      shadow.current.position.set(rootPos.x, shadowY, rootPos.z + 0.04);
+      shadow.current.scale.setScalar(k * shadowSize);
+      (shadow.current.material as THREE.MeshBasicMaterial).opacity = shadowOpacity * k;
     }
     // eyes held shut (over any face, and instead of blinking), eased so they close and open softly
     shut.current += ((closedEyes ? 1 : 0) - shut.current) * (1 - Math.exp(-Math.min(delta, 0.1) * 9));
@@ -614,7 +618,7 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
       {withShadow && (
         <mesh ref={shadow} rotation-x={-Math.PI / 2} renderOrder={-1}>
           <planeGeometry args={[1.45, 1.05]} />
-          <meshBasicMaterial map={shadowTex} transparent opacity={SHADOW_OPACITY} depthWrite={false} />
+          <meshBasicMaterial map={shadowTex} transparent opacity={shadowOpacity} depthWrite={false} />
         </mesh>
       )}
     </>

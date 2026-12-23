@@ -342,11 +342,15 @@ export function makeToon(color: string): THREE.MeshToonMaterial {
   return toon(color);
 }
 
-/** The cartoon set, by the GLB's material names; props keep their plush materials. */
+/** The cartoon set, by the GLB's material names; other props keep their plush materials. */
 export function makeToonPenguinMaterials(): Record<string, THREE.Material> {
   const C = PENGUIN_TOON_COLORS;
   return {
     ...makePenguinMaterials(),
+    // his headphones, cel shaded too and in a coral that stands out from his blue (their plush
+    // pale blue took the fire's orange and turned a muddy brown behind his head)
+    'Clay.Gear': toon('#f3f6fa'),
+    'Clay.GearAccent': toon('#ee6f5b'),
     'Clay.Body': toon(C.body, true, TOON_TONES.body),
     'Clay.Blue': toon(C.body, false, TOON_TONES.body),
     'Clay.Nose': toon(C.nose, false, TOON_TONES.beak),

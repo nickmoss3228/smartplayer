@@ -2862,6 +2862,17 @@
       "music": "Listen to music",
       "stretch": "Stretch",
       "wave": "Wave",
+      "short": {
+        "drink": "Milk",
+        "sit": "Chair",
+        "sleep": "Nap",
+        "warm": "Fire",
+        "window": "Window",
+        "dance": "Dance",
+        "music": "Music",
+        "stretch": "Stretch",
+        "wave": "Wave"
+      },
       "full": "He's full — no more milk for now",
       "sound": {
         "title": "Sound",

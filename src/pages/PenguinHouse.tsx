@@ -282,7 +282,7 @@ const PenguinHouse = () => {
       )}
 
       {hungry && (
-        <div className="absolute inset-x-3 bottom-17 z-10 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-card bg-white/90 px-4 py-3 shadow-sm backdrop-blur">
+        <div className="absolute inset-x-3 bottom-32 z-10 sm:bottom-19 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-card bg-white/90 px-4 py-3 shadow-sm backdrop-blur">
           <p className="m-0 flex-1 text-[14px] leading-snug text-ink">{t('house.card.hungry')}</p>
           <Link
             to="/levels"

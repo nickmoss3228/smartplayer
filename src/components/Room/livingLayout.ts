@@ -49,6 +49,10 @@ export interface LivingSpec {
   walk: readonly Floor[];
   pieces: readonly PlacedFurniture[];
   home: Floor;
+  /** Where he dances, waves and plays his music when he is asked to from further back: this far forward, between these x. Unset: where he is. */
+  stage?: { x: readonly [number, number]; z: number };
+  /** The nearest to us (z) he stops of his own accord or at a tap on the floor; he may walk nearer on his way. Unset: anywhere he can walk. */
+  front?: number;
   /** Where he stands coming back in from the kitchen, facing into the room. */
   entry: Floor;
   entryFacing: number;

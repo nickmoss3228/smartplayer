@@ -25,6 +25,10 @@ const ICONS: Record<RoomCommand, IconType> = {
   wave: LuHand,
 };
 
+/** A button under the room: an icon with a word under it, so nobody has to guess what it does. */
+const ACTION = 'flex h-11 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border-0 bg-transparent px-0.5 text-ink transition active:scale-95';
+const ACTION_WORD = 'max-w-full truncate text-[10px] font-semibold leading-tight sm:text-[11px]';
+
 interface Props {
   onCommand: (c: RoomCommand) => void;
   /** He has had his fill of milk: the milk button greys out and says so. */
@@ -109,9 +113,12 @@ function SoundButton({ mix, onMix }: { mix: SoundMix; onMix: (mix: SoundMix) => 
         aria-label={t('house.actions.sound.title')}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`flex h-8 w-8 items-center justify-center rounded-full text-ink transition active:scale-90 sm:h-9 sm:w-9 ${open ? 'bg-[#e8f2fb]' : 'bg-white hover:bg-[#e8f2fb]'}`}
+        className={`${ACTION} w-13 ${open ? 'bg-[#e8f2fb]' : 'hover:bg-[#e8f2fb]'}`}
       >
-        <Icon size={18} aria-hidden="true" />
+        <Icon size={20} aria-hidden="true" />
+        <span aria-hidden="true" className={ACTION_WORD}>
+          {t('house.actions.sound.title')}
+        </span>
       </button>
       {open && (
         <div className="absolute right-0 bottom-full mb-3">
@@ -126,48 +133,51 @@ export default function RoomActions({ onCommand, full = false, className = '', s
   const { t } = useTranslation();
   const RoomIcon = room?.to === 'kitchen' ? LuUtensils : LuSofa;
   return (
-    <div className={`flex max-w-full items-center gap-1.5 ${className}`}>
+    // phones: the actions across the whole width, the mood and the sound in a row of their own above;
+    // wider: all in one line
+    <div className={`flex w-full max-w-[460px] flex-col items-end gap-2 sm:w-auto sm:max-w-full sm:flex-row sm:items-center sm:gap-1.5 ${className}`}>
       {room && (
         <button
           type="button"
           onClick={room.onGo}
           title={t(room.to === 'kitchen' ? 'house.rooms.toKitchen' : 'house.rooms.toLiving')}
           aria-label={t(room.to === 'kitchen' ? 'house.rooms.toKitchen' : 'house.rooms.toLiving')}
-          className="flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/85 px-3 text-ink shadow-sm backdrop-blur transition hover:bg-white active:scale-95 sm:h-12"
+          className="flex h-11 flex-none items-center gap-1.5 self-start rounded-full bg-white/90 px-3 text-ink shadow-sm backdrop-blur transition hover:bg-white active:scale-95 sm:h-13 sm:self-auto"
         >
           <RoomIcon size={18} aria-hidden="true" />
           <span className="hidden text-[13px] font-semibold sm:inline">{t(room.to === 'kitchen' ? 'house.rooms.kitchen' : 'house.rooms.living')}</span>
         </button>
       )}
-    <div
-      role="toolbar"
-      aria-label={t('house.actions.label')}
-      className="flex min-w-0 items-center gap-1 overflow-x-auto rounded-full bg-white/85 p-1.5 shadow-sm backdrop-blur [scrollbar-width:none] sm:gap-1.5"
-    >
-      {SHOWN_COMMANDS.map((c) => {
-        const Icon = ICONS[c];
-        const off = c === 'drink' && full;
-        const label = off ? t('house.actions.full') : t(`house.actions.${c}`);
-        return (
-          <button
-            key={c}
-            type="button"
-            title={label}
-            aria-label={label}
-            aria-disabled={off || undefined}
-            onClick={() => onCommand(c)}
-            className={`flex h-8 w-8 flex-none items-center sm:h-9 sm:w-9 justify-center rounded-full text-ink transition active:scale-90 ${
-              off ? 'bg-ink/5 opacity-45' : 'bg-white hover:bg-[#e8f2fb]'
-            }`}
-          >
-            <Icon size={18} aria-hidden="true" />
-          </button>
-        );
-      })}
-    </div>
+      <div
+        role="toolbar"
+        aria-label={t('house.actions.label')}
+        className="order-last flex w-full items-stretch rounded-2xl bg-white/90 p-1 shadow-sm backdrop-blur sm:order-none sm:w-auto"
+      >
+        {SHOWN_COMMANDS.map((c) => {
+          const Icon = ICONS[c];
+          const off = c === 'drink' && full;
+          const label = off ? t('house.actions.full') : t(`house.actions.${c}`);
+          return (
+            <button
+              key={c}
+              type="button"
+              title={label}
+              aria-label={label}
+              aria-disabled={off || undefined}
+              onClick={() => onCommand(c)}
+              className={`${ACTION} min-w-0 flex-1 sm:w-15 sm:flex-none ${off ? 'opacity-40' : 'hover:bg-[#e8f2fb] active:bg-[#d8e9f8]'}`}
+            >
+              <Icon size={20} aria-hidden="true" />
+              <span aria-hidden="true" className={ACTION_WORD}>
+                {t(`house.actions.short.${c}`)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
       {(sound || status) && (
-        <div className="flex flex-none gap-1 rounded-full bg-white/85 p-1.5 shadow-sm backdrop-blur sm:gap-1.5">
-          {status && <StatusButton status={status} />}
+        <div className="flex flex-none rounded-2xl bg-white/90 p-1 shadow-sm backdrop-blur">
+          {status && <StatusButton status={status} className={`${ACTION} w-13`} wordClassName={ACTION_WORD} />}
           {sound && <SoundButton mix={sound.mix} onMix={sound.onMix} />}
         </div>
       )}

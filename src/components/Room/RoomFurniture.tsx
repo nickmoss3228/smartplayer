@@ -9,6 +9,8 @@ import ChristmasTree from './ChristmasTree';
 import Fridge from './Fridge';
 import CoffeeTable from './CoffeeTable';
 import WindowSeat from './WindowSeat';
+import HallStand from './HallStand';
+import BlobShadow from './BlobShadow';
 
 /** How big the small tree is next to the cabin's (furniture.ts smallTree). */
 const SMALL_TREE = 0.68;
@@ -38,10 +40,20 @@ const SHAPES: Partial<Record<FurnitureKind, (props: FurnitureState) => React.JSX
   ),
   coffeeTable: () => <CoffeeTable />,
   windowSeat: () => <WindowSeat />,
+  hallStand: () => <HallStand />,
   fridge: ({ fridgeOpen, still }) => <Fridge open={fridgeOpen} still={still} />,
   cornerFridge: ({ fridgeOpen, still }) => <Fridge open={fridgeOpen} still={still} />,
   table: () => <KitchenTable />,
   chair: () => <Chair />,
+};
+
+/** The soft shade under each (BlobShadow.tsx); `y` clears the rug for what stands on it. */
+const SHADES: Partial<Record<FurnitureKind, { w: number; d: number; y?: number; z?: number; opacity?: number }>> = {
+  greenArmchair: { w: 1.02, d: 0.86, y: 0.018 },
+  coffeeTable: { w: 0.56, d: 0.56, y: 0.018, opacity: 0.42 },
+  cornerFridge: { w: 0.72, d: 0.72, z: 0.06 },
+  windowSeat: { w: 2.92, d: 0.56, z: 0.08 },
+  hallStand: { w: 0.84, d: 0.42, z: 0.05 },
 };
 
 /** A model built from a reference, scaled to fit the footprint and stood on the floor. */
@@ -80,6 +92,7 @@ function Piece({ p, onPiece, state }: { p: PlacedFurniture; onPiece: (id: string
         onPiece(p.id);
       }}
     >
+      {SHADES[p.kind] && <BlobShadow {...SHADES[p.kind]!} />}
       {spec.model ? <Model url={spec.model} spec={spec} /> : Shape && <Shape {...state} />}
     </group>
   );
