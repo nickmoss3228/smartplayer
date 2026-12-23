@@ -23,6 +23,8 @@ export interface SurfaceSpec {
   set: string;
   tile: number | readonly [number, number];
   tint?: string;
+  /** Brightens the picture past its own colours (a tint can only darken): 1.5 is half as bright again. */
+  gain?: number;
   roughness?: number;
   normalScale?: number;
   /** How much the ao map darkens the crevices (0 off, 1 full). */
@@ -66,13 +68,14 @@ export const SURFACES = {
    * the ArchiCAD house's walls: the same boards stretched into logs, one row ~0.35 m tall and a
    * joint only every ~4.5 m (planks019 has 15 rows of 3 boards a repeat; at the cabin's size they read as bricks)
    */
-  houseLogWall: { set: 'planks019', tile: [11, 4.4], tint: '#fff0e0', roughness: 1, normalScale: 0.9, ao: 0.6 },
+  // (lighter than the floor and the beams: all one dark brown, the room had no shape)
+  houseLogWall: { set: 'planks019', tile: [11, 4.4], tint: '#ffedd2', gain: 2.3, roughness: 1, normalScale: 0.9, ao: 0.6 },
   /** the plank floor */
   cabinFloor: { set: 'woodfloor064', tile: 3.2, tint: '#ffffff', roughness: 1.6, normalScale: 1, scuff: 0.35 },
   /** the ceiling, and the beams, posts, mantel and window seat */
   cabinWood: { set: 'wood066', tile: 1.6, tint: '#d9a77a', roughness: 1, normalScale: 0.8 },
   /** the ArchiCAD house's ceiling, beams, trim, shelves, window frames and door: the same wood, honey rather than cherry */
-  houseWood: { set: 'wood066', tile: 1.6, tint: '#f2dcb4', roughness: 1, normalScale: 0.8 },
+  houseWood: { set: 'wood066', tile: 1.6, tint: '#f2dcb4', gain: 1.4, roughness: 1, normalScale: 0.8 },
   /** the fireplace's stone (hearth, body, arch, chimney) */
   fireplaceStone: { set: 'bricks102', tile: [2.6, 1.3], tint: '#e8d2c4', roughness: 1, normalScale: 1.2, ao: 1 },
   /** the round rug (its colour is the tint: the texture is a plain wool) */

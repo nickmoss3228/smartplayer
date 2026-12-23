@@ -57,7 +57,14 @@ function isLit(m: THREE.Material): m is Lit {
 
 const made = new WeakMap<THREE.Material, THREE.Material>();
 
+/** A material whose things get no ink line (small things crowded together, where lines turn to scribble). */
+export function noInk<M extends THREE.Material>(m: M): M {
+  m.userData.noInk = true;
+  return m;
+}
+
 function toToon(src: Lit): THREE.MeshToonMaterial {
+  const plain = Boolean(src.userData.noInk) && !src.transparent;
   const m = new THREE.MeshToonMaterial({
     name: src.name,
     color: src.color,
@@ -77,6 +84,8 @@ function toToon(src: Lit): THREE.MeshToonMaterial {
     toneMapped: src.toneMapped,
     fog: src.fog,
   });
+  // (its alpha is written as it is, 0: InkPass reads that)
+  if (plain) m.blending = THREE.NoBlending;
   m.polygonOffset = src.polygonOffset;
   m.polygonOffsetFactor = src.polygonOffsetFactor;
   m.polygonOffsetUnits = src.polygonOffsetUnits;
@@ -105,8 +114,9 @@ function toToon(src: Lit): THREE.MeshToonMaterial {
 }
 #include <opaque_fragment>`,
       );
+    if (plain) shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = 0.0;');
   };
-  m.customProgramCacheKey = () => 'room-toon';
+  m.customProgramCacheKey = () => (plain ? 'room-toon-plain' : 'room-toon');
   return m;
 }
 
@@ -176,49 +186,62 @@ export function ToonMaterials() {
 const INK = new THREE.Color('#141414'); // the penguin's outline colour
 
 const vertex = /* glsl */ `
-varying vec2 vUv;
-void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
+void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }
 `;
 
 /**
  * The outline. Over a flat surface 1/depth changes evenly across the screen, so its second
  * difference is zero; where it is not, a surface ends (an object's edge) or turns (a corner).
  * Measured relative to the depth itself, so a line is as likely near as far.
+ *
+ * Depths are fetched by whole pixel (texelFetch) and mixed by hand for a part of a pixel. Sampled
+ * by position instead, a step of exactly half a pixel (at 1x sharpness) or a buffer one pixel off
+ * the screen's (at 1.25x, an iPhone's) left it to the graphics chip which pixel it got: on steep
+ * surfaces, like the inside of the fireplace, that drew stray ink dots that never moved.
+ * What is drawn with no alpha (noInk materials: the little things in the fridge) gets no line.
  */
 const fragment = /* glsl */ `
 uniform sampler2D tColor;
 uniform sampler2D tDepth;
-uniform vec2 uStep;
+uniform float uWidth;
 uniform float uNear;
 uniform float uFar;
 uniform vec3 uInk;
-varying vec2 vUv;
-float invDepth(vec2 uv) {
-  float z = texture2D(tDepth, uv).x * 2.0 - 1.0;
-  float d = 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear));
-  return 1.0 / d;
+ivec2 here;
+ivec2 last;
+float invDepth(ivec2 o) {
+  float z = texelFetch(tDepth, clamp(here + o, ivec2(0), last), 0).x * 2.0 - 1.0;
+  return (uFar + uNear - z * (uFar - uNear)) / (2.0 * uNear * uFar);
+}
+// uWidth pixels away along dir, between two whole pixels
+float beside(ivec2 dir) {
+  int i = int(floor(uWidth));
+  return mix(invDepth(dir * i), invDepth(dir * (i + 1)), fract(uWidth));
 }
 void main() {
-  vec4 c = texture2D(tColor, vUv);
-  float w = invDepth(vUv);
-  float l = invDepth(vUv - vec2(uStep.x, 0.0));
-  float r = invDepth(vUv + vec2(uStep.x, 0.0));
-  float d = invDepth(vUv - vec2(0.0, uStep.y));
-  float u = invDepth(vUv + vec2(0.0, uStep.y));
+  here = ivec2(gl_FragCoord.xy);
+  last = textureSize(tDepth, 0) - 1;
+  vec4 c = texelFetch(tColor, min(here, last), 0);
+  float w = invDepth(ivec2(0));
+  float l = beside(ivec2(-1, 0));
+  float r = beside(ivec2(1, 0));
+  float d = beside(ivec2(0, -1));
+  float u = beside(ivec2(0, 1));
   float lap = (abs(l + r - 2.0 * w) + abs(u + d - 2.0 * w)) / max(w, 1e-6);
   float edge = smoothstep(0.012, 0.04, lap);
   // nothing drawn there (the background): no line
-  edge *= step(texture2D(tDepth, vUv).x, 0.9999);
-  c.rgb = mix(c.rgb, uInk, edge);
-  gl_FragColor = c;
+  edge *= step(texelFetch(tDepth, min(here, last), 0).x, 0.9999);
+  edge *= smoothstep(0.6, 0.95, c.a);
+  gl_FragColor = vec4(mix(c.rgb, uInk, edge), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
 `;
 
+const buffer = new THREE.Vector2();
 /** Renders the scene into a texture, then onto the screen with ink lines. Takes over r3f's own render. */
 export function InkPass() {
-  const { gl, scene, camera, size } = useThree();
+  const { gl, scene, camera } = useThree();
   const dpr = useThree((s) => s.viewport.dpr);
   const target = useMemo(() => {
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
@@ -229,7 +252,7 @@ export function InkPass() {
     const u = {
       tColor: { value: target.texture },
       tDepth: { value: target.depthTexture },
-      uStep: { value: new THREE.Vector2() },
+      uWidth: { value: 1.5 },
       uNear: { value: 0.1 },
       uFar: { value: 100 },
       uInk: { value: INK },
@@ -243,12 +266,9 @@ export function InkPass() {
   }, [target]);
 
   useEffect(() => {
-    const w = Math.max(1, Math.round(size.width * dpr));
-    const h = Math.max(1, Math.round(size.height * dpr));
-    target.setSize(w, h);
     // the line is about 3 CSS pixels wide whatever the sharpness, like the penguin's outline
-    uniforms.uStep.value.set((1.5 * dpr) / w, (1.5 * dpr) / h);
-  }, [size, dpr, target, uniforms]);
+    uniforms.uWidth.value = 1.5 * dpr;
+  }, [dpr, uniforms]);
 
   useEffect(
     () => () => {
@@ -260,6 +280,9 @@ export function InkPass() {
   );
 
   useFrame(() => {
+    // exactly as big as what is on screen (the renderer rounds a fraction of a pixel its own way)
+    gl.getDrawingBufferSize(buffer);
+    if (target.width !== buffer.x || target.height !== buffer.y) target.setSize(Math.max(1, buffer.x), Math.max(1, buffer.y));
     const cam = camera as THREE.PerspectiveCamera;
     uniforms.uNear.value = cam.near;
     uniforms.uFar.value = cam.far;

@@ -54,11 +54,14 @@ export interface Activity {
   cue?: string;
   /** Tell the cue this many seconds into the move instead (he has the log in his flippers). */
   cueAt?: number;
+  /** He turns right round once as it starts, over this many seconds (a twirl in the dance). */
+  spin?: number;
   /** At cueAt the log he holds flies off into the fire (fireAt); the cue is told as it lands. */
   launch?: boolean;
 }
 
-export type RoomGoal =
+/** `brisk`: he was asked (a button, a tap), so he steps lively; on his own errands he ambles. */
+export type RoomGoal = { brisk?: boolean } & (
   | { kind: 'floor'; to: Floor; n: number }
   | { kind: 'seat'; seat: SeatSpot; n: number; nap?: boolean }
   | { kind: 'fridge'; fridge: FridgeSpot; n: number }
@@ -66,7 +69,8 @@ export type RoomGoal =
    * Go somewhere (or stay put) and do something there, facing a way (unset: us). `up`: hop
    * up onto a raised place from `to` first (the window seat) and back down after. `hurry`: run.
    */
-  | { kind: 'do'; to?: Floor; facing?: number; act: Activity; n: number; up?: THREE.Vector3; hurry?: boolean };
+  | { kind: 'do'; to?: Floor; facing?: number; act: Activity; n: number; up?: THREE.Vector3; hurry?: boolean }
+);
 
 type Phase = 'stand' | 'walk' | 'hopUp' | 'settle' | 'sit' | 'rise' | 'hopDown' | 'fridge' | 'busy';
 
@@ -98,13 +102,15 @@ const HOP_TIME = 19 / 30;
 const HOP_LAND = 4 / 30;
 /** Running (something exciting, like snow): this much faster, legs and all. */
 const HURRY = 1.7;
+/** Asked to go somewhere: this much faster than ambling about by himself, without the fuss. */
+const BRISK = 1.6;
 /** The hop's arc on top of the clip's own leap (which is 0.2 high). */
 const HOP_ARC = 0.06;
 /** Left alone this long (seconds, a range) he finds something to do. */
 const IDLE_STAND: readonly [number, number] = [6, 12];
 const IDLE_SIT: readonly [number, number] = [10, 20];
 /** What he does by himself, standing. */
-const FIDGETS: readonly MascotAction[] = ['wave', 'curious', 'happy', 'dance'];
+const FIDGETS: readonly MascotAction[] = ['wave', 'curious', 'happy', 'groove', 'clap'];
 /** Looping fidgets stop after this long. */
 const FIDGET_LOOP = 3.2;
 
@@ -447,6 +453,8 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
     upTo: null as THREE.Vector3 | null,
     perch: null as Floor | null,
     hurry: false,
+    /** How fast he walks this time, 1 ambling (BRISK, HURRY). */
+    pace: 1,
   });
 
   const go = useCallback((next: Phase) => {
@@ -522,6 +530,7 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
       s.upTo = g.kind === 'do' && g.up ? g.up : null;
       go('walk');
       s.hurry = g.kind === 'do' && Boolean(g.hurry);
+      s.pace = s.hurry ? HURRY : g.brisk ? BRISK : 1;
       if (s.hurry) sfx('excited');
     },
     [go, route, startBusy, sfx],
@@ -606,7 +615,7 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
       const dx = s.target.x - s.pos.x;
       const dz = s.target.z - s.pos.z;
       const dist = Math.hypot(dx, dz);
-      const move = WALK_SPEED * (s.hurry ? HURRY : 1) * (1 - 0.06 * Math.max(0, s.glasses - ROUND_FROM + 1)) * step;
+      const move = WALK_SPEED * s.pace * (1 - 0.06 * Math.max(0, s.glasses - ROUND_FROM + 1)) * step;
       const next = dist <= move ? s.path.shift() : undefined;
       if (next) {
         // on to the next stop round the furniture
@@ -829,7 +838,10 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
       s.heading += Math.sign(d) * Math.min(Math.abs(d), rate * step);
     }
     g.position.copy(s.pos);
-    g.rotation.y = s.heading;
+    // a twirl: right round once, slow-fast-slow, on top of the way he faces
+    const spin = s.phase === 'busy' ? s.act?.spin : undefined;
+    const turned = spin && s.act ? Math.min(1, (s.act.secs - s.actT) / spin) : 0;
+    g.rotation.y = s.heading + Math.PI * 2 * turned * turned * (3 - 2 * turned);
     if (track) {
       track.current.x = s.pos.x;
       track.current.z = s.pos.z;
@@ -867,7 +879,7 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
   // the log clasped to his chest, he trots with it
   const body: MascotAction = plain === 'walk' && carrying && !thrown ? 'carry' : plain;
   const wear = holding ? (['glass'] as const) : doing?.wear;
-  motion.current.speed = phase === 'walk' && m.current.hurry ? HURRY : 1;
+  motion.current.speed = phase === 'walk' ? m.current.pace : 1;
   const face: MascotExpression = atFridge ? chore.face : doing ? doing.face : dozing ? 'smiling' : ownMove ? 'happy' : phase === 'walk' && m.current.hurry ? 'excited' : penguin.expression;
   const replayKey = atFridge ? 2000 + chore.n : doing ? 3000 + busy!.n : ownMove ? 1000 + fidget.n : standing ? penguin.replay : replay;
   // a new clip (or the same one played again): its sounds start from its top
@@ -904,6 +916,9 @@ export default function RoomPenguin({ home, facing, memory, walk, seats, goal, p
         still={false}
         onReady={ready}
         // his soft shadow on the floor; up on furniture the furniture's own shadow does it
+        shadowY={0.05}
+        shadowOpacity={0.85}
+        shadowSize={1.65} // seen from as low as this, a smaller one hides under him
         shadow={phase !== 'sit' && phase !== 'settle' && phase !== 'hopUp' && phase !== 'hopDown' && phase !== 'rise'}
         toon
         onActionEnd={onActionEnd}

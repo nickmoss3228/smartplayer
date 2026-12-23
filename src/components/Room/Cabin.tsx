@@ -17,7 +17,7 @@ import {
   RUG,
   WINDOW,
 } from './cabinLayout';
-import { cabinTextures } from './cabinTextures';
+import { FLAME_PAD, cabinTextures } from './cabinTextures';
 import { lightNow, useDayLight } from './useDayLight';
 import Outside from './Outside';
 import Snow from './Snow';
@@ -201,7 +201,8 @@ function Flame({ x, z, h, w, seed, still, heat }: { x: number; z: number; h: num
     const f = Math.max(0, Math.min(1.5, (heat.current - 0.08 * seed) / (1 - 0.08 * seed)));
     const k = (1 + 0.18 * Math.sin(t * 9.7) + 0.1 * Math.sin(t * 17.3 + 1.1) + 0.06 * Math.sin(t * 3.1)) * (0.15 + 0.85 * f);
     s.visible = f > 0.02;
-    s.scale.set(w * (1 - 0.08 * Math.sin(t * 11.1)) * (0.5 + 0.5 * Math.min(f, 1.2)), h * k, 1);
+    const grow = 1 / (1 - 2 * FLAME_PAD); // its picture has a clear margin round it
+    s.scale.set(grow * w * (1 - 0.08 * Math.sin(t * 11.1)) * (0.5 + 0.5 * Math.min(f, 1.2)), grow * h * k, 1);
     s.position.set(x + 0.015 * Math.sin(t * 6.3), (h * k) / 2, z);
     mat.opacity = Math.min(1, (0.92 + 0.08 * Math.sin(t * 13.7)) * Math.min(1, 0.3 + f));
   });
@@ -251,6 +252,7 @@ function FireLight({ still, heat, at, aim }: { still?: boolean; heat: Heat; at: 
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.002}
+        shadow-normalBias={0.02}
         shadow-camera-near={0.1}
         shadow-camera-far={9}
       />
@@ -288,8 +290,11 @@ function Sparks({ heat, still }: { heat: Heat; still?: boolean }) {
     [T],
   );
   const fly = useRef({ t: -1, last: 1, v: new Float32Array(SPARKS * 3) });
+  const points = useRef<THREE.Points>(null);
   useFrame((_, dt) => {
     const s = fly.current;
+    // not drawn at all unless a shower is up (rather than drawn at no opacity)
+    if (points.current) points.current.visible = s.t >= 0;
     const pos = geo.attributes.position as THREE.BufferAttribute;
     const a = pos.array as Float32Array;
     // the fire jumped up: off they go
@@ -318,7 +323,7 @@ function Sparks({ heat, still }: { heat: Heat; still?: boolean }) {
     if (s.t > 1.6) s.t = -1;
   });
   useEffect(() => () => geo.dispose(), [geo]);
-  return <points geometry={geo} material={mat} frustumCulled={false} />;
+  return <points ref={points} geometry={geo} material={mat} frustumCulled={false} visible={false} />;
 }
 
 /** The fire's soft halo, dimming with it. */
@@ -541,7 +546,7 @@ export function Lamp({ x, y, z = BACK_Z, light: hasLight = true }: { x: number; 
   const T = cabinTextures();
   const light = useRef<THREE.PointLight>(null);
   const halo = useMemo(
-    () => new THREE.SpriteMaterial({ map: T.glow, color: '#ffc27a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, toneMapped: false }),
+    () => new THREE.MeshBasicMaterial({ map: T.glow, color: '#ffc27a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, toneMapped: false }),
     [T],
   );
   // the lamp warms up as the day darkens; its light exists only while it burns (a light that is
@@ -563,7 +568,10 @@ export function Lamp({ x, y, z = BACK_Z, light: hasLight = true }: { x: number; 
       <mesh position={[0, 0.03, 0.13]} material={M.shade}>
         <cylinderGeometry args={[0.04, 0.065, 0.1, 16, 1, true]} />
       </mesh>
-      <sprite material={halo} position={[0, 0.03, 0.14]} scale={[0.7, 0.7, 1]} />
+      {/* its glow lies on the wall (a sprite, always square to us, was cut in half by an angled wall) */}
+      <mesh material={halo} position={[0, 0.03, 0.012]}>
+        <planeGeometry args={[0.95, 0.95]} />
+      </mesh>
       {lit && hasLight && <pointLight ref={light} position={[0, 0.0, 0.25]} color="#ffbe73" intensity={0} distance={5} decay={2} />}
     </group>
   );

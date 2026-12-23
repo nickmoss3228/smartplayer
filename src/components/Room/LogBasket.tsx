@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import type { Floor } from './roomGeometry';
+import BlobShadow from './BlobShadow';
 
 /**
  * A wicker basket of firewood on the floor past the hearth. Tap it (when the
@@ -39,6 +40,7 @@ export default function LogBasket({ at, facing, logs, onTap }: { at: Floor; faci
         onTap();
       }}
     >
+      <BlobShadow w={0.36} d={0.3} />
       {/* the basket: an open tub of wicker, wider at the top, with two darker bands */}
       <mesh position={[0, 0.075, 0]} material={wicker} castShadow receiveShadow>
         <cylinderGeometry args={[0.15, 0.12, 0.15, 14, 1, true]} />

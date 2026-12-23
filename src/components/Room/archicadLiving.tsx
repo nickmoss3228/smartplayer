@@ -24,10 +24,11 @@ import Outside from "./Outside";
 import Snow from "./Snow";
 import { BACK_Z, CABIN_CAMERA, CAMERA_Z, WINDOW } from "./cabinLayout";
 import { lightNow, useDayLight } from "./useDayLight";
+import { TIME_LIGHT } from "./roomTime";
 import { surfaceMaterial } from "./surfaceMaterials";
 import { pitchOf, type Floor } from "./roomGeometry";
 import PLACEMENT from "./placement.archicad.json";
-import { Beams, Curtains, Trim, WallThings, WindowLight } from "./archicadDecor";
+import { Beams, Curtains, Doormat, MantelThings, Trim, WallThings, WindowLight } from "./archicadDecor";
 import type { PlacedFurniture } from "./furniture";
 import type { LivingShellProps, LivingSpec } from "./livingLayout";
 
@@ -60,16 +61,29 @@ const B = HOUSE_ROOM.back;
 // ── the room's own drawing ──
 
 /**
- * This room's share of the day clock's light. The cabin's daylight (roomTime.ts) is mostly sky
- * light all round, strong enough for its dark planks and small window; this room has a big window
- * and lighter surfaces, and in it that washed everything out. So the sky light is compressed above
- * the night's level (night is untouched), and the sun no longer gets a boost.
+ * This room's share of the day clock's light. The cabin's daylight (roomTime.ts) is mostly sky light
+ * all round; in here, with a big window and lighter surfaces, that lit everything alike and it all
+ * seemed to glow. A cartoon is lit from one side: by day the all-round light drops, and a strong
+ * golden sun (the `fill` light, from up on our left like his own cartoon key light, TOON_KEY) gives
+ * every thing a lit side and a shaded one.
+ *
+ * Night is properly darker than evening (they looked alike): the sky's light falls to half, and the
+ * fire, the lamps and the tree carry the room.
+ *
+ * `sunny`: 0 from dusk to dawn, 1 at midday. `deep`: 0 at dusk and by day, 1 at night.
  */
-const NIGHT_AMBIENT = 1.0;
-const DAY_AMBIENT_KEEP = 0.55; // of the sky light above the night's level
-const SUN_GAIN = 1.0;
+const DUSK = TIME_LIGHT.evening.ambient;
+const DUSK_AMBIENT = 1.25;
+const DAY_AMBIENT = 0.95;
+const DAY_SUN = 1.7;
+const DAY_SUN_COLOR = new THREE.Color("#ffcf7d");
 const FILL_GAIN = 0.8;
-const ambientHere = (a: number) => (a <= NIGHT_AMBIENT ? a : NIGHT_AMBIENT + (a - NIGHT_AMBIENT) * DAY_AMBIENT_KEEP);
+const KEY_AT: [number, number, number] = [-2.4, 3.2, 2.4];
+const share = (x: number) => Math.min(1, Math.max(0, x));
+const deep = (a: number) => share((DUSK - a) / (DUSK - TIME_LIGHT.night.ambient));
+const sunny = (a: number) => share((a - DUSK) / (TIME_LIGHT.afternoon.ambient - DUSK));
+const ambientHere = (a: number) => (DUSK_AMBIENT + (DAY_AMBIENT - DUSK_AMBIENT) * sunny(a)) * (1 - 0.5 * deep(a));
+const fillHere = (fill: number, a: number) => fill * FILL_GAIN * (1 - 0.35 * deep(a)) + DAY_SUN * sunny(a);
 
 /** The day clock's light, as in the cabin: the sky all round, a fill from our side, the sun or the moon. */
 function DayLights() {
@@ -83,12 +97,12 @@ function DayLights() {
     if (hemi.current) hemi.current.intensity = ambientHere(l.ambient);
     if (sun.current) {
       sun.current.color.copy(l.sun);
-      sun.current.intensity = l.sunI * SUN_GAIN;
+      sun.current.intensity = l.sunI;
       sun.current.position.copy(l.sunAt);
     }
     if (fill.current) {
-      fill.current.color.copy(l.fill);
-      fill.current.intensity = l.fillI * FILL_GAIN;
+      fill.current.color.copy(l.fill).lerp(DAY_SUN_COLOR, sunny(l.ambient));
+      fill.current.intensity = fillHere(l.fillI, l.ambient);
     }
   });
   return (
@@ -96,15 +110,15 @@ function DayLights() {
       <hemisphereLight ref={hemi} args={[L.sky, L.ground, ambientHere(L.ambient)]} />
       <directionalLight
         ref={fill}
-        position={[0.5, 2.5, 3]}
+        position={KEY_AT}
         color={L.fill}
-        intensity={L.fillI * FILL_GAIN}
+        intensity={fillHere(L.fillI, L.ambient)}
       />
       <directionalLight
         ref={sun}
         position={L.sunAt}
         color={L.sun}
-        intensity={L.sunI * SUN_GAIN}
+        intensity={L.sunI}
       />
     </>
   );
@@ -156,7 +170,7 @@ function Chimney() {
   const [x, z] = placePoint("fireplace", CHIMNEY.wall + CHIMNEY.depth / 2, CHIMNEY.z);
   const mat = useMemo(() => surfaceMaterial("fireplaceStone", [depth, y1 - y0], "chimney"), [depth, y0, y1]);
   return (
-    <mesh position={[x, (y0 + y1) / 2, z]} rotation-y={placeTurn("fireplace")} material={mat} castShadow receiveShadow>
+    <mesh position={[x, (y0 + y1) / 2, z]} rotation-y={placeTurn("fireplace")} material={mat}>
       <boxGeometry args={[depth, y1 - y0, width]} />
     </mesh>
   );
@@ -168,14 +182,29 @@ function HouseFire({ fire, still }: { fire: number; still: boolean }) {
   const k = placeScale("fireplace");
   const [y, w, h] = [FIREBOX.y * k, FIREBOX.w * k, FIREBOX.h * k];
   const turn = placeTurn("fireplace") + Math.PI / 2; // +z of the fire is out into the room
+  const deep = (front - x) * k;
   const [bx, bz] = placePoint("fireplace", x + 0.002, z);
   const [fx, fz] = placePoint("fireplace", (x + front) / 2, z);
   return (
     <>
-      <mesh position={[bx, y + h / 2, bz]} rotation-y={turn}>
-        <planeGeometry args={[w, h]} />
-        <meshBasicMaterial map={T.firebox} toneMapped={false} />
-      </mesh>
+      {/* the firebox's sooty inside: its back, two sides and top, standing a centimetre clear of the
+          model's stone behind them (2 mm was too close: the two could flicker through each other) */}
+      <group position={[bx, y, bz]} rotation-y={turn}>
+        <mesh position={[0, h / 2, 0.012]}>
+          <planeGeometry args={[w, h]} />
+          <meshBasicMaterial map={T.firebox} toneMapped={false} />
+        </mesh>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * (w / 2 - 0.01), h / 2, deep / 2]} rotation-y={(-s * Math.PI) / 2}>
+            <planeGeometry args={[deep, h]} />
+            <meshBasicMaterial map={T.firebox} color="#8a6a58" toneMapped={false} />
+          </mesh>
+        ))}
+        <mesh position={[0, h - 0.01, deep / 2]} rotation-x={Math.PI / 2}>
+          <planeGeometry args={[w, deep]} />
+          <meshBasicMaterial color="#1c0e08" toneMapped={false} />
+        </mesh>
+      </group>
       <AtHouse at={[fx, y, fz]} turn={turn}>
         <group scale={k}>
           <Fire
@@ -267,52 +296,110 @@ const SNOW_WINDOW = {
 };
 
 /**
- * The round carpet in front of the fireplace, under the coffee table and before the armchair
- * (metres: middle, diameter). Soft and plush: a thick pile (a deep carpet relief), a little
- * thickness, and a rolled, rounded edge.
+ * The round rug in front of the fireplace, under the coffee table and the armchair (metres: middle,
+ * diameter): a warm red one with cream and green rings and a snowflake in the middle, painted on a
+ * canvas. A little thickness, and a rolled edge.
  */
 const CARPET = { x: 5.2, z: B + 2.5, size: 2.4 };
-const CARPET_TINT = "#8c8279";
+const RUG = { red: "#a8443c", deep: "#7f2f2c", cream: "#ead9bb", green: "#4c6f58" };
+
+function rugTexture() {
+  const S = 1024;
+  const c = document.createElement("canvas");
+  c.width = c.height = S;
+  const g = c.getContext("2d")!;
+  g.fillStyle = RUG.red;
+  g.fillRect(0, 0, S, S);
+  g.translate(S / 2, S / 2);
+  const R = S / 2;
+  const ring = (r: number, w: number, color: string) => {
+    g.strokeStyle = color;
+    g.lineWidth = w * R;
+    g.beginPath();
+    g.arc(0, 0, r * R, 0, Math.PI * 2);
+    g.stroke();
+  };
+  ring(0.95, 0.1, RUG.deep);
+  ring(0.875, 0.035, RUG.cream);
+  ring(0.78, 0.1, RUG.green);
+  ring(0.69, 0.025, RUG.cream);
+  // a zigzag round the green ring, and little diamonds inside it
+  g.strokeStyle = RUG.cream;
+  g.lineWidth = 0.02 * R;
+  g.lineJoin = "round";
+  g.beginPath();
+  const n = 48;
+  for (let k = 0; k <= n * 2; k++) {
+    const a = (k / (n * 2)) * Math.PI * 2;
+    const r = (k % 2 ? 0.808 : 0.752) * R;
+    g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.stroke();
+  g.fillStyle = RUG.cream;
+  for (let k = 0; k < 16; k++) {
+    g.save();
+    g.rotate((k / 16) * Math.PI * 2);
+    g.translate(0.585 * R, 0);
+    g.rotate(Math.PI / 4);
+    const d = 0.045 * R;
+    g.fillRect(-d / 2, -d / 2, d, d);
+    g.restore();
+  }
+  // the snowflake: six arms, each with two pairs of barbs
+  g.lineCap = "round";
+  g.lineWidth = 0.032 * R;
+  for (let k = 0; k < 6; k++) {
+    g.save();
+    g.rotate((k / 6) * Math.PI * 2 + Math.PI / 2);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0.42 * R, 0);
+    for (const at of [0.18, 0.3]) {
+      const l = at === 0.18 ? 0.12 : 0.09;
+      for (const s of [-1, 1]) {
+        g.moveTo(at * R, 0);
+        g.lineTo((at + l * 0.7) * R, s * l * 0.75 * R);
+      }
+    }
+    g.stroke();
+    g.restore();
+  }
+  // the weave: fine rows, so it reads as wool rather than print
+  g.globalAlpha = 0.07;
+  g.lineCap = "butt";
+  g.lineWidth = 2;
+  g.strokeStyle = "#2a0f0c";
+  for (let r = 6; r < R; r += 6) {
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
 
 function Carpet() {
-  const { body, rim } = useMemo(() => {
-    const base = `${import.meta.env.BASE_URL}textures/carpet012`;
-    const loader = new THREE.TextureLoader();
-    const repeat = (CARPET.size * HOUSE_SCALE) / 0.6;
-    const tex = (name: string, colour = false) => {
-      const t = loader.load(`${base}/${name}.jpg`);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(repeat, repeat);
-      t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      return t;
-    };
-    const make = () =>
-      new THREE.MeshStandardMaterial({
-        color: CARPET_TINT,
-        map: tex("color", true),
-        normalMap: tex("normal"),
-        normalScale: new THREE.Vector2(2.2, 2.2),
-        roughnessMap: tex("roughness"),
-        aoMap: tex("ao"),
-        roughness: 1,
-        // a touch of its own colour, so the fire's orange doesn't grey it (no velvet sheen: it
-        // looked plush, but it was the costliest shading in the room)
-        emissive: new THREE.Color(CARPET_TINT).multiplyScalar(0.55),
-        emissiveIntensity: 0.3,
-      });
-    return { body: make(), rim: make() };
-  }, []);
+  const { body, rim } = useMemo(
+    () => ({
+      // (held down a little: right under the fire, its cream and red burned out)
+      body: new THREE.MeshLambertMaterial({ map: rugTexture(), color: "#c9bfb6" }),
+      rim: new THREE.MeshLambertMaterial({ color: RUG.deep }),
+    }),
+    [],
+  );
   const [x, , z] = houseToRoom(CARPET.x, 0, CARPET.z);
   const r = (CARPET.size / 2) * HOUSE_SCALE;
-  const h = 0.03; // its thickness (penguin heights)
+  const h = 0.014; // its thickness (penguin heights): thin, or his feet and his shadow sink into it
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0, h / 2, 0]} material={body} receiveShadow>
-        <cylinderGeometry args={[r - h * 0.6, r - h * 0.6, h, 96]} />
+      <mesh position={[0, h, 0]} rotation-x={-Math.PI / 2} material={body} receiveShadow>
+        <circleGeometry args={[r - h * 0.6, 96]} />
       </mesh>
       {/* the rolled edge: a soft round rim all the way round */}
-      <mesh position={[0, h * 0.55, 0]} rotation-x={-Math.PI / 2} material={rim} receiveShadow castShadow>
-        <torusGeometry args={[r - h * 0.6, h * 0.62, 12, 128]} />
+      <mesh position={[0, h * 0.5, 0]} rotation-x={-Math.PI / 2} material={rim} receiveShadow>
+        <torusGeometry args={[r - h * 0.6, h * 0.56, 10, 96]} />
       </mesh>
     </group>
   );
@@ -351,7 +438,9 @@ function ArchicadShell({
         <Beams />
         <Trim />
         <WallThings />
-        <WindowLight x0={ARCH.x0} x1={ARCH.x1} top={ARCH.spring} />
+        <MantelThings />
+        <Doormat />
+        <WindowLight x0={ARCH.x0} x1={ARCH.x1} />
         {/* curtains either side, tied back clear of the glass */}
         <Curtains x0={ARCH.x0} x1={ARCH.x1} crown={ARCH.crown} />
         {/* the lamp by the fireplace glows but throws no light of its own: the fire lights that
@@ -430,6 +519,9 @@ const TABLE = { ...floorAt(TABLE_AT.x, TABLE_AT.z), rot: TABLE_AT.turn };
 /** The kitchen's fridge (0.79 × 0.74 m), in the back-right corner right of the window. */
 const FRIDGE = floorAt(HOUSE_ROOM.x1 - 0.46, B + 0.42);
 
+/** The hall stand (HallStand.tsx): just past the door, towards us. */
+const STAND_AT = onRightWall(DOOR_ALONG + 1.08, 0.23);
+
 /** The furniture he walks round (the model draws the fireplace). The armchair first: "sit" goes to it. */
 const PIECES_DRAWN: readonly PlacedFurniture[] = [
   { id: "armchair", kind: "greenArmchair", ...ARMCHAIR },
@@ -444,6 +536,8 @@ const PIECES_DRAWN: readonly PlacedFurniture[] = [
   // the window seat, built in under the big window across its whole width (WindowSeat.tsx)
   { id: "windowSeat", kind: "windowSeat", ...floorAt((ARCH.x0 + ARCH.x1) / 2, B + 0.275), rot: 0 },
   { id: "tree", kind: "tree", ...TREE, rot: 0 },
+  // on the right wall between the door and the side window, its back to the wall
+  { id: "hallStand", kind: "hallStand", ...floorAt(STAND_AT.x, STAND_AT.z), rot: STAND_AT.turn },
 ];
 
 /**
@@ -485,7 +579,10 @@ const atFire = (out: number, along: number) => {
 
 const WINDOW_LOOK = { x: WINDOW.x + 0.2, z: BACK_Z - 1 };
 /** Nose to the glass, at the window's left side (the tree is before its right side). */
-const AT_WINDOW = floorAt(7.3, B + 1.05); // in front of the window seat
+// He looks out from up on the window seat, standing on its cushion between the two heaps of pillows.
+const SEAT_NOW = PIECES_PLACED.find((p) => p.id === "windowSeat")!;
+const AT_WINDOW = { x: SEAT_NOW.x - 0.25, z: SEAT_NOW.z + 0.75 }; // where he hops up from
+const ON_SEAT = new THREE.Vector3(AT_WINDOW.x, 0.45, SEAT_NOW.z + 0.06);
 // on the floor by the armchair, on its window side (it stood left of the fireplace, where the
 // tree is now). Game units, not plan metres: placed by eye against the armchair's saved spot.
 const BASKET = { x: 0.55, z: -2.85, turn: 0 };
@@ -524,6 +621,10 @@ export const ARCHICAD_LIVING: LivingSpec = {
   pieces: PIECES_PLACED,
   // in the middle of the room, in front of the armchair
   home: floorAt(7.9, B + 2.5),
+  // the open floor in the middle, in front of the log basket and clear of the armchair
+  stage: { x: [0.9, 3.0], z: -2.1 },
+  // any nearer to us and his feet are behind the buttons (he may still pass there, round the armchair)
+  front: -1.68,
   // just inside the door in the right wall (where he'd come in)
   entry: floorAt(ENTRY.x, ENTRY.z),
   entryFacing: ENTRY.turn,
@@ -543,7 +644,8 @@ export const ARCHICAD_LIVING: LivingSpec = {
   window: {
     at: { x: WINDOW.x, z: BACK_Z },
     spot: AT_WINDOW,
-    snow: { from: AT_WINDOW, look: WINDOW_LOOK },
+    up: ON_SEAT,
+    snow: { from: AT_WINDOW, up: ON_SEAT, look: WINDOW_LOOK },
   },
   // under the tree, on its room side; he stands in front of it
   gift: {

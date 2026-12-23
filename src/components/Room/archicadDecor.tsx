@@ -1,9 +1,12 @@
 import { useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { DOOR_ALONG, HOUSE_ROOM, onLeftWall, onRightWall, SPLAY, CEILING_Y } from "./houseLayout";
+import { DOOR_ALONG, HOUSE_ROOM, HOUSE_SCALE, onLeftWall, onRightWall, placePoint, placeScale, placeTurn, SPLAY, CEILING_Y } from "./houseLayout";
 import { surfaceMaterial } from "./surfaceMaterials";
 import { getHour } from "./roomTime";
+import { blurCanvas } from "./canvasBlur";
+import { cabinTextures } from "./cabinTextures";
+import { noInk } from "./toonLook";
 
 /**
  * The ArchiCAD living room's finishing: wooden beams under the ceiling, skirting and a ceiling
@@ -22,7 +25,10 @@ const SIDE_LEN = (F - B) / Math.cos(SPLAY);
 function useWood(key: string, darken: number) {
   return useMemo(() => {
     const m = surfaceMaterial("houseWood", undefined, key) as THREE.MeshStandardMaterial;
-    m.color.multiplyScalar(darken);
+    // from the wood's own colour each time: the material is shared, and darkening what it already
+    // was made it darker with every shelf, down to black
+    const own = (m.userData.woodColor ??= m.color.clone()) as THREE.Color;
+    m.color.copy(own).multiplyScalar(darken);
     return m;
   }, [key, darken]);
 }
@@ -233,10 +239,6 @@ export function WallThings() {
   const rightCorner = { x: 10.42, w: 0.8 };
   const jar = useMemo(() => new THREE.MeshStandardMaterial({ color: "#d9e7ef", roughness: 0.2, transparent: true, opacity: 0.75 }), []);
   const candle = useMemo(() => new THREE.MeshStandardMaterial({ color: "#f3ead6", roughness: 0.8, emissive: "#ffcf8a", emissiveIntensity: 0.15 }), []);
-  const pictures = [
-    { s: DOOR_ALONG + 1.35, y: 1.55, w: 0.38, h: 0.5, tint: "#9fc3e6" },
-    { s: DOOR_ALONG + 2.05, y: 1.65, w: 0.3, h: 0.3, tint: "#f0c08a" },
-  ];
   return (
     <group>
       {/* the corner between the fireplace's wall and the window: two shelves, books and a plant */}
@@ -266,44 +268,156 @@ export function WallThings() {
           <cylinderGeometry args={[0.035, 0.035, 0.14, 12]} />
         </mesh>
       </Shelf>
-      {/* pictures on the right wall, past the door */}
-      {pictures.map((p) => {
-        const at = onRightWall(p.s, 0.02);
-        return (
-          <group key={p.s} position={[at.x, p.y, at.z]} rotation-y={at.turn}>
-            <Picture w={p.w} h={p.h} tint={p.tint} />
-          </group>
-        );
-      })}
     </group>
   );
 }
 
-/** The window's three panes, soft-edged, as a picture of the light they let in. */
+/** The doormat inside the door: striped, fringed at its ends. */
+export function Doormat() {
+  const mat = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 144;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#4c6f58";
+    g.fillRect(0, 0, 256, 144);
+    g.fillStyle = "#ead9bb";
+    for (const x of [22, 40, 206, 224]) g.fillRect(x, 0, 9, 144);
+    g.fillStyle = "#a8443c";
+    g.fillRect(62, 0, 14, 144);
+    g.fillRect(180, 0, 14, 144);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshLambertMaterial({ map: t });
+  }, []);
+  const at = onRightWall(DOOR_ALONG, 0.5);
+  return (
+    <mesh position={[at.x, 0.008, at.z]} rotation={[-Math.PI / 2, 0, at.turn]} material={mat} receiveShadow raycast={() => null}>
+      <planeGeometry args={[1.05, 0.6]} />
+    </mesh>
+  );
+}
+
+/** One Christmas stocking, hung by its cuff from the origin, flat against what is behind it (+z is out). */
+function Stocking({ color }: { color: string }) {
+  const { geo, sock, cuff } = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(-0.055, 0);
+    s.lineTo(0.055, 0);
+    s.lineTo(0.055, -0.15);
+    s.quadraticCurveTo(0.06, -0.185, 0.12, -0.2);
+    s.quadraticCurveTo(0.16, -0.225, 0.13, -0.265);
+    s.quadraticCurveTo(0.1, -0.28, 0.03, -0.275);
+    s.quadraticCurveTo(-0.06, -0.265, -0.055, -0.19);
+    s.closePath();
+    return {
+      geo: new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 6 }),
+      sock: new THREE.MeshLambertMaterial({ color }),
+      cuff: new THREE.MeshLambertMaterial({ color: "#efe3cd" }),
+    };
+  }, [color]);
+  return (
+    <group>
+      <mesh geometry={geo} material={sock} />
+      <mesh position={[0, -0.022, 0.013]} material={cuff}>
+        <boxGeometry args={[0.145, 0.06, 0.055]} />
+      </mesh>
+    </group>
+  );
+}
+
+/**
+ * On the fireplace's mantel shelf (fireplace_part3: its front edge at x 4.58 of the plan, its top at
+ * 1.00 m, from z -14.17 to -12.55; all grown with the fireplace): two candles at each end, and a
+ * stocking hung either side of the fire, clear of its opening.
+ */
+export function MantelThings() {
+  const k = placeScale("fireplace");
+  const turn = placeTurn("fireplace") + Math.PI / 2; // +z out into the room
+  const on = (x: number, y: number, z: number): [number, number, number] => {
+    const [px, pz] = placePoint("fireplace", x, z);
+    return [px, y * k, pz];
+  };
+  const m = useMemo(
+    () => ({
+      // (thin things: an ink line either side would leave nothing of them)
+      wax: noInk(new THREE.MeshLambertMaterial({ color: "#f1e4c8", emissive: "#ffc27a", emissiveIntensity: 0.18 })),
+      flame: new THREE.MeshBasicMaterial({ color: "#ffd98a", toneMapped: false, transparent: true, depthWrite: false }),
+      glow: new THREE.SpriteMaterial({ map: cabinTextures().glow, color: "#ffb45a", blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.4, toneMapped: false }),
+      brass: new THREE.MeshLambertMaterial({ color: "#c9a24a" }),
+    }),
+    [],
+  );
+  // by day the candles burn without a halo
+  useFrame(() => {
+    m.glow.opacity = 0.4 * (1 - daylight(getHour(), scratch));
+  });
+  const candles = [
+    { z: -14.06, h: 0.2 },
+    { z: -13.93, h: 0.13 },
+    { z: -12.79, h: 0.13 },
+    { z: -12.66, h: 0.2 },
+  ];
+  return (
+    <group>
+      {candles.map((c) => (
+        <group key={c.z} position={on(4.5, 1.0, c.z)}>
+          <mesh position={[0, 0.008, 0]} material={m.brass}>
+            <cylinderGeometry args={[0.05, 0.055, 0.016, 16]} />
+          </mesh>
+          <mesh position={[0, 0.016 + c.h / 2, 0]} material={m.wax}>
+            <cylinderGeometry args={[0.028, 0.03, c.h, 14]} />
+          </mesh>
+          <mesh position={[0, 0.045 + c.h, 0]} scale={[0.6, 1.5, 0.6]} material={m.flame}>
+            <sphereGeometry args={[0.022, 8, 8]} />
+          </mesh>
+          <sprite position={[0, 0.045 + c.h, 0.02]} scale={[0.26, 0.26, 1]} material={m.glow} />
+        </group>
+      ))}
+      {[
+        { z: -13.93, color: "#a8443c" },
+        { z: -12.8, color: "#4c6f58" },
+      ].map((s) => (
+        <group key={s.z} position={on(4.595, 0.925, s.z)} rotation-y={turn} scale={1 / HOUSE_SCALE}>
+          <Stocking color={s.color} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** The sun through the window's three panes, as it falls on the floor: slanted patches with clean edges, as a cartoon draws it. */
 function paneLightTexture() {
   const c = document.createElement("canvas");
-  c.width = 512;
-  c.height = 256;
+  c.width = 1024;
+  c.height = 512;
   const g = c.getContext("2d")!;
-  g.filter = "blur(14px)";
   g.fillStyle = "#ffffff";
-  const panes = [
-    [24, 30, 140, 196],
-    [186, 30, 140, 196],
-    [348, 30, 140, 196],
-  ];
-  for (const [x, y, w, h] of panes) {
-    g.fillRect(x, y, w, h);
+  // the far edge (under the window) is at the top; the panes lean to the left as they come toward us
+  const lean = -150;
+  for (const x of [210, 480, 750]) {
+    for (const [y0, y1] of [
+      [40, 160],
+      [190, 470],
+    ]) {
+      const at = (y: number) => x + (lean * y) / 512;
+      g.beginPath();
+      g.moveTo(at(y0), y0);
+      g.lineTo(at(y0) + 235, y0);
+      g.lineTo(at(y1) + 235, y1);
+      g.lineTo(at(y1), y1);
+      g.closePath();
+      g.fill();
+    }
   }
-  // the bar across the panes
-  g.filter = "blur(8px)";
-  g.globalCompositeOperation = "destination-out";
-  g.fillRect(0, 92, 512, 12);
+  blurCanvas(c, 2.5); // just enough to not look cut with scissors
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
 }
 
+const scratch = new THREE.Color();
 /** How much daylight comes in at an hour (0 at night), and its colour. */
 function daylight(hour: number, out: THREE.Color) {
   const s = (a: number, b: number, x: number) => {
@@ -311,66 +425,35 @@ function daylight(hour: number, out: THREE.Color) {
     return k * k * (3 - 2 * k);
   };
   const k = s(6.6, 8.2, hour) * (1 - s(16.6, 18.2, hour));
-  if (hour < 11) out.set("#ffcf98").lerp(new THREE.Color("#fff3df"), s(8, 11, hour));
-  else if (hour > 14.5) out.set("#fff3df").lerp(new THREE.Color("#ffb070"), s(14.5, 17.5, hour));
-  else out.set("#fff3df");
+  const noon = "#ffc862";
+  if (hour < 11) out.set("#ffbf80").lerp(new THREE.Color(noon), s(8, 11, hour));
+  else if (hour > 14.5) out.set(noon).lerp(new THREE.Color("#ff9d5c"), s(14.5, 17.5, hour));
+  else out.set(noon);
   return k;
 }
 
-/** The daylight through the big window: its panes laid on the floor in front of it, and a faint beam slanting down. */
-export function WindowLight({ x0, x1, top }: { x0: number; x1: number; top: number }) {
+/**
+ * The daylight through the big window: its panes laid on the floor in front of it. Painted on, not
+ * added on: a warm patch, not a glow. (There was a faint beam in the air too; it only hazed the room.)
+ */
+export function WindowLight({ x0, x1 }: { x0: number; x1: number }) {
   const tex = useMemo(paneLightTexture, []);
   const pool = useRef<THREE.MeshBasicMaterial>(null);
-  const beam = useRef<THREE.MeshBasicMaterial>(null);
   const col = useMemo(() => new THREE.Color(), []);
-  const beamTex = useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = 4;
-    c.height = 128;
-    const g = c.getContext("2d")!;
-    const gr = g.createLinearGradient(0, 0, 0, 128);
-    gr.addColorStop(0, "rgba(255,255,255,0.0)");
-    gr.addColorStop(0.15, "rgba(255,255,255,0.9)");
-    gr.addColorStop(1, "rgba(255,255,255,0.0)");
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 4, 128);
-    const t = new THREE.CanvasTexture(c);
-    return t;
-  }, []);
   useFrame(() => {
+    if (!pool.current) return;
     const k = daylight(getHour(), col);
-    if (pool.current) {
-      pool.current.color.copy(col);
-      pool.current.opacity = 0.45 * k;
-      pool.current.visible = k > 0.01;
-    }
-    if (beam.current) {
-      beam.current.color.copy(col);
-      beam.current.opacity = 0.07 * k;
-      beam.current.visible = k > 0.01;
-    }
+    pool.current.color.copy(col);
+    pool.current.opacity = 0.27 * k; // the boards show through: more, and it is a mat, not light
+    pool.current.visible = k > 0.01;
   });
-  const w = x1 - x0;
-  const mid = (x0 + x1) / 2;
-  // the pool: on the floor in front of the window seat, the sun a little to the right, so it falls
-  // toward us and a touch left
-  const poolNear = B + 0.75;
-  const poolLen = 2.0;
-  const beamTop = { y: top - 0.2, z: B + 0.02 };
-  const beamFoot = { y: 0.01, z: poolNear + poolLen * 0.75 };
-  const beamLen = Math.hypot(beamTop.y - beamFoot.y, beamFoot.z - beamTop.z);
-  const tilt = Math.atan2(beamFoot.z - beamTop.z, beamTop.y - beamFoot.y);
+  const len = 2.0;
   return (
-    <group>
-      <mesh rotation-x={-Math.PI / 2} position={[mid - 0.25, 0.012, poolNear + poolLen / 2]} renderOrder={2}>
-        <planeGeometry args={[w * 0.95, poolLen]} />
-        <meshBasicMaterial ref={pool} map={tex} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
-      </mesh>
-      <mesh position={[mid - 0.12, (beamTop.y + beamFoot.y) / 2, (beamTop.z + beamFoot.z) / 2]} rotation-x={tilt} renderOrder={2}>
-        <planeGeometry args={[w * 0.9, beamLen]} />
-        <meshBasicMaterial ref={beam} map={beamTex} transparent blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-    </group>
+    // drawn before the soft shadows under him and the furniture, so they fall on it (it washed his out)
+    <mesh rotation-x={-Math.PI / 2} position={[(x0 + x1) / 2 - 0.1, 0.004, B + 0.75 + len / 2]} renderOrder={-2} raycast={() => null}>
+      <planeGeometry args={[x1 - x0, len]} />
+      <meshBasicMaterial ref={pool} map={tex} transparent opacity={0} depthWrite={false} />
+    </mesh>
   );
 }
 
@@ -434,7 +517,8 @@ function curtainGeometry(outer: number, dir: 1 | -1, top: number, z: number) {
 
 /** Floor-length curtains either side of the big window, tied back clear of the glass, on a rod. */
 export function Curtains({ x0, x1, crown }: { x0: number; x1: number; crown: number }) {
-  const top = crown + CURTAIN.above;
+  // under the plate along the wall's top (Beams): any higher they poke through it
+  const top = Math.min(crown + CURTAIN.above, CEILING_Y - 0.22 - 0.05);
   const z = B + CURTAIN.out;
   const leftOuter = x0 + CURTAIN.lap - CURTAIN.width;
   const rightOuter = x1 - CURTAIN.lap + CURTAIN.width;
@@ -451,8 +535,11 @@ export function Curtains({ x0, x1, crown }: { x0: number; x1: number; crown: num
     }),
     [],
   );
-  const rodX0 = leftOuter - 0.08;
-  const rodX1 = rightOuter + 0.08;
+  // a short rod over each panel, not one across the arch's glass
+  const rods = [
+    [leftOuter - 0.08, leftOuter + CURTAIN.width + 0.06],
+    [rightOuter - CURTAIN.width - 0.06, rightOuter + 0.08],
+  ] as const;
   const rodZ = z + 0.03;
   // where each tie-back holds its panel: a third of the way in from the outer edge
   const tie = (outer: number, dir: 1 | -1) => outer + dir * CURTAIN.width * CURTAIN.tieK * 0.55;
@@ -465,10 +552,12 @@ export function Curtains({ x0, x1, crown }: { x0: number; x1: number; crown: num
         </group>
       ))}
       {/* the rod and its finials */}
-      <mesh position={[(rodX0 + rodX1) / 2, top, rodZ]} rotation-z={Math.PI / 2} material={mats.rod}>
-        <cylinderGeometry args={[0.018, 0.018, rodX1 - rodX0, 10]} />
-      </mesh>
-      {[rodX0, rodX1].map((x) => (
+      {rods.map(([a, b]) => (
+        <mesh key={a} position={[(a + b) / 2, top, rodZ]} rotation-z={Math.PI / 2} material={mats.rod}>
+          <cylinderGeometry args={[0.018, 0.018, b - a, 10]} />
+        </mesh>
+      ))}
+      {rods.flat().map((x) => (
         <mesh key={x} position={[x, top, rodZ]} material={mats.brass}>
           <sphereGeometry args={[0.04, 12, 8]} />
         </mesh>

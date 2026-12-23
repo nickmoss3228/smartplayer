@@ -73,7 +73,7 @@ function makeSurface(id: SurfaceId, size?: readonly [number, number]): THREE.Mat
   const [tx, ty] = tileOf(spec);
   const rx = (size ? size[0] : 1) / tx;
   const ry = (size ? size[1] : 1) / ty;
-  const tint = new THREE.Color(spec.tint ?? '#ffffff');
+  const tint = new THREE.Color(spec.tint ?? '#ffffff').multiplyScalar(spec.gain ?? 1);
 
   if (QUALITY !== 'high') {
     const m = new THREE.MeshLambertMaterial({ color: tint });

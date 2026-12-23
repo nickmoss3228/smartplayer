@@ -2,6 +2,8 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { surfaceMaterial } from './surfaceMaterials';
+import { cabinTextures } from './cabinTextures';
+import { noInk } from './toonLook';
 
 /**
  * The fridge: a rounded retro one in powder blue with chrome, a penguin's
@@ -59,23 +61,35 @@ paint.emissiveIntensity = 0.07;
 const chrome = new THREE.MeshStandardMaterial({ color: '#e3e7ec', roughness: 0.12, metalness: 0.95 });
 const dark = new THREE.MeshStandardMaterial({ color: '#33373b', roughness: 0.7 });
 const gasket = new THREE.MeshStandardMaterial({ color: '#5b6166', roughness: 0.8, side: THREE.DoubleSide });
-const white = new THREE.MeshStandardMaterial({ color: '#f6f8fa', roughness: 0.55, side: THREE.DoubleSide });
-const glass = new THREE.MeshStandardMaterial({ color: '#d6eef6', roughness: 0.05, transparent: true, opacity: 0.35, depthWrite: false });
-const ice = new THREE.MeshStandardMaterial({ color: '#cfe9f7', roughness: 0.4, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
-const binMat = new THREE.MeshStandardMaterial({ color: '#e6f3f8', roughness: 0.15, transparent: true, opacity: 0.55, depthWrite: false });
-const milk = new THREE.MeshStandardMaterial({ color: '#fdfdf8', roughness: 0.35 });
-const bottleGlass = new THREE.MeshStandardMaterial({ color: '#eaf6fa', roughness: 0.05, transparent: true, opacity: 0.3, depthWrite: false });
-const capBlue = new THREE.MeshStandardMaterial({ color: '#2b5fb0', roughness: 0.4 });
-const capRed = new THREE.MeshStandardMaterial({ color: '#c8322e', roughness: 0.4 });
-const juice = new THREE.MeshStandardMaterial({ color: '#f39a1f', roughness: 0.3 });
-const egg = new THREE.MeshStandardMaterial({ color: '#f3e6d0', roughness: 0.6 });
-const cheese = new THREE.MeshStandardMaterial({ color: '#f4c84a', roughness: 0.55 });
-const jam = new THREE.MeshStandardMaterial({ color: '#a3162a', roughness: 0.2 });
-const pink = new THREE.MeshStandardMaterial({ color: '#f4a6bd', roughness: 0.5 });
-const apple = new THREE.MeshStandardMaterial({ color: '#cf2f2a', roughness: 0.35 });
-const greenApple = new THREE.MeshStandardMaterial({ color: '#8cc43f', roughness: 0.4 });
-const carrot = new THREE.MeshStandardMaterial({ color: '#ef7d22', roughness: 0.5 });
-const leaf = new THREE.MeshStandardMaterial({ color: '#4c9a3a', roughness: 0.6 });
+/**
+ * What's inside: soft, milky colours, never paper white, and each with a little glow of its own in
+ * place of a lamp. (A real light in here shone on white shelves an arm's length away: a glare,
+ * worst on a phone at night, and adding it as the door opened froze the game for a second while
+ * every material in the room was rebuilt for one more light.) No ink lines either: round things
+ * this small they turn to scribble.
+ */
+const GLOW = 0.3;
+const food = (color: string, more: THREE.MeshStandardMaterialParameters = {}) =>
+  noInk(new THREE.MeshStandardMaterial({ color, roughness: 0.6, emissive: color, emissiveIntensity: GLOW, ...more }));
+const clear = (color: string, opacity: number, more: THREE.MeshStandardMaterialParameters = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.4, transparent: true, opacity, depthWrite: false, ...more });
+const white = food('#b9c4cb', { side: THREE.DoubleSide });
+const glass = clear('#a5c3ce', 0.3);
+const ice = clear('#a9c8d8', 0.32, { side: THREE.DoubleSide });
+const binMat = clear('#a9c0cb', 0.32);
+const milk = food('#d8d3c4');
+const bottleGlass = clear('#b5cdd6', 0.22);
+const capBlue = food('#2b5fb0');
+const capRed = food('#b8322e');
+const juice = food('#dd8b22');
+const egg = food('#d3b48e');
+const cheese = food('#dcae3e');
+const jam = food('#93182a');
+const pink = food('#d98aa2');
+const apple = food('#b8302a');
+const greenApple = food('#7ba83a');
+const carrot = food('#d6701f');
+const leaf = food('#46873a');
 
 /** A child's drawing for the door: a fish, the sea and a sun, in crayon. */
 let drawing: THREE.CanvasTexture | null = null;
@@ -355,7 +369,10 @@ const MAGNETS = [
 
 export default function Fridge({ open, still }: { open: boolean; still?: boolean }) {
   const door = useRef<THREE.Group>(null);
-  const spill = useRef<THREE.PointLight>(null);
+  const spill = useRef<THREE.MeshBasicMaterial>(null);
+  // drawn for its first moments too, behind the shut door: its materials are made ready while the
+  // room loads, not as the door first swings open
+  const warm = useRef(60);
   const lining = useRef<THREE.MeshStandardMaterial>(null);
   // what's inside is only drawn while the door is open (some hundred meshes we can't see otherwise)
   const inside = useRef<THREE.Group>(null);
@@ -380,11 +397,14 @@ export default function Fridge({ open, still }: { open: boolean; still?: boolean
     angle.current = still ? want : angle.current + (want - angle.current) * Math.min(1, dt * (open ? 3.5 : 5));
     if (door.current) door.current.rotation.y = angle.current;
     const k = Math.min(1, Math.max(0, angle.current / OPEN));
-    if (spill.current) spill.current.intensity = 2.2 * k;
-    const shown = angle.current > 0.02;
+    if (spill.current) {
+      spill.current.opacity = 0.2 * k;
+      spill.current.visible = k > 0.01;
+    }
+    const shown = angle.current > 0.02 || warm.current-- > 0;
     if (inside.current) inside.current.visible = shown;
     if (doorInside.current) doorInside.current.visible = shown;
-    if (lining.current) lining.current.emissiveIntensity = 0.08 + 0.85 * k;
+    if (lining.current) lining.current.emissiveIntensity = 0.05 + 0.27 * k;
   });
 
   return (
@@ -410,13 +430,16 @@ export default function Fridge({ open, still }: { open: boolean; still?: boolean
       <mesh position={[0, (IN_Y0 + IN_Y1) / 2, BACK + T / 2]} material={paint}>
         <boxGeometry args={[IN_W + 0.01, IN_Y1 - IN_Y0 + 0.01, T]} />
       </mesh>
-      <mesh position={[0, (IN_Y0 + IN_Y1) / 2, (IN_Z0 + FRONT) / 2]}>
-        <boxGeometry args={[IN_W - 0.004, IN_Y1 - IN_Y0 - 0.004, FRONT - IN_Z0]} />
-        <meshStandardMaterial ref={lining} color="#f4f8fb" emissive="#eaf6ff" emissiveIntensity={0.08} roughness={0.6} side={THREE.BackSide} />
+      {/* (its back stands clear of the cabinet's: in the same place, the two showed through each other in dots) */}
+      <mesh position={[0, (IN_Y0 + IN_Y1) / 2, (IN_Z0 + 0.008 + FRONT) / 2]}>
+        <boxGeometry args={[IN_W - 0.004, IN_Y1 - IN_Y0 - 0.004, FRONT - IN_Z0 - 0.008]} />
+        <meshStandardMaterial ref={lining} color="#a9bac5" emissive="#c4d8e4" emissiveIntensity={0.05} roughness={0.6} side={THREE.BackSide} />
       </mesh>
-      {/* one light at its mouth: it lights the inside, and the floor and him in front */}
-      {/* only while it is open: a light at 0 still costs every lit pixel in the room */}
-      {open && <pointLight ref={spill} position={[0, 0.85, D / 2 + 0.12]} color="#e6f4ff" intensity={0} distance={2.2} decay={2} />}
+      {/* its light on the floor in front: a painted glow, not a lamp (see GLOW) */}
+      <mesh position={[0, 0.006, D / 2 + 0.42]} rotation-x={-Math.PI / 2} renderOrder={-1} raycast={() => null}>
+        <planeGeometry args={[1.5, 1.1]} />
+        <meshBasicMaterial ref={spill} map={cabinTextures().glow} color="#cfe6f5" transparent opacity={0} blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+      </mesh>
       <group ref={inside} visible={false}>
         <Contents />
       </group>

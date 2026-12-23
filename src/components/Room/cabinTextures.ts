@@ -4,6 +4,7 @@
 // the 2D room's painting. Each is made once and shared.
 
 import * as THREE from 'three';
+import { blurCanvas } from './canvasBlur';
 
 /** A seeded random, so the textures come out the same every time. */
 function rng(seed: number) {
@@ -198,15 +199,16 @@ const OUTSIDE: Record<DayTime, { sky: [number, string][]; stars: number; sun?: {
   },
   // a clear winter day
   afternoon: {
-    sky: [[0, '#4f8fdb'], [0.5, '#8fc0f0'], [0.78, '#d8ecff'], [1, '#e8f4ff']],
+    // (a real blue where the window looks, warm at the hills: paler, it was one white glare)
+    sky: [[0, '#2f7fd6'], [0.5, '#5aa9ea'], [0.75, '#a4d5f0'], [1, '#ffedc4']],
     stars: 0,
     sun: { x: 0.2, y: 0.12, r: 26, color: '#fffbe8', glow: 'rgba(255, 252, 230, 0.6)' },
     farFir: '#3a6a5a',
     nearFir: '#24493e',
-    town: '#8e98b0',
+    town: '#7f8fb8',
     lit: 0,
-    snow: '#f6f9ff',
-    drift: 'rgba(255, 255, 255, .6)',
+    snow: '#e4ebf6',
+    drift: 'rgba(255, 238, 200, .55)',
   },
   // dusk: deep blue overhead, the last orange and red low down, the first stars
   evening: {
@@ -368,8 +370,12 @@ function glowDot() {
   const S = 128;
   const { c, g } = canvas(S, S);
   const grad = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+  // it dies away smoothly to nothing: a straight fade shows its rim as a disc
   grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.3, 'rgba(255,255,255,.45)');
+  grad.addColorStop(0.15, 'rgba(255,255,255,.7)');
+  grad.addColorStop(0.3, 'rgba(255,255,255,.42)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,.17)');
+  grad.addColorStop(0.75, 'rgba(255,255,255,.035)');
   grad.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, S, S);
@@ -402,35 +408,39 @@ function picture() {
   return texture(c, false);
 }
 
+/** The clear margin round the flame in its picture (a share of it, each side): Cabin.tsx sizes it back up. */
+export const FLAME_PAD = 0.08;
 /** One flame: a teardrop, white-yellow at the base fading to orange at the tip. */
 function flame() {
   const W = 128;
   const H = 256;
   const { c, g } = canvas(W, H);
-  const shape = () => {
-    g.beginPath();
-    g.moveTo(W / 2, 4);
-    g.bezierCurveTo(W * 0.62, H * 0.35, W * 0.98, H * 0.6, W * 0.82, H * 0.86);
-    g.bezierCurveTo(W * 0.7, H * 1.0, W * 0.3, H * 1.0, W * 0.18, H * 0.86);
-    g.bezierCurveTo(W * 0.02, H * 0.6, W * 0.38, H * 0.35, W / 2, 4);
-    g.closePath();
+  const layer = (paint: string | CanvasGradient, blur: number) => {
+    const { c: lc, g: lg } = canvas(W, H);
+    // a margin all round, so its soft edge is never cut off straight by the picture's
+    lg.translate(W * FLAME_PAD, H * FLAME_PAD);
+    lg.scale(1 - 2 * FLAME_PAD, 1 - 2 * FLAME_PAD);
+    lg.fillStyle = paint;
+    lg.beginPath();
+    lg.moveTo(W / 2, 4);
+    lg.bezierCurveTo(W * 0.62, H * 0.35, W * 0.98, H * 0.6, W * 0.82, H * 0.86);
+    lg.bezierCurveTo(W * 0.7, H * 1.0, W * 0.3, H * 1.0, W * 0.18, H * 0.86);
+    lg.bezierCurveTo(W * 0.02, H * 0.6, W * 0.38, H * 0.35, W / 2, 4);
+    lg.closePath();
+    lg.fill();
+    blurCanvas(lc, blur);
+    return lc;
   };
-  g.filter = 'blur(6px)';
   const outer = g.createLinearGradient(0, H, 0, 0);
   outer.addColorStop(0, 'rgba(255, 120, 30, .95)');
   outer.addColorStop(0.55, 'rgba(255, 90, 20, .8)');
   outer.addColorStop(1, 'rgba(200, 40, 10, 0)');
-  g.fillStyle = outer;
-  shape();
-  g.fill();
-  g.filter = 'blur(10px)';
+  g.drawImage(layer(outer, 6), 0, 0);
   const core = g.createRadialGradient(W / 2, H * 0.8, 2, W / 2, H * 0.75, H * 0.4);
   core.addColorStop(0, 'rgba(255, 250, 210, 1)');
   core.addColorStop(0.4, 'rgba(255, 210, 90, .9)');
   core.addColorStop(1, 'rgba(255, 150, 40, 0)');
-  g.fillStyle = core;
-  shape();
-  g.fill();
+  g.drawImage(layer(core, 10), 0, 0);
   return texture(c, false);
 }
 
@@ -676,7 +686,6 @@ export function cloudTexture() {
   const H = 96;
   const { c, g } = canvas(W, H);
   const r = rng(5);
-  g.filter = 'blur(5px)';
   for (let k = 0; k < 14; k++) {
     const x = 40 + r() * (W - 80);
     const y = H * 0.62 - r() * 16;
@@ -687,6 +696,7 @@ export function cloudTexture() {
     g.fillStyle = grad;
     g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
+  blurCanvas(c, 5);
   return texture(c, false);
 }
 

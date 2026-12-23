@@ -144,7 +144,27 @@ const clamp = (x: number, [a, b]: readonly [number, number]) => Math.max(a, Math
 
 /** What the buttons with no place have him do (warming up and the window are the room's: livingLayout.ts). */
 const DOINGS: Record<Exclude<RoomCommand, 'drink' | 'sit' | 'sleep' | 'warm' | 'window'>, Omit<Extract<RoomGoal, { kind: 'do' }>, 'n'>> = {
-  dance: { kind: 'do', act: { action: 'dance', face: 'excited', secs: 6 } },
+  // a little number: he finds the beat, claps along, twirls, waddles wildly, and takes his bow with a leap
+  dance: {
+    kind: 'do',
+    act: {
+      action: 'groove',
+      face: 'smiling',
+      secs: 2.6,
+      then: {
+        action: 'clap',
+        face: 'happy',
+        secs: 1.8,
+        then: {
+          action: 'groove',
+          face: 'excited',
+          secs: 1.5,
+          spin: 0.9,
+          then: { action: 'dance', face: 'crazy', secs: 3.2, then: { action: 'groove', face: 'excited', secs: 1.2, spin: 0.8, then: { action: 'cheer', face: 'happy', secs: 1.4 } } },
+        },
+      },
+    },
+  },
   music: { kind: 'do', act: { action: 'listen', face: 'smiling', secs: 9, wear: ['headphones'] } },
   stretch: { kind: 'do', act: { action: 'stretch', face: 'happy', secs: 2.2 } },
   wave: { kind: 'do', act: { action: 'wave', face: 'happy', secs: 1.8 } },
@@ -288,10 +308,19 @@ const ZONE_KEEP = 0.6;
 const HYSTERESIS = 0.3;
 /** The furthest he may be from the middle of the picture, as a share of the half-width. */
 const EDGE = 0.6;
+/**
+ * And however narrow the picture (a phone held upright), this much of him either side of his middle
+ * (his heights) stays in it: a share of so small a width cut his flipper and eye off. Sitting back
+ * in the armchair he is wider, his flippers out over its arms.
+ */
+const BODY = 0.44;
+const BODY_SEATED = 0.56;
+/** And whatever the camera's spring is doing. */
+const BODY_HARD = 0.36;
 /** Past this the camera is pulled straight to him, whatever its spring is doing (a safety net). */
 const EDGE_HARD = 0.85;
 /** The camera's spring: how stiff (1/s²); it is critically damped, so it never overshoots or wobbles. */
-const SPRING = 7;
+const SPRING = 10; // (7 before he learned to hurry)
 /**
  * At the fridge he is kept this far right of the middle (a share of the half-width): the fridge
  * stands in the right-hand corner, and the room he came from is on the left. On his way there the
@@ -306,6 +335,8 @@ const FRIDGE_KEEP = 0.35;
 const CLOSE = {
   /** How much of him the picture is tall (his heights): all of him, with room above for the hearts. */
   frame: 1.55,
+  /** And at least this wide. */
+  wide: 0.92,
   /** Where the camera is, and what it looks at, up him (his heights). */
   height: 0.75,
   lookAt: 0.6,
@@ -332,9 +363,6 @@ function CameraRig({ track, cam, start, fireX }: { track: { current: PenguinTrac
   const range = cam.x;
   const x = useRef(clamp(start.x, range));
   const vel = useRef(0);
-  const scn = useThree((s) => s.scene); // TEMP-DEBUG
-  if (import.meta.env.DEV) (window as unknown as { __scene: unknown; __THREE: unknown }).__scene = scn; // TEMP-DEBUG
-  if (import.meta.env.DEV) (window as unknown as { __THREE: unknown }).__THREE = THREE; // TEMP-DEBUG
   const last = useRef({ x: start.x, dir: 0, v: 0 });
   // the views (camera x) and the lines between their areas
   const zones = useMemo(() => {
@@ -374,25 +402,28 @@ function CameraRig({ track, cam, start, fireX }: { track: { current: PenguinTrac
     }
     // half the view's width where he stands; never let him out of it
     const half = Math.tan(((cam.vfov / 2) * Math.PI) / 180) * camera.aspect * Math.max(0.5, cam.z - t.z);
+    // the furthest he may be from the middle: a share of that, or less if he would not fit
+    const reach = (share: number) => Math.max(0, Math.min(share * half, half - (lounging ? BODY_SEATED : BODY)));
     // where his walk ends counts for the fridge framing, so the camera settles once, not twice
     const endX = t.moving && t.to ? t.to.x : t.x;
     let want = lounging ? (t.x + fireX!) / 2 : t.fridgeBound ? endX - FRIDGE_KEEP * half : views[zone.current];
-    // on his way to the fridge and still far from it: the camera rides ahead of him, the room he is
+    // on his way somewhere and still far from it: the camera rides ahead of him, the room he is
     // walking into in the picture, and keeps his pace (below) instead of trailing behind
-    const ahead = t.fridgeBound && t.moving && Math.abs(want - t.x) > ZONE_KEEP * half;
-    want = Math.max(t.x - ZONE_KEEP * half, Math.min(t.x + ZONE_KEEP * half, want));
+    const ahead = t.moving && Math.abs(want - t.x) > reach(ZONE_KEEP);
+    want = Math.max(t.x - reach(ZONE_KEEP), Math.min(t.x + reach(ZONE_KEEP), want));
     want = clamp(want, range);
     // and he is always in the picture, well clear of its edges: this comes after the slide range,
     // so it wins over it (he is the point of the app)
-    want = Math.max(t.x - EDGE * half, Math.min(t.x + EDGE * half, want));
+    want = Math.max(t.x - reach(EDGE), Math.min(t.x + reach(EDGE), want));
     // a critically damped spring to it: no snapping to his steps, no overshoot
     // (while it rides ahead of him its aim moves at his speed, so the spring is told that speed too:
     // without it, it lags a step behind and shows the floor he has already crossed)
     const pace = ahead ? last.current.v : 0;
     vel.current += ((want - x.current) * SPRING + 2 * Math.sqrt(SPRING) * (pace - vel.current)) * dt;
     x.current += vel.current * dt;
-    const lo = t.x - EDGE_HARD * half;
-    const hi = t.x + EDGE_HARD * half;
+    const hard = Math.max(0, Math.min(EDGE_HARD * half, half - BODY_HARD));
+    const lo = t.x - hard;
+    const hi = t.x + hard;
     if (x.current < lo || x.current > hi) {
       x.current = Math.max(lo, Math.min(hi, x.current));
       vel.current = 0;
@@ -416,7 +447,8 @@ function CameraRig({ track, cam, start, fireX }: { track: { current: PenguinTrac
     const a = c.facing - (CLOSE.round + (CLOSE.chugRound - CLOSE.round) * ch);
     const h = t.closeUp?.height ?? c.height;
     c.height = h;
-    const dist = (CLOSE.frame * h) / 2 / Math.tan(((camera.fov / 2) * Math.PI) / 180);
+    // all of him tall, and on a narrow picture (a phone) all of him wide too
+    const dist = (Math.max(CLOSE.frame, CLOSE.wide / camera.aspect) * h) / 2 / Math.tan(((camera.fov / 2) * Math.PI) / 180);
     closeFrom.set(t.x + Math.sin(a) * dist, (CLOSE.height + (CLOSE.chugHeight - CLOSE.height) * ch) * h, t.z + Math.cos(a) * dist);
     closeAt.set(t.x, (CLOSE.lookAt + (CLOSE.chugLookAt - CLOSE.lookAt) * ch) * h, t.z);
     lookM.lookAt(closeFrom, closeAt, UP);
@@ -465,7 +497,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   );
   const hasKitchen = L.spec.kitchen !== false;
   const pastimes = useMemo(() => {
-    const all: RoomGoal[] = [L.warm, L.window, DOINGS.stretch, DOINGS.music].map((d) => ({ ...d, n: 0 }));
+    const all: RoomGoal[] = [L.warm, L.window, DOINGS.stretch, DOINGS.music, DOINGS.dance].map((d) => ({ ...d, n: 0 }));
     // nobody warms up at a dead fire
     return { all, cold: all.filter((g) => g.kind !== 'do' || g.act.action !== 'warm') };
   }, [L]);
@@ -566,7 +598,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     setGoal((g) => {
       const n = (g?.n ?? 0) + 1;
       fireGoal.current = n;
-      return { ...L.fetchLog, n };
+      return { ...L.fetchLog, n, brisk: true };
     });
     return true;
   }, [L]);
@@ -636,7 +668,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
   const fetchTimer = useRef(0);
   const onGiftTap = useCallback(() => {
     setGift((g) => (g.state === 'waiting' ? { ...g, state: 'fetching' } : g));
-    setGoal((g) => ({ ...L.giftUnwrap, n: (g?.n ?? 0) + 1 }));
+    setGoal((g) => ({ ...L.giftUnwrap, n: (g?.n ?? 0) + 1, brisk: true }));
     // called away before he got to open it: it waits again
     window.clearTimeout(fetchTimer.current);
     fetchTimer.current = window.setTimeout(() => setGift((g) => (g.state === 'fetching' ? { ...g, state: 'waiting' } : g)), 15000);
@@ -827,14 +859,22 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       // the Fire button at a dead fire: fetch a log first
       if (c === 'warm' && fetchLog()) return;
       const seat = rooms[here].seats[0];
+      // a performance is given where it can be seen: from the back of the room (behind the log
+      // basket, at the window) he comes forward for it first
+      const at = track.current;
+      const stage = here === 'living' ? L.spec.stage : undefined;
+      const forward =
+        stage && (c === 'dance' || c === 'music' || c === 'wave') && at.z < stage.z - 0.3
+          ? { to: L.paths.settle({ x: clamp(at.x, stage.x), z: stage.z }) }
+          : {};
       setGoal((g) => {
         const n = (g?.n ?? 0) + 1;
         const fridge = rooms[here].fridge;
-        if (c === 'drink') return fridge ? { kind: 'fridge', fridge: fridge.spot, n } : g;
-        if (c === 'sit' || c === 'sleep') return seat ? { kind: 'seat', seat, n, nap: c === 'sleep' } : g;
-        if (c === 'window') return here === 'kitchen' ? { ...K_LOOK_OUT, n } : { ...L.window, n };
-        if (c === 'warm') return { ...L.warm, n };
-        return { ...DOINGS[c], n };
+        if (c === 'drink') return fridge ? { kind: 'fridge', fridge: fridge.spot, n, brisk: true } : g;
+        if (c === 'sit' || c === 'sleep') return seat ? { kind: 'seat', seat, n, nap: c === 'sleep', brisk: true } : g;
+        if (c === 'window') return here === 'kitchen' ? { ...K_LOOK_OUT, n, brisk: true } : { ...L.window, n, brisk: true };
+        if (c === 'warm') return { ...L.warm, n, brisk: true };
+        return { ...DOINGS[c], ...forward, n, brisk: true };
       });
     },
     [fetchLog, rooms, L],
@@ -854,9 +894,10 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
 
   const walkTo = useCallback(
     (to: Floor) => {
-      setGoal((g) => ({ kind: 'floor', to: rooms[roomRef.current].paths.settle(to), n: (g?.n ?? 0) + 1 }));
+      const front = roomRef.current === 'living' ? L.spec.front : undefined;
+      setGoal((g) => ({ kind: 'floor', to: rooms[roomRef.current].paths.settle(front === undefined ? to : { x: to.x, z: Math.min(to.z, front) }), n: (g?.n ?? 0) + 1, brisk: true }));
     },
-    [rooms],
+    [rooms, L],
   );
   // a tap on a piece: sit on it, open the fridge, or come and look at it
   const onPiece = useCallback(
@@ -867,11 +908,11 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       const command = roomRef.current === 'living' ? L.spec.pieceCommands?.[id] : undefined;
       if (command) return onCommand(command);
       const seat = r.seats.find((s) => s.id === id);
-      if (seat) return setGoal((g) => ({ kind: 'seat', seat, n: (g?.n ?? 0) + 1 }));
+      if (seat) return setGoal((g) => ({ kind: 'seat', seat, n: (g?.n ?? 0) + 1, brisk: true }));
       const fridge = r.fridge;
       if (fridge && id === fridge.id) {
         if (fridgeEmpty()) return note('fridgeEmpty');
-        return setGoal((g) => ({ kind: 'fridge', fridge: fridge.spot, n: (g?.n ?? 0) + 1 }));
+        return setGoal((g) => ({ kind: 'fridge', fridge: fridge.spot, n: (g?.n ?? 0) + 1, brisk: true }));
       }
       const p = r.pieces.find((q) => q.id === id);
       if (p) walkTo({ x: p.x + 0.2, z: p.z + 0.9 });
@@ -909,6 +950,11 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     [picked, here.pieces],
   );
   usePlacementKeys(placing, picked, (dx, dz, dr) => movePicked({ x: dx, z: dz, rot: dr }, true), () => setPicked(null));
+  // where he may stop on his wanderings: free of the furniture, and not right up against the picture's edge
+  const roomFree = useMemo(() => {
+    const front = room === 'living' ? L.spec.front : undefined;
+    return front === undefined ? here.paths.free : (p: Floor) => p.z <= front && here.paths.free(p);
+  }, [room, here.paths, L]);
   const walkMid = useMemo(() => {
     const w = here.walk;
     return { x: w.reduce((a, p) => a + p.x, 0) / w.length, z: w.reduce((a, p) => a + p.z, 0) / w.length };
@@ -986,7 +1032,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
             onReady={onReady ?? (() => {})}
             track={track}
             route={here.paths.route}
-            free={here.paths.free}
+            free={roomFree}
             onFridge={onFridge}
             pastimes={room === 'kitchen' ? K_PASTIMES : cold || fireState === 'dying' ? pastimes.cold : pastimes.all}
             carrying={room === 'living' && fireState === 'carrying'}
