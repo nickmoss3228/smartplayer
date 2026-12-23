@@ -7,7 +7,7 @@ import { after, before, describe, it } from "node:test";
 
 // The harness MUST be the first project import — see its header.
 import { adminToken, api, registerUser, startServer, stopServer } from "./harness.js";
-import { progress } from "../../src/db/index.js";
+import { progress, stories } from "../../src/db/index.js";
 import {
   HandoutRefusal,
   PartHandout,
@@ -110,6 +110,21 @@ describe("contract: GET /api/stories/:difficulty", () => {
     assert.deepEqual(freeCard.requiredSkus, []);
     assert.equal(paidCard.localized.title.ru, "Название");
     for (const card of body.stories) nothingExtra(PublishedStoryListItem, card);
+  });
+
+  it("names each story's parts, locked ones too, and nothing else about them", async () => {
+    // The admin API has no route for a part's track name, so set it directly.
+    await stories.mutateStory(paid.dbId, (story) => {
+      story.parts[1].title = "Track two";
+    });
+    const res = await api("GET", "/api/stories/easy");
+    assert.equal(res.status, 200);
+    const { parts } = res.body.stories.find((s) => s.storyId === paid.id);
+    assert.deepEqual(parts.map((p) => p.partNumber), [1, 2, 3]);
+    assert.deepEqual(parts[0].title, { en: "T", ru: "Т" });
+    // No intro on part 2: its own title in both languages.
+    assert.deepEqual(parts[1].title, { en: "Track two", ru: "Track two" });
+    assert.deepEqual(Object.keys(parts[2]).sort(), ["comicUrl", "partNumber", "title"]);
   });
 
   it("lists the shelf to a signed-in learner in the same shape", async () => {

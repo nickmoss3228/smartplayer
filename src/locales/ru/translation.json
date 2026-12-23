@@ -233,7 +233,12 @@
     "start": "Начать",
     "next": "Далее",
     "completed": "Пройдено",
-    "addStory": "Добавить историю"
+    "addStory": "Добавить историю",
+    "part": "Часть {{number}}",
+    "partDone": "пройдена",
+    "donePartsCount": "пройдено {{count}}",
+    "lockedRange": "Части {{from}}–{{to}} бесплатно после регистрации",
+    "lockedOne": "Часть {{from}} бесплатно после регистрации"
   },
   "levels": {
     "easy": "Лёгкий",

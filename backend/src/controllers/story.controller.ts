@@ -1500,15 +1500,17 @@ export async function getPartHandout(req: Request, res: Response) {
 export async function listPublishedStories(req: Request, res: Response) {
   try {
     const { difficulty } = req.params as { difficulty: StoryDifficulty };
-    const [rows, hidden] = await Promise.all([
+    const [rows, hidden, partCards] = await Promise.all([
       storiesRepo.listStoryJson({ difficulty, publishedOnly: true }),
       storiesRepo.hiddenStoryIds(difficulty),
+      storiesRepo.listPartCards(difficulty),
     ]);
 
     // The list is the ONE place that knows about stories the caller does not
     // own, so it carries the lock rather than letting the client infer it.
-    // No part data is exposed here (and never was), so this is presentation
-    // only — the real gate is getPublishedStory above.
+    // Of the parts it sends only names and comic pages, which a locked part
+    // shows anyway, so this is presentation only — the real gate is
+    // getPublishedStory above.
     const authenticated = Boolean(req.user);
     const catalog = await getCatalog();
     // Shelf order is the order stories were added, oldest first. It used to
@@ -1528,7 +1530,6 @@ export async function listPublishedStories(req: Request, res: Response) {
         signupWallEnabled: config.payments.signupWallEnabled,
       });
       return {
-        // Exactly the fields this roster has always carried.
         _id: story._id,
         storyId: story.storyId,
         storyName: story.storyName,
@@ -1549,6 +1550,7 @@ export async function listPublishedStories(req: Request, res: Response) {
         freeParts: access.owned ? story.totalParts : access.freeParts,
         previewSeconds: access.owned ? null : access.previewSeconds,
         requiredSkus: access.owned ? [] : catalog.skusGranting(key),
+        parts: partCards.get(story._id) ?? [],
       };
     });
     // `hidden` covers the BUILT-IN stories too, which is the point: they are

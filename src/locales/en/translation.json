@@ -229,7 +229,12 @@
     "start": "Start",
     "next": "Next",
     "completed": "Completed",
-    "addStory": "Add a story"
+    "addStory": "Add a story",
+    "part": "Part {{number}}",
+    "partDone": "done",
+    "donePartsCount": "{{count}} done",
+    "lockedRange": "Parts {{from}}–{{to}} are free after sign-up",
+    "lockedOne": "Part {{from}} is free after sign-up"
   },
   "levels": {
     "easy": "Easy",

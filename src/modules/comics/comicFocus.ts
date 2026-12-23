@@ -33,6 +33,9 @@ export interface Pixels {
 /** Width/height of the phone 2×5 tile: panels near this shape are preferred. */
 export const TILE_ASPECT = 1.4;
 
+/** An upright panel of the story card's comic page (components/Stories/comicPage.ts). */
+export const TALL_ASPECT = 0.65;
+
 /** Draw the page this wide before handing its pixels to comicPanel. */
 export const ANALYSIS_WIDTH = 512;
 
@@ -59,6 +62,10 @@ const TOP_BIAS = 0.75;
 // enough to pass over a long strip, not so much that a big panel loses to a
 // small one of the right shape.
 const SHAPE_WEIGHT = 0.75;
+// An upright crop is narrow, so a false gutter costs it more: a poster's edge
+// on the wall read as one and cut Leo's head off part 1. Chosen by eye over all
+// 30 pages of Leo, Maya and Daniel, 2026-12-23.
+const TALL = { minRun: 60, shapeWeight: 0.9 };
 // Growth stops at the white middle of a gutter, so the panel's own black
 // outline is still inside the rectangle; this much more is trimmed off.
 const INSET = 5;
@@ -83,10 +90,10 @@ function sum(s: Float64Array, w: number, x0: number, y0: number, x1: number, y1:
 
 /**
  * Marks gutter pixels: thin light lines kept only where they run at least
- * MIN_RUN px (a line that slants a pixel every few rows still counts — the
+ * minRun px (a line that slants a pixel every few rows still counts — the
  * run is measured with one pixel of sideways slack), and long black runs.
  */
-export function gutterMask(px: Pixels): Uint8Array {
+export function gutterMask(px: Pixels, minRun = MIN_RUN): Uint8Array {
   const { data, width: w, height: h } = px;
   const g = new Float64Array(w * h);
   for (let i = 0; i < w * h; i++) {
@@ -127,7 +134,7 @@ export function gutterMask(px: Pixels): Uint8Array {
         if (start < 0) start = y;
         cx = hit;
       } else {
-        if (start >= 0 && y - start >= MIN_RUN) {
+        if (start >= 0 && y - start >= minRun) {
           // Re-walk the run to mark it (the drift path is cheap to repeat).
           let mx = x;
           for (let yy = start; yy < y; yy++) {
@@ -159,7 +166,7 @@ export function gutterMask(px: Pixels): Uint8Array {
         if (start < 0) start = x;
         cy = hit;
       } else {
-        if (start >= 0 && x - start >= MIN_RUN) {
+        if (start >= 0 && x - start >= minRun) {
           let my = y;
           for (let xx = start; xx < x; xx++) {
             for (const dy of [0, -1, 1]) {
@@ -214,7 +221,9 @@ export function gutterMask(px: Pixels): Uint8Array {
  */
 export function comicPanel(px: Pixels, tileAspect = TILE_ASPECT): FocusRect | null {
   const { width: w, height: h, data } = px;
-  const mask = gutterMask(px);
+  const { minRun, shapeWeight } =
+    tileAspect < 1 ? TALL : { minRun: MIN_RUN, shapeWeight: SHAPE_WEIGHT };
+  const mask = gutterMask(px, minRun);
   let gutterPixels = 0;
   for (const m of mask) gutterPixels += m;
   if (gutterPixels < w) return null; // no panel grid to speak of
@@ -252,7 +261,7 @@ export function comicPanel(px: Pixels, tileAspect = TILE_ASPECT): FocusRect | nu
       if (sum(g2, w, x0, y0, x1, y1) / n - mean * mean < MIN_VARIANCE) continue;
       const aspect = pw / ph;
       const fit = Math.min(aspect / tileAspect, tileAspect / aspect);
-      const score = (n / (w * h)) * fit ** SHAPE_WEIGHT * (1 - TOP_BIAS * ((y0 + y1) / 2 / h));
+      const score = (n / (w * h)) * fit ** shapeWeight * (1 - TOP_BIAS * ((y0 + y1) / 2 / h));
       if (!best || score > best.score) best = { x0, y0, x1, y1, score };
     }
   }

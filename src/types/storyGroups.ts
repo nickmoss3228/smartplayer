@@ -5,11 +5,20 @@ import {
   fetchPublishedStory,
   type PublishedStoryListItem,
 } from '../services/storyServices';
+import type { StoryListPart } from '@api/story';
 import { useEntitlements } from '../context/EntitlementsContext';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
 
 export type StoryCategory = 'general' | 'news';
+
+/** One part as the shelf shows it: a name and a comic page, nothing to play. */
+export interface StoryPartCard {
+  number: number;
+  /** Empty when nobody has named the part. */
+  title: string;
+  comicUrl: string | null;
+}
 
 export interface StoryGroup {
   slug: string;           // URL-friendly name, e.g. "leo"
@@ -38,6 +47,8 @@ export interface StoryGroup {
   freeParts?: number;
   /** When locked and set: part 1 is a timed preview of this many seconds. */
   previewSeconds?: number | null;
+  /** From the shelf's list only; a story fetched on its own leaves it out. */
+  parts?: StoryPartCard[];
 }
 
 export type DifficultySlug = 'easy' | 'medium' | 'hard';
@@ -269,13 +280,20 @@ export function useStoryGroupsWithStatus(
  * without mounting a hook.
  */
 export function visibleStoryGroups(
-  stories: Parameters<typeof dbStoryToGroup>[0][],
+  stories: (Parameters<typeof dbStoryToGroup>[0] & { parts?: StoryListPart[] })[],
   difficulty: DifficultySlug,
   locale: AppLocale,
   hidden: Set<string>,
 ): StoryGroup[] {
   return stories
-    .map((s) => dbStoryToGroup(s, difficulty, locale))
+    .map((s) => ({
+      ...dbStoryToGroup(s, difficulty, locale),
+      parts: (s.parts ?? []).map((p) => ({
+        number: p.partNumber,
+        title: p.title[locale],
+        comicUrl: p.comicUrl,
+      })),
+    }))
     .filter((g) => !hidden.has(g.slug));
 }
 
