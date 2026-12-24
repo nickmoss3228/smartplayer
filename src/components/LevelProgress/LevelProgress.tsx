@@ -1,5 +1,4 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { SHOP_ENABLED } from '../../config/features';
 import { useLevelProgressPage } from './useLevelProgressPage';
 import { LevelProgressHeader } from './LevelProgressHeader';
@@ -7,25 +6,23 @@ import { LevelSegments } from './LevelSegments';
 import { LevelGrid } from './LevelGrid';
 import { CongratsModal } from '../../modules/levelprogress/congratsModule';
 import { LevelProgressSkeleton } from '../../modules/levelprogress/LevelProgressSkeleton';
-import { StoryPreviewModal } from '../../modules/storypreview/StoryPreviewModal';
 import type { LevelProgressProps } from '../../types/LevelProgress';
+import { PartPreview } from './PartPreview';
 import { SignupWallSheet } from './SignupWallSheet';
 import { PaywallModal } from '../Paywall/PaywallModal';
 import { storyKey } from '../../config/priceCatalog';
 import { useCatalog } from '../../context/CatalogContext';
 import { CastStack } from '../../modules/cast/CastStack';
 import { CastSheet } from '../../modules/cast/CastSheet';
-import { downloadPartHandout } from '../../modules/handout/downloadHandout';
-import type { HandoutLabels } from '../../modules/handout/handoutModel';
 
 const LevelProgress: React.FC<LevelProgressProps> = (props) => {
   const catalog = useCatalog();
   const {
-    difficulty, storyTitle, theme, user,
+    difficulty, storyTitle, theme,
     audioTracks, comics, completedLevels, totalLevels,
     lastListenedLevel, navigationState,
     isLoading, getLevelData, isPartLocked, getLevelHref,
-    showCongrats, previewLevel, previewData,
+    showCongrats, previewLevel, dbStory,
     handleLevelCardClick, handleStartListening,
     handleClosePreview, handleCloseCongrats,
     handleNextDifficulty,
@@ -44,43 +41,7 @@ const LevelProgress: React.FC<LevelProgressProps> = (props) => {
     handleOpenCast,
     handleCloseCast,
   } = useLevelProgressPage(props);
-  const { t, i18n } = useTranslation();
   const storySlug = props.storySlug ?? 'leo';
-
-  // The PDF carries the part's text, so it is offered only where the server
-  // will hand it out: an owned story or a free part, never the timed preview.
-  const pdfAvailable = previewLevel !== null && (storyOwned || previewLevel <= freeParts);
-  // Ear first: the text comes after the part has been heard, which means its
-  // quiz was passed. The server checks that against its own progress record
-  // (getPartHandout), so a guest, whose progress lives in this browser, is
-  // asked to sign in; a learner sees "after the quiz" until they pass it.
-  const partCompleted = previewLevel !== null && completedLevels.includes(previewLevel);
-  const canDownloadPdf = pdfAvailable && Boolean(user) && partCompleted;
-  const pdfNote = !pdfAvailable || canDownloadPdf ? undefined : user ? 'quiz' as const : 'signIn' as const;
-  const handleDownloadPdf = async () => {
-    if (previewLevel === null) return;
-    const label = (key: string) => t(`handout.${key}`);
-    const labels: HandoutLabels = {
-      site: label('site'),
-      level: t(`levelProgress.${difficulty}Title`),
-      fat: t(`levels.fat${difficulty.charAt(0).toUpperCase()}${difficulty.slice(1)}`),
-      part: label('part'),
-      grammar: label('grammar'),
-      tip: label('tip'),
-      text: label('text'),
-      vocabulary: label('vocabulary'),
-      phrasal: label('phrasal'),
-      english: label('english'),
-      russian: label('russian'),
-    };
-    await downloadPartHandout({
-      difficulty,
-      storyId: storySlug,
-      partNumber: previewLevel,
-      locale: i18n.language?.startsWith('ru') ? 'ru' : 'en',
-      labels,
-    });
-  };
 
   if (isLoading) return <LevelProgressSkeleton />;
 
@@ -144,15 +105,16 @@ const LevelProgress: React.FC<LevelProgressProps> = (props) => {
         />
       )}
 
-      <StoryPreviewModal
-        isOpen={previewLevel !== null}
-        onClose={handleClosePreview}
-        onStart={handleStartListening}
-        preview={previewData}
-        theme={theme}
-        onDownloadPdf={canDownloadPdf ? handleDownloadPdf : undefined}
-        pdfNote={pdfNote}
-      />
+      {previewLevel !== null && dbStory && (
+        <PartPreview
+          difficulty={difficulty}
+          story={dbStory}
+          part={previewLevel}
+          completed={completedLevels.includes(previewLevel)}
+          onStart={handleStartListening}
+          onClose={handleClosePreview}
+        />
+      )}
 
       {/* One gate for everyone. A guest sees the same offer and is asked to
           sign in at the moment they pick one (see PaywallModal). */}

@@ -17,7 +17,9 @@ export const CastStack: React.FC<{
   cards: CastCard[];
   accent: string;
   onOpen: (key: string | null) => void;
-}> = ({ cards, accent, onOpen }) => {
+  /** Three small faces and no words, for a story's card on the level's shelf. */
+  compact?: boolean;
+}> = ({ cards, accent, onOpen, compact = false }) => {
   const { t } = useTranslation();
   if (cards.length === 0) return null;
 
@@ -25,6 +27,25 @@ export const CastStack: React.FC<{
   const count = t('cast.count', { revealed, total: cards.length });
   const morePhone = cards.length - PHONE_FACES;
   const moreDesktop = cards.length - DESKTOP_FACES;
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpen(null)}
+        aria-label={`${t('cast.label')} · ${count}`}
+        className="flex min-h-11 flex-none items-center rounded-tile px-1 transition-opacity hover:opacity-80
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+      >
+        {cards.slice(0, PHONE_FACES).map((card, i) => (
+          <span key={card.key} className={`flex rounded-full ring-2 ring-white ${i > 0 ? '-ml-2' : ''}`}>
+            <CastAvatar card={card} accent={accent} size={34} />
+          </span>
+        ))}
+        {morePhone > 0 && <span className="ml-1.5 text-[13px] font-semibold text-dim">+{morePhone}</span>}
+      </button>
+    );
+  }
 
   return (
     <button

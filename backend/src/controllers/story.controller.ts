@@ -1551,6 +1551,7 @@ export async function listPublishedStories(req: Request, res: Response) {
         previewSeconds: access.owned ? null : access.previewSeconds,
         requiredSkus: access.owned ? [] : catalog.skusGranting(key),
         parts: partCards.get(story._id) ?? [],
+        cast: story.cast ?? [],
       };
     });
     // `hidden` covers the BUILT-IN stories too, which is the point: they are

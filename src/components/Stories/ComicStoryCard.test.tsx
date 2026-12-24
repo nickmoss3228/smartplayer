@@ -30,14 +30,17 @@ const story = (over: Partial<StoryGroup> = {}): StoryGroup => ({
 });
 const onOpenPart = vi.fn();
 const onLockedPart = vi.fn();
+const onPreviewPart = vi.fn();
 const render = (s: StoryGroup, completed: number[] = [], signupLock = false) => {
   onOpenPart.mockClear();
   onLockedPart.mockClear();
+  onPreviewPart.mockClear();
   act(() => root.render(
     <MemoryRouter>
       <ComicStoryCard
         story={s} difficulty="easy" accent="green" completed={completed} slot={{ form: 'wide', span: 4 }}
         index={0} lead signupLock={signupLock} onOpenPart={onOpenPart} onLockedPart={onLockedPart}
+        onPreviewPart={onPreviewPart} cast={<i data-cast />}
       />
     </MemoryRouter>,
   ));
@@ -71,13 +74,36 @@ describe('ComicStoryCard', () => {
     expect(container.querySelector('polygon')).toBeNull();
   });
 
+  it('opens part 1 at once, and the card first for any other panel', () => {
+    render(story());
+    click(panels()[0]);
+    expect(onOpenPart).toHaveBeenCalledWith(1);
+    click(panels()[4]);
+    expect(onPreviewPart).toHaveBeenCalledWith(5);
+    expect(onOpenPart).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes straight on from the button, without the card', () => {
+    render(story(), [1, 2]);
+    click(button()!);
+    expect(onOpenPart).toHaveBeenCalledWith(3);
+    expect(onPreviewPart).not.toHaveBeenCalled();
+  });
+
+  it('shows the characters on a long story only', () => {
+    render(story());
+    expect(container.querySelector('[data-cast]')).not.toBeNull();
+    render(story({ totalTracks: 2 }));
+    expect(container.querySelector('[data-cast]')).toBeNull();
+  });
+
   it('opens a free part and stops at a locked one', () => {
     render(story({ locked: true, freeParts: 3 }), [], true);
     click(panels()[2]);
-    expect(onOpenPart).toHaveBeenCalledWith(3);
+    expect(onPreviewPart).toHaveBeenCalledWith(3);
     click(panels()[3]);
     expect(onLockedPart).toHaveBeenCalledWith(4);
-    expect(onOpenPart).toHaveBeenCalledTimes(1);
+    expect(onPreviewPart).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('list.lockedRange(4,10)');
   });
 

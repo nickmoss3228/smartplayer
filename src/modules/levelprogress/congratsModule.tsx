@@ -12,6 +12,8 @@ interface CongratsModalProps {
   theme: Theme;
   onNextDifficulty?: () => void;
   hasNextDifficulty: boolean;
+  /** Named where the window opens among many stories (the level's shelf). */
+  storyTitle?: string;
 }
 
 export const CongratsModal: React.FC<CongratsModalProps> = ({
@@ -21,6 +23,7 @@ export const CongratsModal: React.FC<CongratsModalProps> = ({
   theme,
   onNextDifficulty,
   hasNextDifficulty,
+  storyTitle,
 }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -113,9 +116,11 @@ export const CongratsModal: React.FC<CongratsModalProps> = ({
         </h2>
 
         <p className="text-white/90 text-center text-lg mb-8 animate-fade-in-delay-2">
-          {t("congrats.allLevelsCompleted", {
-            difficulty: t(`congrats.message.${difficulty}`),
-          })}
+          {storyTitle
+            ? t("congrats.storyCompleted", { title: storyTitle })
+            : t("congrats.allLevelsCompleted", {
+                difficulty: t(`congrats.message.${difficulty}`),
+              })}
         </p>
 
         {/* Buttons */}

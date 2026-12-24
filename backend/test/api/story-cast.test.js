@@ -162,11 +162,11 @@ describe("the cast on the public story", () => {
     assert.deepEqual(guest.body.cast.map((m) => m.key), ["leo", "sam"]);
     assert.equal(guest.body.cast[1].name.en, "Sam");
 
-    // The roster stays light: no cast in the list.
+    // The list carries the same characters: the shelf draws their faces.
     const list = await api("GET", "/api/stories/easy");
     const row = list.body.stories.find((s) => s.storyId === id);
     assert.ok(row, "the published story is listed");
-    assert.equal(row.cast, undefined);
+    assert.deepEqual(row.cast, guest.body.cast);
   });
 });
 
