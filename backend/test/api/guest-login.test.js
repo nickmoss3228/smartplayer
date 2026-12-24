@@ -70,8 +70,10 @@ describe("guest login switched on", () => {
     assert.equal(res.status, 201);
     assert.ok(res.body.user.onboardedAt, "onboarding is skipped");
 
-    const row = await userRow(res.body.user.id);
-    assert.ok(row.bitAward >= 1000 && row.cream > 0 && row.iceCream > 0);
+    // As the app reads it, so a currency added to the wallet has to be given here too.
+    const wallet = await api("GET", "/api/progress/wallet", { token: res.body.token });
+    assert.equal(wallet.status, 200);
+    assert.deepEqual(wallet.body.wallet, { bitAward: 5000, cream: 1000 });
 
     const levels = (await getCatalog()).products.filter((p) => p.kind === "level").map((p) => p.sku);
     const owned = await api("GET", "/api/user/entitlements", { token: res.body.token });

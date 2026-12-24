@@ -22,9 +22,10 @@ export const GUEST_USERNAME_PREFIX = "tester-";
 
 const PRESETS = new Set(["fresh", "unlocked"]);
 
-// Enough of each currency to try every shop, churn and feeding path without
-// first spending an evening earning it.
-const UNLOCKED_WALLET = { bitAward: 5000, cream: 1000, iceCream: 300 };
+// Enough milk and cream to try every shop, churn and feeding path without first
+// spending an evening earning it. Ice cream is not kept in the wallet: it is
+// bought with the cream and eaten at once.
+const UNLOCKED_WALLET = { bitAward: 5000, cream: 1000 };
 
 export function isGuestUsername(username) {
   return typeof username === "string" && username.startsWith(GUEST_USERNAME_PREFIX);

@@ -31,7 +31,7 @@ With `GUEST_LOGIN=true` in `backend/.env.staging`, the login page shows a
 **Тестовый сервер** block with two buttons:
 
 - **Новый ученик** — a brand-new learner: onboarding, empty wallet.
-- **Всё открыто** — onboarding skipped, 5000 milk / 1000 cream / 300 ice cream,
+- **Всё открыто** — onboarding skipped, 5000 milk / 1000 cream,
   every level pack granted.
 
 Each press makes a new account named `tester-xxxxxx`, with no phone, email or
