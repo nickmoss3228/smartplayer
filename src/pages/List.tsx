@@ -1,15 +1,24 @@
 import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
-import { useStoryGroupsWithStatus, DifficultySlug, StoryGroup } from '../types/storyGroups';
+import { useAppLocale, useStoryGroupsWithStatus, DifficultySlug, StoryGroup } from '../types/storyGroups';
 import { useProgress } from '../context/ProgressContext';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { IoCloseOutline, IoSearchOutline } from 'react-icons/io5';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { IoCloseOutline, IoSearchOutline, IoSyncOutline } from 'react-icons/io5';
 import { useTranslation } from 'react-i18next';
 import { themes } from '../modules/levelprogress/themes.levelprogress';
 import { saveLastListened } from '../modules/levelprogress/levelprogress.module';
 import ComicStoryCard from '../components/Stories/ComicStoryCard';
 import { ComicShelf, ComicShelfSkeleton } from '../components/Stories/ComicShelf';
 import { LONG_STORY } from '../components/Stories/comicPage';
+import { useShelfCongrats } from '../components/Stories/useShelfCongrats';
+import { PartPreview } from '../components/LevelProgress/PartPreview';
 import { SignupWallSheet } from '../components/LevelProgress/SignupWallSheet';
+import { CastSheet } from '../modules/cast/CastSheet';
+import { CastStack } from '../modules/cast/CastStack';
+import { castCards, reachedPart } from '../modules/cast/castReveal';
+import { CongratsModal } from '../modules/levelprogress/congratsModule';
+import { getNavigationState } from '../modules/levelprogress/levelprogress.module';
+import { savePlayerFromShelf } from '../services/playerBack';
+import { fetchPublishedStory, type PublishedStory } from '../services/storyServices';
 import { useCatalog } from '../context/CatalogContext';
 import { getGuestStoryProgress } from '../services/guestProgress';
 import { useAuth } from '../context/AuthContext';
@@ -42,7 +51,8 @@ const List = () => {
   const { getStoryData, storyProgress, refreshStoryProgress, isInitialLoad } = useProgress();
   const { paywallEnabled, signupWallEnabled } = useCatalog();
   const { t } = useTranslation();
-  const { user } = useAuth();
+  const locale = useAppLocale();
+  const { user, loading: authLoading } = useAuth();
   // Back returns to the way in: the hub's levels card or the picker (the
   // «Уровни» tab). See services/shelfBack.ts. Guests have no hub.
   const [backToHub] = useState(() => HUB_ENABLED && !!user && readShelfBack() === '/home');
@@ -92,8 +102,9 @@ const List = () => {
   }, [user, loading, isInitialLoad, stories, storyProgress, diff, refreshStoryProgress]);
 
   // A guest's progress lives in this browser.
-  const completedOf = (story: StoryGroup): number[] =>
-    (user ? getStoryData(diff, story.slug) : getGuestStoryProgress(diff, story.slug)).completedParts;
+  const progressOf = (story: StoryGroup) =>
+    user ? getStoryData(diff, story.slug) : getGuestStoryProgress(diff, story.slug);
+  const completedOf = (story: StoryGroup): number[] => progressOf(story).completedParts;
 
   // One filled button on the page: the long story already under way, or the first.
   const unfinished = groupedStories
@@ -109,6 +120,84 @@ const List = () => {
     if (signupLock) setSignupOpen(true);
     else navigate(`/levels/${diff}/${story.slug}`, { state: { openPaywall: true } });
   };
+
+  /** Into the player, remembering that its back button leads here. */
+  const enterPlayer = (story: StoryGroup, part: number) => {
+    saveLastListened(diff, part);
+    savePlayerFromShelf(diff, story.slug);
+  };
+
+  // ── The card before a part ────────────────────────────────────────────
+  // It needs the whole story, which the shelf's list does not carry. Asked for
+  // as the learner reaches for a panel, so it is usually here by the press;
+  // kept per account, because the server decides what is open from who asks.
+  const fullStories = useRef(new Map<string, Promise<PublishedStory | null>>());
+  const fullStory = (slug: string) => {
+    const key = `${user?.id ?? 'guest'}:${diff}:${slug}`;
+    let request = fullStories.current.get(key);
+    if (!request) {
+      request = fetchPublishedStory(diff, slug).then((story) => {
+        // A failed request must not stick.
+        if (!story) fullStories.current.delete(key);
+        return story;
+      });
+      fullStories.current.set(key, request);
+    }
+    return request;
+  };
+  const [preview, setPreview] = useState<{ story: StoryGroup; part: number; full: PublishedStory | null } | null>(null);
+  const startPart = (story: StoryGroup, part: number) => {
+    enterPlayer(story, part);
+    navigate(`/levels/${diff}/${story.slug}/${part}`);
+  };
+  // The press being answered: a slow answer to an earlier one is dropped.
+  const pressed = useRef<object | null>(null);
+  const closePreview = () => {
+    pressed.current = null;
+    setPreview(null);
+  };
+  const openPreview = async (story: StoryGroup, part: number) => {
+    const press = {};
+    pressed.current = press;
+    setPreview({ story, part, full: null });
+    const full = await fullStory(story.slug);
+    if (pressed.current !== press) return;
+    if (full) return setPreview({ story, part, full });
+    // No card to show: the player loads the story itself and explains a failure.
+    closePreview();
+    startPart(story, part);
+  };
+  // Leaving the page while the story loads must not open the player later.
+  useEffect(() => () => { pressed.current = null; }, []);
+
+  // ── The characters ────────────────────────────────────────────────────
+  const castOf = (story: StoryGroup) => {
+    const { completedParts, currentPart } = progressOf(story);
+    const reached = reachedPart({ completedParts, currentPart, totalParts: story.totalTracks });
+    return { reached, cards: castCards(story.cast ?? [], reached, locale) };
+  };
+  const [castStory, setCastStory] = useState<StoryGroup | null>(null);
+  const openCast = castStory && castOf(castStory);
+  // Stable: the sheet moves focus whenever its onClose changes.
+  const closeCast = useCallback(() => setCastStory(null), []);
+
+  // ── Finishing a story ─────────────────────────────────────────────────
+  const progressKnown = !loading && !authLoading && !(user && isInitialLoad);
+  const congrats = useShelfCongrats(
+    diff,
+    user?.id,
+    progressKnown
+      ? stories
+          .filter((story) => !user || storyProgress[`${diff}:${story.slug}`])
+          .map((story) => ({
+            slug: story.slug,
+            finished:
+              story.totalTracks > 0 &&
+              completedOf(story).filter((part) => part <= story.totalTracks).length >= story.totalTracks,
+          }))
+      : [],
+  );
+  const { nextDifficulty } = getNavigationState(diff);
 
   const libraryCount = groupedStories.reduce((n, g) => n + g.stories.length, 0);
 
@@ -201,7 +290,17 @@ const List = () => {
                     index={index}
                     lead={story.slug === leadSlug}
                     signupLock={signupLock}
-                    onOpenPart={(part) => saveLastListened(diff, part)}
+                    cast={
+                      <CastStack
+                        compact
+                        cards={castOf(story).cards}
+                        accent={theme.accent}
+                        onOpen={() => setCastStory(story)}
+                      />
+                    }
+                    onOpenPart={(part) => enterPlayer(story, part)}
+                    onPreviewPart={(part) => void openPreview(story, part)}
+                    onNearPanel={() => void fullStory(story.slug)}
                     onLockedPart={() => openLocked(story)}
                   />
                 )}
@@ -218,6 +317,44 @@ const List = () => {
 
       </div>
 
+      {preview && !preview.full && (
+        <div
+          role="status"
+          aria-label={t('common.loading')}
+          onClick={closePreview}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 dialog-backdrop-in"
+        >
+          <IoSyncOutline className="h-8 w-8 animate-spin text-white" aria-hidden />
+        </div>
+      )}
+      {preview?.full && (
+        <PartPreview
+          difficulty={diff}
+          story={preview.full}
+          part={preview.part}
+          completed={completedOf(preview.story).includes(preview.part)}
+          onStart={() => startPart(preview.story, preview.part)}
+          onClose={closePreview}
+        />
+      )}
+      {openCast && (
+        <CastSheet
+          cards={openCast.cards}
+          reachedPart={openCast.reached}
+          focusKey={null}
+          accent={theme.accent}
+          onClose={closeCast}
+        />
+      )}
+      <CongratsModal
+        isOpen={congrats.slug !== null}
+        storyTitle={stories.find((story) => story.slug === congrats.slug)?.title}
+        onClose={congrats.close}
+        difficulty={diff}
+        theme={theme}
+        onNextDifficulty={() => nextDifficulty && navigate(`/levels/${nextDifficulty}`)}
+        hasNextDifficulty={Boolean(nextDifficulty)}
+      />
       {signupOpen && <SignupWallSheet onClose={() => setSignupOpen(false)} />}
     </div>
   );

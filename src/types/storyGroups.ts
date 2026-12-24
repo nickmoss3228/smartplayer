@@ -5,7 +5,7 @@ import {
   fetchPublishedStory,
   type PublishedStoryListItem,
 } from '../services/storyServices';
-import type { StoryListPart } from '@api/story';
+import type { CastMember, StoryListPart } from '@api/story';
 import { useEntitlements } from '../context/EntitlementsContext';
 import { useAuth } from '../context/AuthContext';
 import { useCatalog } from '../context/CatalogContext';
@@ -49,6 +49,8 @@ export interface StoryGroup {
   previewSeconds?: number | null;
   /** From the shelf's list only; a story fetched on its own leaves it out. */
   parts?: StoryPartCard[];
+  /** The characters; from the shelf's list only, like `parts`. */
+  cast?: CastMember[];
 }
 
 export type DifficultySlug = 'easy' | 'medium' | 'hard';
@@ -280,7 +282,7 @@ export function useStoryGroupsWithStatus(
  * without mounting a hook.
  */
 export function visibleStoryGroups(
-  stories: (Parameters<typeof dbStoryToGroup>[0] & { parts?: StoryListPart[] })[],
+  stories: (Parameters<typeof dbStoryToGroup>[0] & { parts?: StoryListPart[]; cast?: CastMember[] })[],
   difficulty: DifficultySlug,
   locale: AppLocale,
   hidden: Set<string>,
@@ -293,6 +295,7 @@ export function visibleStoryGroups(
         title: p.title[locale],
         comicUrl: p.comicUrl,
       })),
+      cast: s.cast ?? [],
     }))
     .filter((g) => !hidden.has(g.slug));
 }

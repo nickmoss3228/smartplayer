@@ -204,6 +204,8 @@ export const PublishedStoryListItem = z.object({
   requiredSkus: z.array(z.string()),
   /** In part order. */
   parts: z.array(StoryListPart),
+  /** The characters, in the admin's order; the same list the story itself sends. */
+  cast: z.array(CastMember),
 });
 export type PublishedStoryListItem = z.infer<typeof PublishedStoryListItem>;
 

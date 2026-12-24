@@ -112,6 +112,24 @@ describe("contract: GET /api/stories/:difficulty", () => {
     for (const card of body.stories) nothingExtra(PublishedStoryListItem, card);
   });
 
+  it("carries each story's characters, for the faces on its card", async () => {
+    const leo = {
+      key: "leo",
+      firstPart: 2,
+      name: { en: "Leo", ru: "Лео" },
+      role: { en: "Student", ru: "Студент" },
+      bio: { en: "Bio", ru: "О нём" },
+      imageUrl: null,
+    };
+    const saved = await api("PUT", `/api/admin/stories/${sample.dbId}/cast`, { token: admin, body: { cast: [leo] } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const res = await api("GET", "/api/stories/easy");
+    const body = matches(PublishedStoriesResponse, res.body);
+    const castOf = (id) => body.stories.find((s) => s.storyId === id).cast;
+    assert.deepEqual(castOf(sample.id), [leo]);
+    assert.deepEqual(castOf(free.id), []);
+  });
+
   it("names each story's parts, locked ones too, and nothing else about them", async () => {
     // The admin API has no route for a part's track name, so set it directly.
     await stories.mutateStory(paid.dbId, (story) => {

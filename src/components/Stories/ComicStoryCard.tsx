@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { IoBookOutline, IoCheckmark, IoLockClosed, IoPlay } from 'react-icons/io5';
@@ -13,8 +13,9 @@ import { LONG_STORY, comicPage, panelCover, type Panel, type Slot } from './comi
  *
  * It replaced a cover with a name on it, which gave no sign that a story has
  * ten parts inside. The count is now the shape of the card, and every panel is
- * a real link to its part, so the shelf is also the way in. The story's own
- * page (cast, previews, PDFs) is behind the title.
+ * a real link to its part, so the shelf is also the way in. Like the tiles on
+ * the story's own page, a panel past the first opens the card to read before
+ * listening; the button skips it. The story's page is behind the title.
  */
 
 type PartState = 'done' | 'next' | 'open' | 'preview' | 'locked';
@@ -32,8 +33,14 @@ interface Props {
   lead: boolean;
   /** Locked parts open with an account: say so once, under the title. */
   signupLock: boolean;
+  /** The characters' faces, drawn on a long story's card. */
+  cast?: ReactNode;
   /** A press on a part that plays, just before the link is followed. */
   onOpenPart: (part: number) => void;
+  /** A press on a panel past the first: show its card. The link is not followed. */
+  onPreviewPart: (part: number) => void;
+  /** The learner is about to press a panel; a chance to fetch its card early. */
+  onNearPanel?: () => void;
   /** A press on a part that does not. The link is not followed. */
   onLockedPart: (part: number) => void;
 }
@@ -101,7 +108,8 @@ const Badge = ({ number, state, previewSeconds }: { number: number; state: PartS
 };
 
 export const ComicStoryCard = ({
-  story, difficulty, accent, completed, slot, index, lead, signupLock, onOpenPart, onLockedPart,
+  story, difficulty, accent, completed, slot, index, lead, signupLock, cast,
+  onOpenPart, onPreviewPart, onNearPanel, onLockedPart,
 }: Props) => {
   const { t } = useTranslation();
   const { ref, near } = useNear<HTMLElement>();
@@ -129,11 +137,12 @@ export const ComicStoryCard = ({
   const cards = new Map((story.parts ?? []).map((part) => [part.number, part]));
   const titleOf = (n: number) => cards.get(n)?.title || t('list.part', { number: n });
   const hrefOf = (n: number) => `/levels/${difficulty}/${story.slug}/${n}`;
-  const press = (n: number) => (e: React.MouseEvent) => {
+  const press = (n: number, from: 'panel' | 'button') => (e: React.MouseEvent) => {
     if (!isPlainClick(e)) return;
-    if (!isLocked(n)) return onOpenPart(n);
+    if (!isLocked(n) && (from === 'button' || n === 1)) return onOpenPart(n);
     e.preventDefault();
-    onLockedPart(n);
+    if (isLocked(n)) onLockedPart(n);
+    else onPreviewPart(n);
   };
 
   const lockedParts = numbers.filter(isLocked);
@@ -161,7 +170,9 @@ export const ComicStoryCard = ({
             <Link
               key={n}
               to={hrefOf(n)}
-              onClick={press(n)}
+              onClick={press(n, 'panel')}
+              onPointerEnter={onNearPanel}
+              onFocus={onNearPanel}
               aria-label={[
                 t('list.part', { number: n }),
                 cards.get(n)?.title,
@@ -232,31 +243,39 @@ export const ComicStoryCard = ({
 
       <div className="flex flex-1 flex-col gap-3 px-3 pt-4 pb-3">
         <div className={`flex justify-between gap-3.5 ${phone ? 'flex-col' : 'flex-wrap items-center'}`}>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <h3 className={`m-0 font-extrabold tracking-tight text-balance leading-tight ${long ? 'text-[22px] md:text-2xl' : 'text-lg'}`}>
-              <Link
-                to={`/levels/${difficulty}/${story.slug}`}
-                className="-my-3 block py-3 text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
-              >
-                {story.title}
-              </Link>
-            </h3>
-            <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">
-              {t('shelf.parts', { count: total })}
-              {passed.length > 0 && <> · {t('list.donePartsCount', { count: passed.length })}</>}
-            </p>
+          <div className="flex min-w-0 items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <h3 className={`m-0 font-extrabold tracking-tight text-balance leading-tight ${long ? 'text-[22px] md:text-2xl' : 'text-lg'}`}>
+                <Link
+                  to={`/levels/${difficulty}/${story.slug}`}
+                  className="-my-3 block py-3 text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+                >
+                  {story.title}
+                </Link>
+              </h3>
+              <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim">
+                {t('shelf.parts', { count: total })}
+                {passed.length > 0 && <> · {t('list.donePartsCount', { count: passed.length })}</>}
+              </p>
+            </div>
+            {long && phone && cast}
           </div>
 
-          {long && next !== null && (
-            <Link
-              to={hrefOf(next)}
-              onClick={press(next)}
-              className={`${buttonBase} h-12 min-w-0 px-6 ${lead ? buttonTone.primary : buttonTone.secondary} ${phone ? 'w-full' : ''}`}
-            >
-              <IoPlay size={14} className="flex-none" aria-hidden="true" />
-              {/* A phone has no hover to name the panel, so its button does. */}
-              <span className="truncate">{phone ? `${buttonLabel}: ${titleOf(next)}` : buttonLabel}</span>
-            </Link>
+          {long && (
+            <div className="flex min-w-0 items-center gap-4">
+              {!phone && cast}
+              {next !== null && (
+                <Link
+                  to={hrefOf(next)}
+                  onClick={press(next, 'button')}
+                  className={`${buttonBase} h-12 min-w-0 px-6 ${lead ? buttonTone.primary : buttonTone.secondary} ${phone ? 'w-full' : ''}`}
+                >
+                  <IoPlay size={14} className="flex-none" aria-hidden="true" />
+                  {/* A phone has no hover to name the panel, so its button does. */}
+                  <span className="truncate">{phone ? `${buttonLabel}: ${titleOf(next)}` : buttonLabel}</span>
+                </Link>
+              )}
+            </div>
           )}
         </div>
 

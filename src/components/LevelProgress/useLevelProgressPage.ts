@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { useEntitlements } from '../../context/EntitlementsContext';
@@ -7,7 +6,6 @@ import { storyKey } from '../../config/priceCatalog';
 import { useCatalog } from '../../context/CatalogContext';
 import { useProgress } from '../../context/ProgressContext';
 import { useLevelProgress } from '../../hooks/useLevelProgress';
-import { usePreloadStoryAssets } from '../../hooks/usePreloadStoryAssets';
 import { markCongratsShown, shouldShowCongrats } from './congratsFlags';
 
 import {
@@ -15,7 +13,7 @@ import {
   saveLastListened,
 } from '../../modules/levelprogress/levelprogress.module';
 import { themes } from '../../modules/levelprogress/themes.levelprogress';
-import { partPreviewCard, type StoryPreview } from '../../modules/storypreview/partPreview';
+import { clearPlayerFromShelf } from '../../services/playerBack';
 import { preloadImages } from '../../services/preload';
 import { fetchPublishedStory, type PublishedStory } from '../../services/storyServices';
 import type { LevelProgressProps } from '../../types/LevelProgress';
@@ -23,13 +21,9 @@ import { useAppLocale } from '../../types/storyGroups';
 import { resolveStory, withLocalizedTitles } from '../../modules/story/resolveStory';
 import { castCards as buildCastCards, reachedPart } from '../../modules/cast/castReveal';
 
-/** Just past the preview dialog's 320ms entrance (App.css dialog-panel-in). */
-const PRELOAD_AFTER_OPEN_MS = 400;
-
 export function useLevelProgressPage(props: LevelProgressProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { t } = useTranslation();
   const locale = useAppLocale();
   const { user } = useAuth();
   const { owns } = useEntitlements();
@@ -120,7 +114,6 @@ export function useLevelProgressPage(props: LevelProgressProps) {
   } = useLevelProgress({ ...props, completedLevels, currentLevel, totalLevels });
 
   const theme = themes[difficulty] || themes.easy;
-  const { preloadAudioAssets } = usePreloadStoryAssets(audioTracks);
   // Nothing to draw until the server has answered — the same wait Player.tsx
   // makes (dbStoryLoading).
   const isLoading = progressLoading || !dbChecked;
@@ -136,6 +129,9 @@ export function useLevelProgressPage(props: LevelProgressProps) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  // A part opened from here comes back here, not to the level's shelf.
+  useEffect(clearPlayerFromShelf, []);
 
   // Warm the grid's comic pages. Keyed on the list itself rather than the
   // level: a published story's pages arrive with the database answer, after
@@ -197,27 +193,6 @@ export function useLevelProgressPage(props: LevelProgressProps) {
   const isPartLocked = (level: number): boolean =>
     !(level <= freeParts || (previewSeconds !== null && level === 1));
 
-  // ── Preview card ──────────────────────────────────────────────────────
-  /**
-   * The card for the tapped part, derived rather than stored so it follows
-   * the language switch. Built from what the admin wrote (partPreview.ts),
-   * with the grid's name and picture for the part so the card and the card
-   * that was tapped agree.
-   */
-  const previewData = useMemo<StoryPreview | null>(() => {
-    if (previewLevel === null || !dbStory) return null;
-    const part = dbStory.parts.find((p) => p.partNumber === previewLevel);
-    if (!part) return null;
-    const track = audioTracks.find((tr) => tr.id === String(previewLevel));
-    return partPreviewCard({
-      difficulty,
-      story: dbStory,
-      part: { ...part, title: part.title?.trim() || track?.title, comicUrl: track?.comicUrl ?? part.comicUrl },
-      locale,
-      t,
-    });
-  }, [previewLevel, dbStory, audioTracks, difficulty, locale, t]);
-
   // ── Cast ──────────────────────────────────────────────────────────────
   // The characters, revealed up to the part this student has reached in THIS
   // story. Recomputed from progress, so finishing a part reveals whoever
@@ -255,10 +230,6 @@ export function useLevelProgressPage(props: LevelProgressProps) {
       return;
     }
     setPreviewLevel(level);
-    // Warm the audio only once the preview dialog has finished opening: the
-    // preload creates an <audio> element per clip at once, and doing that in
-    // the click frame is what made the dialog's entrance stutter on phones.
-    window.setTimeout(() => preloadAudioAssets(level), PRELOAD_AFTER_OPEN_MS);
   };
 
   const handleStartListening = () => {
@@ -309,7 +280,7 @@ export function useLevelProgressPage(props: LevelProgressProps) {
     // modal state
     showCongrats,
     previewLevel,
-    previewData,
+    dbStory,
     // handlers
     handleLevelCardClick,
     handleStartListening,

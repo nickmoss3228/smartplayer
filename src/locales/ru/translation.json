@@ -1141,6 +1141,7 @@
     "title": "Поздравляем!",
     "message": "Все уровни в {{difficulty}} пройдены!",
     "allLevelsCompleted": "Все уровни пройдены!",
+    "storyCompleted": "История «{{title}}» пройдена целиком!",
     "browseStories": "Другие истории",
     "nextDifficulty": "Другая сложность",
     "close": "Продолжить"

@@ -1109,6 +1109,7 @@
     "title": "Congratulations!",
     "message": "You've completed all levels in {{difficulty}}!",
     "allLevelsCompleted": "All Levels Completed",
+    "storyCompleted": "You have finished “{{title}}”!",
     "browseStories": "Explore More Stories",
     "nextDifficulty": "Try Next Difficulty",
     "close": "Continue"
