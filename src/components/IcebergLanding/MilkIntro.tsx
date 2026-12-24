@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { MascotAction, MascotExpression } from '../Mascot/Mascot';
 import { useTranslation } from 'react-i18next';
 import HeroMark from './HeroMark';
 import { Actor, useNear } from './StepActor';
-import { SlowDemo, SplitDemo, ThriceDemo, thriceStepMs } from './PartDemos';
-import { SPEED_SEQUENCES } from '../Player/hooks/constants';
 
 /**
  * The top of "what to do about it": the penguin is back, now leading. In a loop
@@ -76,85 +74,5 @@ export function MilkIntro() {
         />
       </div>
     </div>
-  );
-}
-
-const GEAR = ['headphones', 'phone'] as const;
-const HEADPHONES = ['headphones'] as const;
-
-/**
- * The second card's parts, each led by the penguin, its picture beside him:
- * - split:  he uses his phone the way people do, looking at the screen (eyes open);
- * - slow:   he listens slowly, phone in hand, eyes shut;
- * - thrice: he holds his headphones and listens hard, eyes shut, three times at the
- *           app's rising speeds, then cheers.
- */
-export type PartKind = 'split' | 'slow' | 'thrice';
-
-export function PartLead({ kind }: { kind: PartKind }) {
-  const [ref, near] = useNear<HTMLDivElement>('-15% 0px');
-  return (
-    <div ref={ref} className="dv-part-lead">
-      {kind === 'thrice' ? (
-        <ThriceLead playing={near} />
-      ) : kind === 'split' ? (
-        <>
-          <Actor action="phone" wear={GEAR} className="dv-part-penguin" />
-          <SplitDemo play={near} />
-        </>
-      ) : (
-        <>
-          <Actor action="phone" wear={GEAR} speed={0.65} closedEyes className="dv-part-penguin" />
-          <SlowDemo play={near} />
-        </>
-      )}
-    </div>
-  );
-}
-
-/** The three listens' speeds, as the app plays them (player hooks/constants.ts). */
-const THRICE_SPEEDS = SPEED_SEQUENCES[3];
-/** The happy moment after the third, ms. */
-const HAPPY_MS = 2600;
-
-/** Three times in a row: slower, quicker, normal speed, one listen at a time; after the third he is happy. */
-function ThriceLead({ playing }: { playing: boolean }) {
-  const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
-  const [cheer, setCheer] = useState(0);
-  const timer = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    window.clearTimeout(timer.current);
-    if (!playing) {
-      setStep(0);
-      return;
-    }
-    timer.current = window.setTimeout(() => {
-      if (step < 3) {
-        const next = (step + 1) as 1 | 2 | 3;
-        setStep(next);
-        if (next === 3) setCheer((n) => n + 1);
-      } else {
-        setStep(0);
-      }
-    }, step < 3 ? thriceStepMs(step, THRICE_SPEEDS) : HAPPY_MS);
-    return () => window.clearTimeout(timer.current);
-  }, [playing, step]);
-
-  const done = step === 3;
-  return (
-    <>
-      <Actor
-        action={done ? 'cheer' : 'listen'}
-        expression={done ? 'happy' : 'neutral'}
-        // he nods to each listen at its own speed
-        speed={done ? 1 : THRICE_SPEEDS[step]}
-        closedEyes={!done}
-        replay={cheer}
-        wear={HEADPHONES}
-        className="dv-part-penguin"
-      />
-      <ThriceDemo step={step} speeds={THRICE_SPEEDS} />
-    </>
   );
 }

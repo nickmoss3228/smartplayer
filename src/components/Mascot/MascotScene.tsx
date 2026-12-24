@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useWebGLRecovery } from '../../hooks/useWebGLRecovery';
 import { useGLTF } from '@react-three/drei';
@@ -142,6 +142,9 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
     const meshes: THREE.Mesh[] = [];
     copy.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+      // the model carries every prop and piece of clothing: all hidden from the start, and the
+      // effects below show only what he has on, so no frame ever draws him in all of it
+      if (/^(prop|wear)_/.test(o.name)) o.visible = false;
     });
     for (const mesh of meshes) {
       const name = (mesh.material as THREE.Material).name;
@@ -261,7 +264,8 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
     }
     return { parts, pop: 0, on: false, t: 0 };
   }, [scene, toon]);
-  useEffect(() => {
+  // a layout effect, like the wardrobe's below: it runs before the next frame is drawn, a plain effect may run after it
+  useLayoutEffect(() => {
     const on = new Set(wearKey ? wearKey.split(',') : []);
     scene.traverse((o) => {
       const m = /^prop_([a-z]+)/.exec(o.name);
@@ -279,7 +283,7 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
   // a hat hides the tuft of hair it would poke through, shoes hide his bare feet
   // (the webbed toes are wider than any shoe, and skates stand him on a blade)
   const lookKey = look ? `${look.color},${look.hat},${look.shoes},${look.outfit}` : '';
-  useEffect(() => {
+  useLayoutEffect(() => {
     const [color, hat, shoes, outfit] = lookKey ? lookKey.split(',') : [];
     const on = new Set([hat, shoes, outfit].filter((id) => id && id !== 'null'));
     const shod = Boolean(shoes) && shoes !== 'null';

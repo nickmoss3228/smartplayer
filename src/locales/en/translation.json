@@ -2341,8 +2341,145 @@
     "english": "English",
     "russian": "Russian"
   },
+  "landingV": {
+    "player": {
+      "label": "The malako player: listen and try it",
+      "story": "Leo’s Adventures, part 1",
+      "title": "Leo’s Life",
+      "phrase": "phrase {{n}} of {{total}}",
+      "seek": "The story’s recording, split into phrases",
+      "comic": "The comic for part one: Leo at home, at work and with friends",
+      "failed": "The recording didn’t load. Refresh the page or open the story in the player.",
+      "sos": "Hear this phrase again, slowly",
+      "say": {
+        "idle": "Press play and hear the player take a phrase apart",
+        "slow": "Slow: you can hear every sound",
+        "mid": "A little faster: the words join into a phrase",
+        "full": "Normal speed, as in real life"
+      }
+    },
+    "quiz": {
+      "right": "Correct!"
+    },
+    "a": {
+      "voice": {
+        "them": "Narrator",
+        "you": "You"
+      }
+    },
+    "c": {
+      "more": {
+        "words": {
+          "title": "Word training",
+          "text": "You hear an English word and find the tile with its meaning. That way you remember the word by its sound, not its letters."
+        },
+        "dictation": {
+          "title": "Dictation",
+          "text": "You hear a word and write it in English. If you get stuck, there is a hint."
+        },
+        "voice": {
+          "title": "Voice recording",
+          "text": "Repeat the phrases aloud after the narrator, then hear yourself next to them."
+        },
+        "pdf": {
+          "title": "Text with a translation",
+          "text": "Pass the quiz and a PDF opens: the whole text of the part with a Russian translation beside it."
+        }
+      }
+    }
+  },
   "iceberg": {
+    "two": {
+      "berg": {
+        "grammar": "Grammar",
+        "vocab": "Vocabulary",
+        "listeningWhy": "You can't follow it by ear because:",
+        "spelling": {
+          "title": "Spelling",
+          "lines": [
+            "Unlike Russian, the *spelling* of English words doesn’t show how they sound.",
+            "2/3 of the sounds in English and Russian *don’t match*: the brain doesn’t recognise them and the tongue *distorts* them."
+          ]
+        },
+        "speed": {
+          "title": "Speed",
+          "lines": [
+            "The *speed* of English speech is 1.68 times that of Russian.",
+            "Words are short, they *merge* into one sound, and we can’t split the phrase into words."
+          ]
+        }
+      },
+      "bridge": {
+        "spelling": "The letters don’t tell you the sound, so the ear has to catch it. <b>But most of these sounds are new to it.</b>",
+        "speed": "And it gets faster still: <b>the last sound of a word sticks to the next one</b>, and whole words run together."
+      },
+      "rail": {
+        "label": "Where you are on the page",
+        "stories": "Stories",
+        "difference": "Why malako"
+      },
+      "solution": "Solution",
+      "speedFix": "<b>We take each sentence on its own, slow it down and listen to it several times.</b>",
+      "tryTitle": "Try it on two sentences",
+      "quiz": {
+        "title": "Now check yourself",
+        "text": "Listen to the question and pick the answer.",
+        "again": "Again",
+        "slower": "Slower",
+        "right": "Correct! Leo works at a local shop.",
+        "wrong": "Listen to the sentence again: the answer is in it."
+      },
+      "comic": {
+        "title": "Make sure you understand it all, with comics",
+        "text": "A picture for every part shows who, where and what’s going on, so it’s easier to follow."
+      },
+      "checks": {
+        "listen": "Listen",
+        "wordsAsk": "Which word do you hear?",
+        "wordsMiss": "Not that one. Listen again",
+        "wordsDone": "You know them all!",
+        "wordsCount": "{{n}} of {{total}} found",
+        "dictAsk": "What did you hear?",
+        "dictText": "Type the word in English",
+        "hint": "Hint"
+      },
+      "claimA": "malako is an instrument that covers both problems",
+      "claimB": "and does it for you automatically.",
+      "cast": {
+        "open": "Keep reading",
+        "fold": "Fold the comic"
+      },
+      "difference": {
+        "title": "What makes malako different",
+        "usual": "Usually",
+        "ours": "In malako",
+        "rows": [
+          {
+            "title": "You listen, you don’t read",
+            "usual": "text or subtitles run beside the sound, and the eyes do the ears’ work.",
+            "ours": "there is no English text in the player. It opens once you have finished the part by ear."
+          },
+          {
+            "title": "The speed changes by itself",
+            "usual": "you slow down, rewind and repeat by hand.",
+            "ours": "every phrase plays slowly, then faster, then at normal speed. You just listen."
+          },
+          {
+            "title": "One big story",
+            "usual": "lessons and clips have nothing to do with each other.",
+            "ours": "the stories have the same characters and a comic for every part. You want to know what happens next."
+          },
+          {
+            "title": "For people who think in Russian",
+            "usual": "words and grammar are explained, but not why speech is hard to hear.",
+            "ours": "the trainer is built around what stops Russian speakers from hearing English."
+          }
+        ]
+      }
+    },
     "hero": {
+      "markLeft": "Your audio",
+      "markRight": "trainer",
       "checks": [
         "I know the grammar",
         "I know the words"
@@ -2351,6 +2488,7 @@
       "down": "Here’s why you can’t hear it"
     },
     "berg": {
+      "listeningWhy": "You can't follow it by ear because:",
       "grammar": "Grammar",
       "vocab": "Vocabulary",
       "listening": "Listening comprehension",

@@ -45,13 +45,21 @@ interface Deep {
   title: string;
   lines: string[];
 }
-const DEEP_KEYS = ['spelling', 'speed', 'perception', 'linking'] as const;
+/** A line with its accented words, marked *so* or **so** in the locale files, in bold. */
+const accented = (line: string) => line.split(/\*{1,2}([^*]+)\*{1,2}/).map((part, i) => (i % 2 ? <b key={i} className={part.length <= 20 ? 'whitespace-nowrap' : undefined}>{part}</b> : part));
 
-/** ready=false holds the reveal back while the hero is still rising in on first open. */
-export default function Iceberg({ ready = true }: { ready?: boolean }) {
+const FOUR = ['spelling', 'speed', 'perception', 'linking'] as const;
+
+/**
+ * ready=false holds the reveal back while the hero is still rising in on first open.
+ * `keys` are the layers under the water and `base` where their texts are: the landing
+ * passes its two problems, /landing-demo keeps the four. `titles` false leaves the
+ * boxes without a heading: the accented words in the lines carry the names.
+ */
+export default function Iceberg({ ready = true, keys = FOUR, base = 'iceberg.berg', titles = true }: { ready?: boolean; keys?: readonly string[]; base?: string; titles?: boolean }) {
   const { t } = useTranslation();
   const [ref, seen] = useInView<HTMLDivElement>(0.2);
-  const deep = DEEP_KEYS.map((k) => t(`iceberg.berg.${k}`, { returnObjects: true }) as Deep);
+  const deep = keys.map((k) => t(`${base}.${k}`, { returnObjects: true }) as Deep);
 
   return (
     <div ref={ref} className={`ib-berg${seen && ready ? ' in' : ''}`}>
@@ -77,8 +85,8 @@ export default function Iceberg({ ready = true }: { ready?: boolean }) {
           <path className="ib-wave" d={WAVE} />
         </svg>
         <div className="ib-bob ib-labels">
-          <span className="ib-chip ib-top" style={{ left: '20%', top: '42%' }}>{t('iceberg.berg.grammar')}</span>
-          <span className="ib-chip ib-top ib-d1" style={{ left: '80%', top: '55%' }}>{t('iceberg.berg.vocab')}</span>
+          <span className="ib-chip ib-top" style={{ left: '20%', top: '42%' }}>{t(`${base}.grammar`)}</span>
+          <span className="ib-chip ib-top ib-d1" style={{ left: '80%', top: '55%' }}>{t(`${base}.vocab`)}</span>
         </div>
       </div>
 
@@ -118,14 +126,14 @@ export default function Iceberg({ ready = true }: { ready?: boolean }) {
         <div className="ib-bob ib-column">
           <span className="ib-chip ib-flow ib-mid ib-d2">
             <EarIcon className="ib-chip-ico" />
-            <b>{t('iceberg.berg.listening')}</b>
+            <b>{t(`${base}.listeningWhy`)}</b>
           </span>
           {deep.map((d, i) => (
-            <div key={DEEP_KEYS[i]} className="ib-step-down">
+            <div key={keys[i]} className="ib-step-down">
               <span className="ib-joint" style={{ transitionDelay: `${0.9 + i * 0.45}s` }} aria-hidden="true" />
               <span className="ib-chip ib-flow ib-deep" style={{ transitionDelay: `${1.15 + i * 0.45}s` }}>
-                <b className="ib-deep-t">{d.title}</b>
-                {d.lines.map((line) => <span key={line} className="ib-deep-l">{line}</span>)}
+                {titles && <b className="ib-deep-t">{d.title}</b>}
+                {d.lines.map((line) => <span key={line} className="ib-deep-l">{accented(line)}</span>)}
               </span>
             </div>
           ))}
