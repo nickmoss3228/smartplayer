@@ -7,12 +7,13 @@ import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
  * The way in, following the reader down the page. It shows once the hero's
  * button has scrolled away and hides again wherever it would get in the way:
  * - over the steps (`.dv-ascent`), where the reader is following the rope;
+ * - beside the button that opens the comic, which it would cover;
  * - beside the final button, so the page never shows two of them at once.
  *
  * Without IntersectionObserver it never shows: the two buttons in the page are
  * enough.
  */
-const HIDE_NEAR = ['.dv-hero-cta', '.dv-ascent', '.dv-final .ib-cta'];
+const HIDE_NEAR = ['.dv-hero-cta', '.dv-ascent', '.ib-cs-more', '.dv-final .ib-cta'];
 
 export default function StickyCta({ label }: { label: string }) {
   const [show, setShow] = useState(false);

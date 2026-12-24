@@ -50,6 +50,8 @@ interface PlayerControlsProps {
    */
   hasHelpAudio?: boolean;
   onOpenFeedback?: () => void;
+  /** Desktop: the line naming the keyboard shortcuts. Off where nothing listens for them (the landing's demo). */
+  showKeys?: boolean;
 }
 
 export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
@@ -75,6 +77,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
     canGoPrev = false,
     canGoNext = false,
     volumeControl,
+    showKeys = true,
   }) => {
     const { t } = useTranslation();
     // Desktop's mode group is named by its visible label. Called before the
@@ -402,7 +405,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
           </div>
         </div>
 
-        <p className="hidden justify-center gap-5 font-mono text-[12px] uppercase tracking-[0.1em] text-white/60 lg:flex">
+        {showKeys && <p className="hidden justify-center gap-5 font-mono text-[12px] uppercase tracking-[0.1em] text-white/60 lg:flex">
           <span>
             <kbd className={kbd}>{t("controls.keySpace")}</kbd>
             {t("controls.keyPause")}
@@ -415,7 +418,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
             <kbd className={kbd}>R</kbd>
             {t("controls.keyReplay")}
           </span>
-        </p>
+        </p>}
       </div>
     );
   },

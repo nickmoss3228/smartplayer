@@ -62,7 +62,7 @@ const piece = (p: Piece, k: number) =>
   typeof p === 'string' ? p : 'len' in p ? <b key={k} className="ib-pc-len">{p.len}</b> : <b key={k} className="ib-pc-th">{p.th}</b>;
 
 /** A ship going down bow first, bubbles rising from it. */
-function ShipSinking() {
+export function ShipSinking() {
   return (
     <svg className="ib-pc-pic" viewBox="0 0 80 64" aria-hidden="true">
       <g transform="rotate(24 40 36)">
@@ -85,7 +85,7 @@ function ShipSinking() {
  * thought cloud with three dots in front of her, over her face, rising from
  * the head in two small puffs.
  */
-function SheepThinking() {
+export function SheepThinking() {
   return (
     <svg className="ib-pc-pic" viewBox="0 0 100 80" aria-hidden="true">
       <ellipse className="ib-pc-sh-shadow" cx="56" cy="75" rx="26" ry="2.5" />

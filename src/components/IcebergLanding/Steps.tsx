@@ -1,39 +1,40 @@
-import { lazy, useEffect, useRef, useState } from 'react';
+import { lazy, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CheckIcon } from '@heroicons/react/24/outline';
 import Bubbles from './Bubbles';
 import Fish from './Fish';
 import Wave from './Wave';
 import Lazy3D from './Lazy3D';
 import AudioWords from './AudioWords';
-import { ComicShowcase } from './FeatureCarousel';
-import PhotoDeck from './PhotoDeck';
+import { ComicShowcase, useNear } from './FeatureCarousel';
+import Checks from './Checks';
+import TryPlayer from './TryPlayer';
+import { useStoryDemo } from './StoryDemo';
+import { PLAYER } from '../LandingVariants/usePhraseDemo';
+import { useInView } from './useInView';
 import Rich from './Rich';
 import { AgainActor, ListenActor } from './StepActor';
-import { MilkIntro, PartLead, type PartKind } from './MilkIntro';
+import { MilkIntro } from './MilkIntro';
 
 const MarineSnow = lazy(() => import('./three/MarineSnow'));
 
-/** The water of each point on the way up, deep to light, as in the section's gradient (for the top bar). */
-
 /**
- * What to do about it, drawn as the way up: three points, then the claim.
- * 1. load an audio vocabulary instead of a written one: the one answer that
- *    belongs to one problem, spelling;
- * 2. slowing down, atoms and repetition, together: speed, perception and
- *    linking are tangled up with each other, so they are met as one;
- * 3. making it stick: the quiz, the comics, and saying it aloud and hearing
- *    yourself.
- * Point 1 shows five hard words turning into waveforms (AudioWords); points 2
- * and 3 list their parts inside the card. No icons, no screenshots,
- * no rope (the screens may come back later; StepShot and the step captures are
- * kept for that). Scrolling down is rising: the water lightens card by card, a
- * card lights when it reaches the middle of the screen, and past the last one
- * the page breaks the surface and the claim stands in the open air.
+ * What to do about it, drawn as the way up: a solution for each of the two
+ * problems, then the claim.
+ * 1. spelling (and the sounds behind it): an audio vocabulary instead of a
+ *    written one; five hard words turn into waveforms (AudioWords);
+ * 2. speed (and the words that run together): split, slow down, repeat. The app's
+ *    own player does it to two sentences of a real story (TryPlayer) while the
+ *    three steps beside it light up as it gets to them;
+ * then the comics, and how malako checks and reinforces what was heard (Checks),
+ * all of it on the page one under another: nothing slides sideways.
+ * All four stand open on the water, without cards; the solutions are headed like
+ * the problems they answer. Scrolling down is rising: the water stays dark enough
+ * for white text down to the last of them, then lightens quickly, the page breaks
+ * the surface and the claim stands in the open air.
  */
 
-/** The second card's parts, in their order in the locale files: split, slow, three times in a row. */
-const PART_KINDS: PartKind[] = ['split', 'slow', 'thrice'];
+/** The two problems, in the iceberg's order; a solution answers the problem of the same number. */
+const PROBLEMS = ['spelling', 'speed'] as const;
 
 interface Part {
   title: string;
@@ -46,48 +47,41 @@ interface Item {
   parts?: Part[];
 }
 
+/** Both problems by name, and the green stroke that crosses them out, one after the other, as the claim comes up. */
+function Claim() {
+  const { t } = useTranslation();
+  const [ref, seen] = useInView<HTMLDivElement>(0.5);
+  return (
+    <div ref={ref} className={`ib-claim cl${seen ? ' in' : ''}`}>
+      <p className="cl-names" aria-hidden="true">
+        {PROBLEMS.map((k) => (
+          <span key={k}>
+            {t(`iceberg.two.berg.${k}.title`)}
+            <svg viewBox="0 0 200 20" preserveAspectRatio="none"><path d="M2 12 C 40 4, 78 15, 112 9 S 176 6, 198 11" /></svg>
+          </span>
+        ))}
+      </p>
+      <p className="ib-claim-text">
+        {t('iceberg.two.claimA')} <em>{t('iceberg.two.claimB')}</em>
+      </p>
+    </div>
+  );
+}
+
 export default function Steps() {
   const { t } = useTranslation();
   const items = t('iceberg.steps.items', { returnObjects: true }) as Item[];
-  /** Which problems each point answers, named as in the problems block: spelling, then the other three together. */
-  const FOR: string[][] = [['spelling'], ['speed', 'perception', 'linking']];
-  const forLabel = (i: number) => FOR[i]?.map((k, n) => {
-    const name = t(`iceberg.berg.${k}.title`);
-    return n ? name.toLowerCase() : name;
-  }).join(', ');
-  const stepRefs = [useRef<HTMLLIElement>(null), useRef<HTMLLIElement>(null)];
-  const afterRef = useRef<HTMLDivElement>(null);
-  const [lit, setLit] = useState(-1);
+  const sectionRef = useRef<HTMLElement>(null);
+  const { demo, leo } = useStoryDemo(useNear(sectionRef));
+  const { playing } = demo;
 
-  // A card lights once its top passes the middle of the screen.
-  useEffect(() => {
-    let frame = 0;
-    const measure = () => {
-      frame = 0;
-      const mid = window.innerHeight * 0.55;
-      let n = -1;
-      [...stepRefs, afterRef].forEach((ref, i) => {
-        const el = ref.current;
-        if (el && el.getBoundingClientRect().top + 30 <= mid) n = i;
-      });
-      setLit(n);
-    };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(measure); };
-    measure();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      if (frame) cancelAnimationFrame(frame);
-    };
-    // The refs are stable for the life of the page.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // What the player is doing to the phrase right now, for the three steps beside it.
+  const drilling = playing && demo.source === PLAYER;
+  const doing = [drilling, drilling && demo.rate < 1, drilling && demo.repeats > 1];
 
   return (
     <>
-      <section className="ib-sec ib-steps dv-ascent" aria-labelledby="ib-steps-title">
+      <section ref={sectionRef} className="ib-sec ib-steps dv-ascent" aria-labelledby="ib-steps-title">
         <Fish count={5} seed={3} />
         <Bubbles count={8} />
         <Lazy3D className="dv-3d"><MarineSnow density={1.2} /></Lazy3D>
@@ -103,62 +97,65 @@ export default function Steps() {
           {/* the penguin is back, leading: the iceberg becomes a glass of milk, he reaches for it */}
           <MilkIntro />
 
-          {/* the two problem groups, numbered "Problem 1" and "Problem 2" */}
-          <ol className="dv-fix-list">
-            {items.slice(0, 2).map((it, i) => (
-              <li key={i} ref={stepRefs[i]} className={`dv-fix${i <= lit ? ' lit' : ''}`}>
-                <article className="ib-card dv-fix-card">
-                  <p className="dv-fix-num">{t('iceberg.steps.problem')} #{i + 1}</p>
-                  <div className="dv-fix-body">
-                    {forLabel(i) && <p className="dv-fix-for">{forLabel(i)}</p>}
-                    <h3 className="dv-fix-title">{it.title}</h3>
-                    <p className="dv-fix-text"><Rich text={it.text} /></p>
-                    {/* the first point's picture: hard words turning into what the ear gets */}
-                    {i === 0 && (
-                      <div className="dv-fix-duo">
-                        <ListenActor className="dv-duo-penguin" />
-                        <AudioWords />
-                      </div>
-                    )}
-                    {it.parts && (
-                      <ul className="dv-fix-parts">
-                        {it.parts.map((p, k) => (
-                          <li key={k} className="dv-fix-part">
-                            <h4 className="ib-h3">{p.title}</h4>
-                            <p><Rich text={p.text} /></p>
-                            {/* the penguin leads each part, its picture beside him */}
-                            {PART_KINDS[k] && <PartLead kind={PART_KINDS[k]} />}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ol>
+          {/* a solution for each problem, headed like it: the number and the problem's name, then the solution itself */}
+          <div className="sl">
+            <section className="sl-one" aria-labelledby="sl-1">
+              <div className="sl-head">
+                <p className="sl-num">{t('iceberg.two.solution')} #1<span>{t(`iceberg.two.berg.${PROBLEMS[0]}.title`)}</span></p>
+                <h3 id="sl-1">{items[0].title}</h3>
+                <p className="sl-text"><Rich text={items[0].text} /></p>
+              </div>
+              {/* hard words turning into what the ear gets */}
+              <div className="sl-words">
+                <ListenActor className="sl-penguin" />
+                <AudioWords />
+              </div>
+            </section>
 
-          {/* the comics, right after problem 2: a picture to every part makes the sound easier to follow */}
-          <div className="dv-show">
-            <article className="ib-card dv-show-card">
-              <ComicShowcase />
-            </article>
-          </div>
+            <section className="sl-two" aria-labelledby="sl-2">
+              <div className="sl-head">
+                <p className="sl-num">{t('iceberg.two.solution')} #2<span>{t(`iceberg.two.berg.${PROBLEMS[1]}.title`)}</span></p>
+                <h3 id="sl-2">{items[1].title}</h3>
+                <p className="sl-text"><Rich text={t('iceberg.two.speedFix')} /></p>
+              </div>
+              <div className="sl-player">
+                <TryPlayer demo={demo} leo={leo} />
+              </div>
+              <ol className={`sl-steps${drilling ? ' is-live' : ''}`}>
+                {items[1].parts?.map((p, k) => (
+                  <li key={k} className={doing[k] ? 'on' : undefined}>
+                    <h4>{p.title}</h4>
+                    <p><Rich text={p.text} /></p>
+                    {k === 2 && (
+                      <span className="sl-pips" aria-hidden="true">
+                        {[0, 1, 2].map((n) => <i key={n} className={drilling && demo.repeats > 1 && n <= demo.pass ? 'on' : ''}>{n + 1}</i>)}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
 
-          {/* the last point is not a problem but what holds it all together, so it is a block of its own: everything else malako has, as a carousel */}
-          {items[2] && (
-            <div ref={afterRef} className={`dv-fix dv-fix-after${lit >= 2 ? ' lit' : ''}`}>
-              <article className="ib-card dv-fix-card dv-has-actor">
+            {/* the comics, right after solution 2: a picture to every part makes the sound easier to follow */}
+            <section className="sl-show dv-show" aria-labelledby="sl-comic">
+              <div className="sl-head">
+                <h3 id="sl-comic">{t('iceberg.two.comic.title')}</h3>
+                <p className="sl-text">{t('iceberg.two.comic.text')}</p>
+              </div>
+              <ComicShowcase alt={t('iceberg.two.comic.title')} />
+            </section>
+
+            {/* not a solution of its own but what holds both together: how malako checks what was heard and repeats it */}
+            <section className="sl-more" aria-labelledby="sl-more">
+              <div className="sl-more-head">
+                <h3 id="sl-more">{items[2].title}</h3>
+                <p className="sl-text"><Rich text={items[2].text} /></p>
                 {/* again and again: the penguin jumps, lands and jumps again */}
-                <AgainActor className="dv-fix-actor" />
-                <div className="dv-fix-body">
-                  <h3 className="dv-fix-title">{items[2].title}</h3>
-                  <p className="dv-fix-text"><Rich text={items[2].text} /></p>
-                  <PhotoDeck />
-                </div>
-              </article>
-            </div>
-          )}
+                <AgainActor className="sl-again" />
+              </div>
+              <Checks demo={demo} leo={leo} />
+            </section>
+          </div>
         </div>
       </section>
 
@@ -167,18 +164,7 @@ export default function Steps() {
       <section className="dv-air">
         <span className="dv-sun" aria-hidden="true" />
         <div className="ib-wrap">
-          <div className="ib-claim">
-            <ol className="ib-claim-dots" aria-hidden="true">
-              {items.map((_, i) => (
-                <li key={i} style={{ animationDelay: `${i * 0.18}s` }}>
-                  <CheckIcon />
-                </li>
-              ))}
-            </ol>
-            <p className="ib-claim-text">
-              {t('iceberg.steps.claimA')} <em>{t('iceberg.steps.claimB')}</em>
-            </p>
-          </div>
+          <Claim />
         </div>
       </section>
     </>

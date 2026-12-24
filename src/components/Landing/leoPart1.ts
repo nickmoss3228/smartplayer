@@ -22,6 +22,8 @@ export interface LeoPart1 {
   comicUrl: string | null;
   /** Where each phrase starts, in seconds. */
   markers: number[];
+  /** Every phrase of the part, where `markers` is cut down to the few a demo plays. */
+  allMarkers?: number[];
   /** Until the audio's metadata arrives; LandingAudio.duration() has the real one. */
   durationGuess: number;
   panelQuiz: PanelQuiz | null;
@@ -60,10 +62,12 @@ export const LandingDataContext = createContext<LandingContextValue>({
 export const useLandingData = () => useContext(LandingDataContext);
 
 /** Loads part 1 once and owns its audio for as long as the landing is mounted. */
-export function useLeoPart1Loader(): LandingData {
+/** `enabled` false waits: the landing asks for the part only once its demo is near the screen. */
+export function useLeoPart1Loader(enabled = true): LandingData {
   const [data, setData] = useState<LandingData>({ leo: null, audio: null, failed: false });
 
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     let audio: LandingAudio | null = null;
     (async () => {
@@ -113,7 +117,7 @@ export function useLeoPart1Loader(): LandingData {
       alive = false;
       audio?.dispose();
     };
-  }, []);
+  }, [enabled]);
 
   return data;
 }

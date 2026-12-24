@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRightIcon } from '@heroicons/react/24/outline';
+import { ArrowRightIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
 import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
 
 /**
@@ -15,6 +15,9 @@ import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
  * He spoils a little on purpose (the jealousy, the stolen car, the money).
  * While he talks about a group, the rest of the page dims, and the group's
  * character-sheet portraits get a green frame and a name tag.
+ *
+ * Only its start shows at first (Leo, and the top of the next group fading out)
+ * with a button that opens the rest; opened, it can be folded back.
  *
  * Layout: each group is a 6-column grid; a row is [height in units, cells] and
  * its cells' column spans add up to 6, so there are no holes. One unit is 8% of
@@ -143,6 +146,17 @@ function Narrator({ active }: { active: Key | null }) {
 export default function StoryCast() {
   const { t } = useTranslation();
   const collageRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const groups = open ? GROUPS : GROUPS.slice(0, 2);
+  /** Folds it back and puts the reader at its start, not somewhere below where it used to end. */
+  const fold = () => {
+    setOpen(false);
+    requestAnimationFrame(() => {
+      moreRef.current?.focus({ preventScroll: true });
+      collageRef.current?.scrollIntoView({ block: 'center' });
+    });
+  };
   const [active, setActive] = useState<Key | null>(null);
   // groups that have scrolled in (in state, not classList: the group's className re-renders with the highlight)
   const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
@@ -180,7 +194,7 @@ export default function StoryCast() {
       pick.disconnect();
       reveal.disconnect();
     };
-  }, []);
+  }, [open]);
 
   return (
     <section className="ib-sec ib-cast" aria-labelledby="ib-cast-title">
@@ -189,8 +203,10 @@ export default function StoryCast() {
         <h2 id="ib-cast-title" className="ib-h2">{t('iceberg.cast.title')}</h2>
 
         <div className="ib-cs-stage">
-          <div ref={collageRef} className={`ib-cs-collage${active && active !== 'bye' ? ' has-on' : ''}`}>
-            {GROUPS.map((g) => (
+          {/* phones, folded: he says hello above the comic, where he covers nothing */}
+          {!open && <div className="ib-cs-hello"><Narrator active="leo" /></div>}
+          <div ref={collageRef} className={`ib-cs-collage${open ? '' : ' is-folded'}${active && active !== 'bye' ? ' has-on' : ''}`}>
+            {groups.map((g) => (
               <div key={g.key} className={`ib-cs-group${seen.has(g.key) ? ' in' : ''}${active === g.key ? ' is-on' : ''}`} data-key={g.key}>
                 {g.rows.flatMap(([h, cells], r) =>
                   cells.map(([name, c], k) => {
@@ -209,18 +225,31 @@ export default function StoryCast() {
                 )}
               </div>
             ))}
+            {/* always in the page (hidden once opened): the sticky button watches it and steps aside */}
+            <div className={`ib-cs-more${open ? ' is-off' : ''}`}>
+              <button ref={moreRef} type="button" className="ib-cta" aria-expanded={false} onClick={() => setOpen(true)}>
+                {t('iceberg.two.cast.open')}
+                <ChevronDownIcon aria-hidden="true" />
+              </button>
+            </div>
             {/* the last frame of the page: Leo's goodbye and the way in */}
-            <div className="ib-cs-endcap" data-key="bye">
+            {open && <div className="ib-cs-endcap" data-key="bye">
               <p className="ib-cs-end-title">{t('iceberg.cast.endTitle')}</p>
               <Link to={TRY_IT_PATH} state={TRY_IT_STATE} className="ib-cta">
                 {t('iceberg.cast.cta')}
                 <ArrowRightIcon aria-hidden="true" />
               </Link>
-            </div>
+              <button type="button" className="ib-cs-fold" aria-expanded onClick={fold}>
+                <ChevronUpIcon aria-hidden="true" />
+                {t('iceberg.two.cast.fold')}
+              </button>
+            </div>}
             {/* phones: Leo docks at the bottom of the screen while the collage scrolls under him */}
-            <div className="ib-cs-dock">
-              <Narrator active={active} />
-            </div>
+            {open && (
+              <div className="ib-cs-dock">
+                <Narrator active={active} />
+              </div>
+            )}
           </div>
           {/* desktop: Leo stands beside the collage */}
           <aside className="ib-cs-rail">

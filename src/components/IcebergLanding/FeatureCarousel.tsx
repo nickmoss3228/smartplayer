@@ -175,29 +175,14 @@ export function SlideFrame({ s, alt, eager }: { s: Slide; alt: string; eager?: b
   );
 }
 
-/** One slide's text and its framed, animated screenshot. */
-function SlideBody({ s, text, count }: { s: Slide; text: Text; count?: string }) {
-  return (
-    <>
-      <div className="fc-copy">
-        {count && <p className="fc-count">{count}</p>}
-        <h4 className="fc-title">{text.title}</h4>
-        <p className="fc-text">{text.text}</p>
-      </div>
-      <SlideFrame s={s} alt={text.title} />
-    </>
-  );
-}
-
-/** The comics, on their own: the same picture as a carousel slide, without the carousel. */
-export function ComicShowcase() {
-  const textOf = useSlideText();
+/** The comics' picture on its own, panning across its panels while it is on screen. */
+export function ComicShowcase({ alt }: { alt: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const on = useOnScreen(ref);
   return (
-    <div ref={ref} className={`fc fc-solo${on ? ' fc-run' : ''}`}>
+    <div ref={ref} className={`fc-solo${on ? ' fc-run' : ''}`}>
       <div className="fc-slide is-on">
-        <SlideBody s={COMIC} text={textOf(COMIC)} />
+        <SlideFrame s={COMIC} alt={alt} />
       </div>
     </div>
   );
