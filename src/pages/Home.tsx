@@ -11,7 +11,10 @@
 // device's last-played record, and the house card makes one GET.
 
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { PHONE_TOPBAR } from '../config/features';
+import WalletChips from '../components/Navbar/WalletChips';
 import { useAuth } from '../context/AuthContext';
 import { useProfile } from '../context/ProfileContext';
 import { loadLastPlayed } from '../services/lastPlayed';
@@ -69,13 +72,25 @@ const Home = () => {
   const name = profile?.nickname?.trim();
 
   return (
-    <div className="min-h-dvh bg-room pt-20 pb-12 px-4 sm:px-8 lg:px-14">
+    <div className="min-h-dvh bg-room pt-(--page-top) pb-12 px-4 sm:px-8 lg:px-14">
       <div className="max-w-6xl mx-auto">
         <div className="mb-4 flex items-center justify-between gap-3 animate-fade-in">
           <h1 className="m-0 min-w-0 text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-ink">
             {name ? t('hub.greeting', { name }) : t('hub.greetingPlain')}
           </h1>
-          {(!guide.seen || guide.open) && <GuideButton onClick={guide.show} label={t('guide.home.again')} />}
+          <div className="flex flex-none items-center gap-2">
+            {/* the milk and the cream: on a computer they are in the navbar */}
+            {!PHONE_TOPBAR && (
+              <Link
+                to="/house"
+                aria-label={t('navbar.house')}
+                className="flex h-11 items-center gap-1 rounded-full no-underline focus-visible:outline-2 focus-visible:outline-signal lg:hidden"
+              >
+                <WalletChips variant="bare" />
+              </Link>
+            )}
+            {(!guide.seen || guide.open) && <GuideButton onClick={guide.show} label={t('guide.home.again')} />}
+          </div>
         </div>
 
         {/* The order is the student's: where was I (Continue, one dark row), then

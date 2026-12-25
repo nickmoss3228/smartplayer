@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { IoClose } from 'react-icons/io5';
 import Mascot from '../Mascot/Mascot';
 import { usePenguin } from '../../context/PenguinContext';
+import { useBackLayer } from '../../hooks/useBackNav';
 import { beatFor, placeCard, scrollFor, EDGE, SPOT_PAD, type Box } from './guideModel';
 
 export interface GuideStep {
@@ -79,6 +80,7 @@ export default function PenguinGuide({
   const nextRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackLayer(true, onClose);
 
   const step = steps[index];
   const first = index === 0;

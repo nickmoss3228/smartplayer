@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import BackHeader from "../components/ui/BackHeader";
+import { useBackMoves } from "../hooks/useBackNav";
 import { useTranslation } from "react-i18next";
-import { IoChevronBack, IoCheckmarkCircle } from "react-icons/io5";
+import { IoCheckmarkCircle } from "react-icons/io5";
 import { CURRENCIES } from "../config/currencies";
 import { useWallet } from "../context/WalletContext";
 import { useVocabAudio } from "../components/Player/hooks/useVocabAudio";
@@ -35,6 +37,7 @@ const panel = "rounded-card border border-line bg-white p-4 sm:p-6";
 const Review: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { returnTo } = useBackMoves();
   const { setWalletDirect } = useWallet();
   const { playVocabWord } = useVocabAudio("review");
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
@@ -94,29 +97,18 @@ const Review: React.FC = () => {
   const onFinish = useCallback(
     (results: ReviewResult[]) => {
       // Stopped before any answer: nothing to send.
-      if (results.length === 0) navigate("/kopilka");
+      if (results.length === 0) returnTo("/kopilka");
       else void send(results);
     },
-    [navigate, send],
+    [returnTo, send],
   );
 
   const header = (
-    <div className="mb-4 flex items-center gap-2">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        aria-label={t("kopilka.back")}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-black/5"
-      >
-        <IoChevronBack size={22} />
-      </button>
-      <h1 className="m-0 text-2xl font-extrabold text-ink">{t("review.title")}</h1>
+    <BackHeader title={t("review.title")} backLabel={t("kopilka.back")}>
       {phase.name === "session" && (!guide.seen || guide.open) && (
-        <span className="ml-auto">
-          <GuideButton onClick={guide.show} label={t("guide.review.again")} />
-        </span>
+        <GuideButton onClick={guide.show} label={t("guide.review.again")} />
       )}
-    </div>
+    </BackHeader>
   );
 
   const body = useMemo(() => {
@@ -148,9 +140,9 @@ const Review: React.FC = () => {
             <p className="m-0 mt-1.5 text-[14px] text-dim">
               {phase.tooFew ? t("review.tooFew") : when ? t("review.emptyNext", { when }) : t("review.emptyNone")}
             </p>
-            <Link to="/kopilka" className={`${buttonSecondary} mt-4 w-full sm:w-auto sm:px-8`}>
+            <button type="button" onClick={() => returnTo("/kopilka")} className={`${buttonSecondary} mt-4 w-full sm:w-auto sm:px-8`}>
               {t("review.toKopilka")}
-            </Link>
+            </button>
           </div>
         );
       }
@@ -186,9 +178,9 @@ const Review: React.FC = () => {
                   {t("review.again", { count: result.due })}
                 </button>
               )}
-              <Link to="/kopilka" className={`${buttonSecondary} w-full sm:w-auto sm:px-8`}>
+              <button type="button" onClick={() => returnTo("/kopilka")} className={`${buttonSecondary} w-full sm:w-auto sm:px-8`}>
                 {t("review.toKopilka")}
-              </Link>
+              </button>
             </div>
           </div>
         );
@@ -196,11 +188,11 @@ const Review: React.FC = () => {
       default:
         return null;
     }
-  }, [phase, t, send, navigate]);
+  }, [phase, t, send, navigate, returnTo]);
 
   return (
-    <div className="min-h-screen bg-room px-3 pb-10 pt-20 sm:px-6">
-      <div className={`mx-auto flex max-w-2xl flex-col ${phase.name === "session" ? "h-[calc(100dvh-6rem)]" : ""}`}>
+    <div className="min-h-screen bg-room px-4 pb-10 sm:px-6">
+      <div className={`mx-auto flex max-w-2xl flex-col gap-3 ${phase.name === "session" ? "h-[calc(100dvh-1rem-var(--tabbar-h))] lg:h-[calc(100dvh-3rem)]" : ""}`}>
         {header}
         {phase.name === "session" ? (
           <ReviewBoard cards={phase.cards} onPlay={playVocabWord} onFinish={onFinish} />

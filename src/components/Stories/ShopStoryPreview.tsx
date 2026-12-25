@@ -14,6 +14,7 @@ import {
   PREVIEW_SECONDS,
 } from '../../config/priceCatalog';
 import { useCatalog } from '../../context/CatalogContext';
+import { useBackLayer } from '../../hooks/useBackNav';
 
 interface Props {
   difficulty: DifficultySlug;
@@ -39,6 +40,7 @@ const WORDS_SHOWN = 6;
  */
 export const ShopStoryPreview = ({ difficulty, story, onClose }: Props) => {
   const { t } = useTranslation();
+  useBackLayer(true, onClose);
   const navigate = useNavigate();
   const { has, add } = useCart();
   const { canBuy, ownedStories } = useEntitlements();

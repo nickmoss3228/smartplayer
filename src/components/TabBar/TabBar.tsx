@@ -22,14 +22,20 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import { useBackMoves } from '../../hooks/useBackNav';
 import { useViewportLift } from '../../hooks/useViewportLift';
-import { HUB_TABS } from './hubTabs';
+import { usePenguin } from '../../context/PenguinContext';
+import PenguinPortrait from '../Penguin/PenguinPortrait';
+import { PHONE_TOPBAR } from '../../config/features';
+import { PHONE_TABS } from './hubTabs';
 
 const TabBar = () => {
   const { pathname } = useLocation();
   const { t } = useTranslation();
   const { user } = useAuth();
   const keyboard = useViewportLift();
+  const { openTab } = useBackMoves();
+  const { look } = usePenguin();
 
   useEffect(() => {
     document.documentElement.classList.add('has-tabbar');
@@ -44,13 +50,20 @@ const TabBar = () => {
       aria-hidden={keyboard || undefined}
     >
       <ul className="tabbar-glass pointer-events-auto m-0 mx-auto flex h-16 max-w-md list-none gap-0.5 rounded-full p-1.5">
-        {HUB_TABS.map((tab) => {
+        {PHONE_TABS.map((tab) => {
           const active = tab.isActive(pathname);
           const Icon = tab.icon;
           return (
-            <li key={tab.id} className="h-full min-w-0 flex-auto">
+            <li key={tab.id} className={`h-full min-w-0 ${PHONE_TOPBAR ? 'flex-auto' : 'flex-1'}`}>
               <Link
                 to={tab.to(user?.englishLevel)}
+                // Still a link (long press, a new tab), but behind a tab there is
+                // only Home for back to lead to: services/backNav.ts, openTab.
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  openTab(tab.to(user?.englishLevel));
+                }}
                 aria-current={active ? 'page' : undefined}
                 tabIndex={keyboard ? -1 : undefined}
                 className={`relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full
@@ -58,7 +71,15 @@ const TabBar = () => {
                   focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal
                   ${active ? 'tabbar-lens text-ink' : 'text-ink/60 hover:text-ink'}`}
               >
-                <Icon size={21} className={active ? 'text-signal' : undefined} />
+                {tab.portrait ? (
+                  <PenguinPortrait
+                    look={look}
+                    alt=""
+                    className={`-my-0.5 h-[25px] w-[25px] ring-2 ${active ? 'ring-signal' : 'ring-line-strong'}`}
+                  />
+                ) : (
+                  <Icon size={21} className={active ? 'text-signal' : undefined} />
+                )}
                 <span className="max-w-full truncate px-0.5">{t(tab.labelKey)}</span>
               </Link>
             </li>

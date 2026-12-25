@@ -4,7 +4,6 @@ import { HUB_TABS } from "../TabBar/hubTabs";
 import {
   IoChevronDown,
   IoGlobeOutline,
-  IoPersonCircleOutline,
   IoChatbubblesOutline,
   IoHomeOutline,
   // IoPeopleOutline,
@@ -38,7 +37,8 @@ const FlagImg = ({ lang }: { lang: string }) => (
   />
 );
 
-const Navbar = () => {
+/** `desktopOnly`: a student's phone, where the tab bar does its job (config/features.ts, PHONE_TOPBAR). */
+const Navbar = ({ desktopOnly = false }: { desktopOnly?: boolean }) => {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
   const { t, i18n } = useTranslation();
@@ -85,7 +85,7 @@ const Navbar = () => {
 
   return (
     <>
-      <nav className="fixed top-0 left-0 h-13 right-0 w-full bg-white/60 backdrop-blur-xl border-b border-gray-200 z-50">
+      <nav className={`${desktopOnly ? "hidden lg:block" : ""} fixed top-0 left-0 h-13 right-0 w-full bg-white/60 backdrop-blur-xl border-b border-gray-200 z-50`}>
         <div className="max-w-7xl mx-auto px-6 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-13">
 
@@ -194,21 +194,27 @@ const Navbar = () => {
               </Link>
               )}
 
-              <Link
-                to="/dashboard"
-                title={t("navbar.dashboard")}
-                className="cursor-pointer p-1.5 rounded-[3px] hover:bg-gray-100 transition-colors duration-200"
-              >
-                {user ? (
+              {user ? (
+                <Link
+                  to="/dashboard"
+                  title={t("navbar.dashboard")}
+                  className="cursor-pointer p-1.5 rounded-[3px] hover:bg-gray-100 transition-colors duration-200"
+                >
                   <PenguinPortrait
                     look={look}
                     alt={t("navbar.dashboard")}
                     className="w-8 h-8 ring-2 ring-gray-200"
                   />
-                ) : (
-                  <IoPersonCircleOutline className="w-7 h-7 text-gray-600 hover:text-black transition-colors" />
-                )}
-              </Link>
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  className="flex h-9 items-center rounded-tile bg-ink px-4 text-[14px] font-bold text-white no-underline transition-opacity hover:opacity-90
+                    focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+                >
+                  {t("navbar.signIn")}
+                </Link>
+              )}
 
               <div className="relative" ref={dropdownRef}>
                 <button

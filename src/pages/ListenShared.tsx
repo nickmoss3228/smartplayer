@@ -40,7 +40,7 @@ const ListenShared = () => {
     : "";
 
   return (
-    <div className="min-h-dvh flex flex-col bg-room pt-14 sm:pt-20">
+    <div className="min-h-dvh flex flex-col bg-room pt-(--navbar-h)">
       <title>{share ? `${title} · ${t("brand")}` : t("brand")}</title>
       <meta name="robots" content="noindex, nofollow" />
 

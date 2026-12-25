@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import axios from "axios";
 import { api } from "../../services/apiClient";
 import { reachGoal } from "../../lib/metrika";
+import { useBackLayer } from "../../hooks/useBackNav";
 
 interface FeedbackModalProps {
   onClose: () => void;
@@ -11,6 +12,7 @@ interface FeedbackModalProps {
 
 const FeedbackModal = ({ onClose }: FeedbackModalProps) => {
   const { t } = useTranslation();
+  useBackLayer(true, onClose);
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<

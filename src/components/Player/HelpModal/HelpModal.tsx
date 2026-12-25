@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { IoChevronBack, IoChevronForward, IoClose, IoPause, IoPlay, IoReload } from "react-icons/io5";
 import { MdSos } from "react-icons/md";
 import { TimeMarker } from "../../../types";
+import { useBackLayer } from "../../../hooks/useBackNav";
 
 interface HelpModalProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ const HelpModal: React.FC<HelpModalProps> = ({
   initialMarkerIndex,
 }) => {
   const { t } = useTranslation();
+  useBackLayer(isOpen, onClose);
   const audioRef = useRef<HTMLAudioElement>(null);
   const rafRef = useRef<number | null>(null);
   // Play the next clip once it has loaded: true on open and on Previous/Next.

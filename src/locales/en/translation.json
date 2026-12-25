@@ -19,6 +19,7 @@
   "brand": "malako",
   "navbar": {
     "dashboard": "Dashboard",
+    "signIn": "Sign in",
     "settings": "Settings",
     "language": "Language",
     "guide": "Guide",
@@ -2776,6 +2777,8 @@
     "home": "Home",
     "levels": "Levels",
     "words": "Word jar",
+    "wordsShort": "Words",
+    "profile": "Profile",
     "testing": "Tests",
     "school": "School",
     "house": "House"
@@ -3313,6 +3316,10 @@
       "submit": "Finish the test",
       "submitting": "Checking…",
       "confirm": "Finish the test and see your result? You cannot change answers afterwards.",
+      "leave": "Leave the test",
+      "leaveTitle": "Leave the test?",
+      "leaveBody": "Your answers are saved, but the clock keeps running. You can come back until it runs out.",
+      "leaveStay": "Stay",
       "confirmUnanswered_one": "You have {{count}} unanswered task. Finish the test anyway? You cannot change answers afterwards.",
       "confirmUnanswered_other": "You have {{count}} unanswered tasks. Finish the test anyway? You cannot change answers afterwards.",
       "closed": "Time is up: the test was closed.",
@@ -3685,6 +3692,7 @@
       "label": "Settings and account",
       "settings": "Settings",
       "settingsHint": "Language, player, daily goal, sounds",
+      "help": "Help",
       "account": "Account",
       "accountHint": "Name, email, password, sign out"
     },

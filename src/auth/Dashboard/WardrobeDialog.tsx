@@ -26,6 +26,7 @@ import {
 import { usePenguin } from "../../context/PenguinContext";
 import { portraitUrl } from "../../components/Penguin/portraits";
 import { useWallet } from "../../context/WalletContext";
+import { useBackLayer } from "../../hooks/useBackNav";
 
 interface WardrobeDialogProps {
   onClose: () => void;
@@ -69,6 +70,7 @@ const WardrobeDialog: React.FC<WardrobeDialogProps> = ({ onClose }) => {
   // the parent passes a fresh onClose every render; the listener must not be re-bound for it
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackLayer(true, onClose);
 
   useEffect(() => {
     closeRef.current?.focus();

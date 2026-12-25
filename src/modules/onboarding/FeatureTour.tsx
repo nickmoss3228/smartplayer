@@ -9,7 +9,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { IoBookOutline, IoChevronForward } from 'react-icons/io5';
 import { CURRENCIES } from '../../config/currencies';
-import { HUB_TABS } from '../../components/TabBar/hubTabs';
+import { PHONE_TABS } from '../../components/TabBar/hubTabs';
 import { Eyebrow, GREEN_INK, WATER } from '../../components/Guide/guideKit';
 import { FEATURES } from './tourFeatures';
 
@@ -86,7 +86,7 @@ export const FeatureTour: React.FC<{
           {t('onboarding.tour.menu')}
         </p>
         <ul className="m-0 mt-3 flex list-none flex-wrap gap-2 p-0">
-          {HUB_TABS.map(({ id, labelKey, icon: TabIcon }) => (
+          {PHONE_TABS.map(({ id, labelKey, icon: TabIcon }) => (
             <li
               key={id}
               className="inline-flex h-9 items-center gap-2 rounded-chip border border-line bg-room px-3 text-sm font-semibold text-ink"

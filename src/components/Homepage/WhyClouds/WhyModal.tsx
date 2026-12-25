@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { motionEnter, motionFast } from '../../ui/motion';
 import { IoClose } from 'react-icons/io5';
 import { useTranslation } from 'react-i18next';
+import { useBackLayer } from '../../../hooks/useBackNav';
 
 interface WhyModalProps {
   isOpen: boolean;
@@ -14,6 +15,7 @@ interface WhyModalProps {
 
 const WhyModal: React.FC<WhyModalProps> = ({ isOpen, title, onClose, children }) => {
   const { t } = useTranslation();
+  useBackLayer(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;

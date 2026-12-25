@@ -14,6 +14,7 @@
 // (the difficulty window holds every story part) on each one would stutter.
 
 import React, { useEffect, useRef } from "react";
+import { useBackLayer } from "../../hooks/useBackNav";
 
 interface SheetProps {
   onClose: () => void;
@@ -87,6 +88,7 @@ const Sheet: React.FC<SheetProps> = ({
   const backdropRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackLayer(true, onClose);
 
   useEffect(() => {
     const wrap = wrapRef.current;

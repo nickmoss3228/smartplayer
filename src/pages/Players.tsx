@@ -33,7 +33,7 @@ const Players = () => {
   const showEmpty = !showHint && searched && !loading && !error && players.length === 0;
 
   return (
-    <div className="min-h-dvh pt-16 pb-10 px-4 bg-room">
+    <div className="min-h-dvh pt-(--page-top) pb-10 px-4 bg-room">
       <div className="max-w-xl mx-auto">
         <h1 className="text-[26px] sm:text-[30px] lg:text-4xl font-extrabold tracking-[-0.03em] leading-tight text-black mb-4">
           {t("players.title")}

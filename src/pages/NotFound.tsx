@@ -30,7 +30,7 @@ const NotFound = () => {
   const shouldReduceMotion = useReducedMotion();
 
   return (
-    <div className="min-h-dvh flex flex-col bg-room pt-14 sm:pt-20">
+    <div className="min-h-dvh flex flex-col bg-room pt-(--navbar-h)">
       <title>{t('notFound.title')}</title>
       <meta name="robots" content="noindex, nofollow" />
 

@@ -27,7 +27,7 @@ const Legal = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
-      <div className="mx-auto max-w-3xl px-5 pb-20 pt-24 sm:px-8">
+      <div className="mx-auto max-w-3xl px-5 pb-20 pt-[calc(var(--page-top)+1rem)] sm:px-8">
         <Link
           to="/"
           className="text-sm text-gray-400 underline underline-offset-4 transition-colors hover:text-black"

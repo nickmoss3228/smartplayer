@@ -7,6 +7,7 @@
 import React, { lazy, Suspense, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IoClose } from "react-icons/io5";
+import { useBackLayer } from "../../hooks/useBackNav";
 
 // Its own three.js canvas: the dashboard does not pay for 3D until it opens.
 const CharacterCreator = lazy(() => import("../../modules/character/CharacterCreator"));
@@ -17,6 +18,7 @@ interface CharacterEditorDialogProps {
 
 const CharacterEditorDialog: React.FC<CharacterEditorDialogProps> = ({ onClose }) => {
   const { t } = useTranslation();
+  useBackLayer(true, onClose);
   const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { useBackMoves } from './useBackNav';
 import { DifficultyType, LevelProgressProps } from '../types/LevelProgress';
 import {
   getLevelStatus,
@@ -21,6 +22,7 @@ export const useLevelProgress = (props: LevelProgressProps) => {
   } = props;
 
   const navigate = useNavigate();
+  const { returnTo } = useBackMoves();
 
   // The part's player URL — also the href of its tile, so it can be opened in a new tab.
   const getLevelHref = (level: number): string =>
@@ -33,7 +35,7 @@ export const useLevelProgress = (props: LevelProgressProps) => {
   };
 
   const goToStoryList = (): void => {
-    navigate(`/levels/${difficulty}`);
+    returnTo(`/levels/${difficulty}`);
   };
 
   const goToDifficulty = (targetDifficulty: DifficultyType | null): void => {

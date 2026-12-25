@@ -17,13 +17,11 @@ import { CastStack } from '../modules/cast/CastStack';
 import { castCards, reachedPart } from '../modules/cast/castReveal';
 import { CongratsModal } from '../modules/levelprogress/congratsModule';
 import { getNavigationState } from '../modules/levelprogress/levelprogress.module';
-import { savePlayerFromShelf } from '../services/playerBack';
 import { fetchPublishedStory, type PublishedStory } from '../services/storyServices';
 import { useCatalog } from '../context/CatalogContext';
 import { getGuestStoryProgress } from '../services/guestProgress';
 import { useAuth } from '../context/AuthContext';
-import { HUB_ENABLED } from '../config/features';
-import { readShelfBack } from '../services/shelfBack';
+import BackHeader from '../components/ui/BackHeader';
 
 /**
  * One level's shelf, reached from the level picker: every story on the level,
@@ -53,9 +51,6 @@ const List = () => {
   const { t } = useTranslation();
   const locale = useAppLocale();
   const { user, loading: authLoading } = useAuth();
-  // Back returns to the way in: the hub's levels card or the picker (the
-  // «Уровни» tab). See services/shelfBack.ts. Guests have no hub.
-  const [backToHub] = useState(() => HUB_ENABLED && !!user && readShelfBack() === '/home');
 
   // Arrived from the end of /welcome, which opened the level the student's
   // own answer suggested — say so once, so landing here is not a mystery and
@@ -122,9 +117,8 @@ const List = () => {
   };
 
   /** Into the player, remembering that its back button leads here. */
-  const enterPlayer = (story: StoryGroup, part: number) => {
+  const enterPlayer = (part: number) => {
     saveLastListened(diff, part);
-    savePlayerFromShelf(diff, story.slug);
   };
 
   // ── The card before a part ────────────────────────────────────────────
@@ -147,7 +141,7 @@ const List = () => {
   };
   const [preview, setPreview] = useState<{ story: StoryGroup; part: number; full: PublishedStory | null } | null>(null);
   const startPart = (story: StoryGroup, part: number) => {
-    enterPlayer(story, part);
+    enterPlayer(part);
     navigate(`/levels/${diff}/${story.slug}/${part}`);
   };
   // The press being answered: a slow answer to an earlier one is dropped.
@@ -204,50 +198,16 @@ const List = () => {
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
 
-      <div className="max-w-5xl pt-20 mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between gap-2 sm:gap-4 mb-4 animate-fade-in">
-          <Link
-            // Back to the hub when the shelf was opened from it, otherwise to
-            // the level picker.
-            to={backToHub ? '/home' : '/levels'}
-            className="flex items-center cursor-pointer gap-2 text-gray-500 hover:text-gray-800 transition-colors text-sm flex-shrink-0"
-            aria-label={backToHub ? t('tabs.home') : t('levels.title')}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              className="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-          </Link>
-
-          <div className="text-center flex-1 min-w-0 px-2">
-            <div className="text-xl sm:text-2xl font-bold text-gray-800 tracking-wide">
-              {t(`list.difficultyTitle.${diff}`)}
-            </div>
-            {/* min-h, not a conditional line: the count appearing must not
-                push the shelf down a row once it resolves. */}
-            <p className="text-gray-400 text-sm mt-1 min-h-[1.25rem]">
-              {loading ? (
-                <span className="inline-block h-3 w-24 rounded-[3px] bg-gray-200 align-middle animate-pulse" />
-              ) : (
-                <>
-                  {t('list.storiesCount', { count: libraryCount })}
-                </>
-              )}
-            </p>
-          </div>
-
-          <div className="w-4 flex-shrink-0" />
-        </div>
-      </div>
-
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-16 space-y-8">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-16 space-y-8 [&>*:nth-child(2)]:mt-3">
+        <BackHeader title={t(`list.difficultyTitle.${diff}`)}>
+          <p className="m-0 flex-none text-[13px] text-dim">
+            {loading ? (
+              <span className="inline-block h-3 w-16 rounded-[3px] bg-gray-200 align-middle animate-pulse" />
+            ) : (
+              t('list.storiesCount', { count: libraryCount })
+            )}
+          </p>
+        </BackHeader>
         {pickNote && pickNoteOpen && (
           <div
             role="status"
@@ -298,7 +258,7 @@ const List = () => {
                         onOpen={() => setCastStory(story)}
                       />
                     }
-                    onOpenPart={(part) => enterPlayer(story, part)}
+                    onOpenPart={(part) => enterPlayer(part)}
                     onPreviewPart={(part) => void openPreview(story, part)}
                     onNearPanel={() => void fullStory(story.slug)}
                     onLockedPart={() => openLocked(story)}

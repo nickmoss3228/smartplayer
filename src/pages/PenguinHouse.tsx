@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useGoBack } from '../hooks/useBackNav';
 import { useTranslation } from 'react-i18next';
 import { IoArrowBack, IoChevronDown, IoClose, IoHeadsetOutline } from 'react-icons/io5';
 import { MilkIcon } from '../components/ui/MilkIcon';
@@ -50,6 +51,7 @@ function daysUntil(iso: string) {
 }
 
 const PenguinHouse = () => {
+  const goBack = useGoBack();
   const { t } = useTranslation();
   usePageTint('#140c08');
   useViewportLift();
@@ -182,13 +184,14 @@ const PenguinHouse = () => {
 
       {/* over the room's top edge: back, title, the balances */}
       <div className="pointer-events-none house-top absolute inset-x-3 z-20 flex items-center gap-2 [&>*]:pointer-events-auto">
-        <Link
-          to="/home"
+        <button
+          type="button"
+          onClick={goBack}
           aria-label={t('house.page.back')}
-          className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-white/90 text-ink no-underline shadow-sm backdrop-blur hover:bg-white"
+          className="flex h-10 w-10 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-white/90 text-ink shadow-sm backdrop-blur hover:bg-white"
         >
           <IoArrowBack size={20} aria-hidden="true" />
-        </Link>
+        </button>
         <h1 className="m-0 hidden rounded-full bg-white/90 px-4 py-2 text-[16px] font-extrabold leading-tight tracking-[-0.02em] text-ink shadow-sm backdrop-blur sm:block">
           {t('house.card.title')}
         </h1>

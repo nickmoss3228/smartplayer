@@ -4,6 +4,7 @@ import { StoryOverview, LevelStatus } from "../../types/Dashboard";
 import { overviewTitle } from "../../modules/hub/hubData";
 import { useAppLocale } from "../../types/storyGroups";
 import { getLevelStatus } from "./dashboardModule";
+import { useBackLayer } from "../../hooks/useBackNav";
 
 interface StoryProgressModalProps {
   story: StoryOverview;
@@ -18,6 +19,7 @@ const StoryProgressModal: React.FC<StoryProgressModalProps> = ({
 }) => {
   const { t } = useTranslation();
   const locale = useAppLocale();
+  useBackLayer(true, onClose);
 
   const getStatusStyle = (status: LevelStatus): string => {
     switch (status) {

@@ -5,7 +5,6 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { motionEnter, STAGGER } from '../components/ui/motion';
 import MilkGlass from '../components/Levels/MilkGlass';
 import { themes } from '../modules/levelprogress/themes.levelprogress';
-import { saveShelfBack } from '../services/shelfBack';
 import { firstPartPath, isTryIt, PLAYER_FROM_TRY_IT_STATE } from '../components/IcebergLanding/tryIt';
 import { useGuide } from '../components/PenguinGuide/useGuide';
 import GuideButton from '../components/PenguinGuide/GuideButton';
@@ -69,8 +68,6 @@ const Levels = () => {
     } catch {
       // private mode: the choice simply isn't remembered
     }
-    // The shelf this opens goes back here, not to the hub.
-    saveShelfBack('/levels');
   };
 
   const levels: Level[] = [
@@ -85,7 +82,7 @@ const Levels = () => {
     // not against the page behind it — so the ground doesn't have to carry it.
     // One screen and no scroll: the tab bar's spacer after the page (App.css,
     // --tabbar-h) is taken off the height, or the two together overflow.
-    <div className="min-h-[calc(100dvh-var(--tabbar-h))] flex flex-col bg-room pt-14 sm:pt-20">
+    <div className="min-h-[calc(100dvh-var(--tabbar-h))] flex flex-col bg-room pt-(--navbar-h)">
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-4 sm:py-10">
 
         {/* ── Header ── */}

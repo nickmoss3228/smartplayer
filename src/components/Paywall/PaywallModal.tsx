@@ -7,6 +7,7 @@ import { useCatalog } from '../../context/CatalogContext';
 import type { CatalogProduct as Product } from '../../services/catalogServices';
 import { useEntitlements } from '../../context/EntitlementsContext';
 import { useAuth } from '../../context/AuthContext';
+import { useBackLayer } from '../../hooks/useBackNav';
 import type { Theme } from '../../types/LevelProgress';
 
 interface Props {
@@ -41,6 +42,7 @@ export const PaywallModal: React.FC<Props> = ({
   const { canBuy, ownedStories } = useEntitlements();
   // Before the early return: hooks cannot be called conditionally.
   const { getProduct, priceFor } = useCatalog();
+  useBackLayer(isOpen, onClose);
 
   if (!isOpen) return null;
 

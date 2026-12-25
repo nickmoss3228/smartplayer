@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useGoBack } from '../hooks/useBackNav';
 import {
   IoChevronBack,
   IoArrowForward,
@@ -202,7 +203,7 @@ const QuestionDiagram: React.FC<{ id: WhyQuestionId }> = ({ id }) => {
 
 // ─── Main ─────────────────────────────────────────────────────────────────
 const HowToUse: React.FC = () => {
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { t } = useTranslation();
   const [active, setActive] = useState<string>('');
 
@@ -279,15 +280,15 @@ const HowToUse: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-room pt-13 text-ink">
+    <div className="min-h-screen bg-room pt-(--navbar-h) text-ink">
       {/* ═══════════════ ANCHOR BAR ═══════════════
-          Under the fixed navbar (Layout.tsx, `top-13`) at every width. On a
+          Under the fixed navbar (Layout.tsx, --navbar-h). On a
           phone it scrolls sideways rather than wrapping, so it stays one row. */}
-      <div className="sticky top-13 z-30 border-b border-line bg-room/90 backdrop-blur">
+      <div className="sticky top-(--navbar-h) z-30 border-b border-line bg-room/90 backdrop-blur">
         <div className="mx-auto flex max-w-[1180px] items-center gap-1 overflow-x-auto px-2 sm:px-6 lg:px-12">
           <button
             type="button"
-            onClick={() => navigate(-1)}
+            onClick={goBack}
             className="flex h-11 flex-none cursor-pointer items-center gap-1 px-2 text-sm font-semibold text-dim transition-colors
               hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal"
           >

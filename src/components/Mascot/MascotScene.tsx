@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useWebGLRecovery } from '../../hooks/useWebGLRecovery';
+import { viewOffset } from './mascotFrame';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -647,6 +648,14 @@ export default function MascotScene({ active, speed = 1, turn = 0, easeTurn = fa
   return (
     <Canvas
       key={recovery.generation}
+      // The canvas always fills its box. Three.js gives it a fixed size in pixels,
+      // set a frame or more after the box itself changes; while he walked back from
+      // the glass the canvas was still the bigger size, and the box cut his side and
+      // feet off in a straight line. Now a late size only softens him for a moment.
+      className="mascot-canvas"
+      // Measured without transforms: in a window that pops open at 90% he would keep
+      // that size, since a transform ending does not count as a resize.
+      resize={{ scroll: false, offsetSize: true }}
       flat
       dpr={[1, 2]}
       frameloop={active ? 'always' : 'never'}
@@ -655,9 +664,15 @@ export default function MascotScene({ active, speed = 1, turn = 0, easeTurn = fa
       camera={{ fov: 32, position: [-2.1, 1.9, 5.6], near: 0.1, far: 50 }}
       onCreated={(state) => {
         state.camera.lookAt(0, 1.15, 0);
+        const camera = state.camera as THREE.PerspectiveCamera;
+        const { aspect } = camera;
+        camera.setViewOffset(...viewOffset);
+        // setViewOffset sets the aspect too; the canvas's own is right already
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
         recovery.onCreated(state);
       }}
-      style={{ background: 'transparent' }}
+      style={{ background: 'transparent', pointerEvents: 'none' }}
     >
       <hemisphereLight args={['#e6eeff', '#9aa6c4', 1.15]} />
       <directionalLight position={[-3, 5, 5]} intensity={2.1} color="#fff6ea" />
