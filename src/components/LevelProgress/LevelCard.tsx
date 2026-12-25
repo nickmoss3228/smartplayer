@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { isPlainClick } from '../../utils/plainClick';
 import type { Theme } from '../../types/LevelProgress';
 import { useComicFocus } from '../../modules/comics/useComicFocus';
+import { imageCors } from '../../services/preload';
 
 interface Props {
   level: number;
@@ -93,6 +94,7 @@ export const LevelCard: React.FC<Props> = ({
         {/* The panel again, blurred, behind the edges the fitted panel leaves */}
         {comicSrc && focus && (
           <img
+            crossOrigin={imageCors(comicSrc)}
             src={comicSrc}
             alt=""
             aria-hidden
@@ -106,6 +108,7 @@ export const LevelCard: React.FC<Props> = ({
         {/* Artwork */}
         {comicSrc ? (
           <img
+            crossOrigin={imageCors(comicSrc)}
             src={comicSrc}
             alt={trackTitle}
             draggable={false}

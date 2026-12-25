@@ -16,6 +16,7 @@ import {
 } from "../services/entitlementServices";
 import { storyKey } from "../config/priceCatalog";
 import { useCatalog } from "./CatalogContext";
+import { clearStoryCache } from "../services/storyServices";
 
 interface EntitlementsContextValue extends Entitlements {
   entitlementsLoading: boolean;
@@ -91,6 +92,12 @@ export const EntitlementsProvider: React.FC<{ children: React.ReactNode }> = ({
     load();
   }, [load]);
 
+  // What the account owns changed, so what the server unlocks did too.
+  const refreshEntitlements = useCallback(async () => {
+    clearStoryCache();
+    await load();
+  }, [load]);
+
   const ownedSet = useMemo(() => new Set(data.ownedStories), [data.ownedStories]);
   const purchasableSet = useMemo(
     () => new Set(data.purchasableSkus),
@@ -110,9 +117,9 @@ export const EntitlementsProvider: React.FC<{ children: React.ReactNode }> = ({
       // again either way.
       canBuy: (sku: string) =>
         user ? purchasableSet.has(sku) : getProduct(sku)?.purchasable === true,
-      refreshEntitlements: load,
+      refreshEntitlements,
     }),
-    [data, entitlementsLoading, ownedSet, purchasableSet, load, user, getProduct],
+    [data, entitlementsLoading, ownedSet, purchasableSet, refreshEntitlements, user, getProduct],
   );
 
   return (

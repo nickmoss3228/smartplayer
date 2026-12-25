@@ -1,6 +1,8 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { StoryOverview, LevelStatus } from "../../types/Dashboard";
+import { overviewTitle } from "../../modules/hub/hubData";
+import { useAppLocale } from "../../types/storyGroups";
 import { getLevelStatus } from "./dashboardModule";
 
 interface StoryProgressModalProps {
@@ -15,6 +17,7 @@ const StoryProgressModal: React.FC<StoryProgressModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
+  const locale = useAppLocale();
 
   const getStatusStyle = (status: LevelStatus): string => {
     switch (status) {
@@ -61,7 +64,7 @@ const StoryProgressModal: React.FC<StoryProgressModalProps> = ({
           <div className="flex items-center gap-3">
             <span className="text-4xl">{story.characterIcon}</span>
             <div>
-              <h2 className="text-xl font-bold text-black">{story.storyName}</h2>
+              <h2 className="text-xl font-bold text-black">{overviewTitle(story, locale)}</h2>
               <p className="text-sm text-gray-500 capitalize">
                 {t(`dashboard.difficulty.${difficulty}`)} •{" "}
                 {completedCount}/{story.totalParts}{" "}

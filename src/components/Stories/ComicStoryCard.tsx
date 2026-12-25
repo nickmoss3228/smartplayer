@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { IoBookOutline, IoCheckmark, IoLockClosed, IoPlay } from 'react-icons/io5';
 import type { DifficultySlug, StoryGroup } from '../../types/storyGroups';
 import { useComicFocus } from '../../modules/comics/useComicFocus';
+import { imageCors, isImageLoaded, rememberImage } from '../../services/preload';
 import { isPlainClick } from '../../utils/plainClick';
 import { buttonBase, buttonTone } from '../ui/buttonStyles';
 import { LONG_STORY, comicPage, panelCover, type Panel, type Slot } from './comicPage';
@@ -45,10 +46,13 @@ interface Props {
   onLockedPart: (part: number) => void;
 }
 
-/** True once the element is close to the screen; pages are ~300 KB each. */
-function useNear<T extends HTMLElement>() {
+/**
+ * True once the element is close to the screen; pages are ~300 KB each.
+ * `now`: from the first frame, for a card whose pictures have already arrived.
+ */
+function useNear<T extends HTMLElement>(now: boolean) {
   const ref = useRef<T>(null);
-  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined');
+  const [near, setNear] = useState(() => now || typeof IntersectionObserver === 'undefined');
   useEffect(() => {
     const el = ref.current;
     if (near || !el) return;
@@ -64,18 +68,27 @@ function useNear<T extends HTMLElement>() {
 
 const PanelArt = ({ src, panel, dimmed }: { src: string; panel: Panel; dimmed: boolean }) => {
   const { focus, ready } = useComicFocus(src, { everywhere: true, tall: panel.aspect < 1.15 });
+  // Already here: drawn in the same frame as the card. Otherwise it fades in when it
+  // arrives, over the panel's grey, instead of popping out of a black box.
+  const [early] = useState(() => isImageLoaded(src));
+  const [arrived, setArrived] = useState(early);
   return (
     // The hover zoom is on this layer, so it never fights the image's own size.
     <span className="absolute inset-0 block transition-transform duration-300 ease-out group-hover:scale-105">
       <img
+        crossOrigin={imageCors(src)}
         src={src}
         alt=""
         draggable={false}
-        decoding="async"
+        decoding={early ? 'sync' : 'async'}
+        onLoad={(e) => {
+          rememberImage(src, e.currentTarget);
+          setArrived(true);
+        }}
         style={focus ? panelCover(focus, panel.aspect) : undefined}
         className={`absolute max-w-none transition-opacity duration-300 ${
           focus ? '' : 'inset-0 h-full w-full object-cover object-[50%_25%]'
-        } ${ready ? 'opacity-100' : 'opacity-0'} ${dimmed ? 'brightness-50' : ''}`}
+        } ${ready && arrived ? 'opacity-100' : 'opacity-0'} ${dimmed ? 'brightness-50' : ''}`}
       />
     </span>
   );
@@ -112,7 +125,6 @@ export const ComicStoryCard = ({
   onOpenPart, onPreviewPart, onNearPanel, onLockedPart,
 }: Props) => {
   const { t } = useTranslation();
-  const { ref, near } = useNear<HTMLElement>();
 
   const total = Math.max(1, story.totalTracks);
   const long = total >= LONG_STORY;
@@ -135,6 +147,9 @@ export const ComicStoryCard = ({
   };
 
   const cards = new Map((story.parts ?? []).map((part) => [part.number, part]));
+  const { ref, near } = useNear<HTMLElement>(
+    numbers.every((n) => isImageLoaded(cards.get(n)?.comicUrl || story.cover)),
+  );
   const titleOf = (n: number) => cards.get(n)?.title || t('list.part', { number: n });
   const hrefOf = (n: number) => `/levels/${difficulty}/${story.slug}/${n}`;
   const press = (n: number, from: 'panel' | 'button') => (e: React.MouseEvent) => {
@@ -179,7 +194,7 @@ export const ComicStoryCard = ({
                 state === 'done' && t('list.partDone'),
                 state === 'locked' && t(signupLock ? 'signupWall.lockLabel' : 'paywall.locked'),
               ].filter(Boolean).join(', ')}
-              className="group absolute block bg-ink focus-visible:z-10 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-signal"
+              className={`group absolute block ${src ? 'bg-[#cfd6dd]' : 'bg-ink'} focus-visible:z-10 focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-signal`}
               style={{
                 left: `${panel.left}%`,
                 top: `${panel.top}%`,
@@ -189,7 +204,7 @@ export const ComicStoryCard = ({
               }}
             >
               {src ? (
-                near && <PanelArt src={src} panel={panel} dimmed={state === 'locked'} />
+                near && <PanelArt key={src} src={src} panel={panel} dimmed={state === 'locked'} />
               ) : (
                 <span className="absolute inset-0 flex items-center justify-center text-white/40">
                   <IoBookOutline size={26} aria-hidden="true" />

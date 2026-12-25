@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ComicStoryCard from './ComicStoryCard';
+import { rememberImage } from '../../services/preload';
 import type { StoryGroup } from '../../types/storyGroups';
 
 vi.mock('react-i18next', () => ({
@@ -52,6 +53,17 @@ const click = (el: Element) => act(() => {
 const button = () => [...container.querySelectorAll('a')].find((a) => a.className.includes('h-12'));
 
 describe('ComicStoryCard', () => {
+  it('shows a picture that already arrived in the first frame, and fades in one that has not', () => {
+    rememberImage('/c/1.jpg', new Image());
+    render(story());
+    const [ready, waiting] = [...container.querySelectorAll('img')];
+    expect(ready.className).toContain('opacity-100');
+    expect(ready.getAttribute('decoding')).toBe('sync');
+    expect(waiting.className).toContain('opacity-0');
+    act(() => { waiting.dispatchEvent(new Event('load')); });
+    expect(waiting.className).toContain('opacity-100');
+  });
+
   it('draws a link to the player for every part, and the title leads to the story', () => {
     render(story());
     expect(panels().map((a) => a.getAttribute('href'))).toEqual(

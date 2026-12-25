@@ -5,6 +5,8 @@
 export interface StoryRegistryEntry {
   storyId: string;
   storyName: string;
+  /** What readers see, per language. Only published stories carry it. */
+  title?: { en: string; ru: string };
   characterIcon: string;
   totalParts: number;
 }

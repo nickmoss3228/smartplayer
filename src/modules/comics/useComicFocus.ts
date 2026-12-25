@@ -17,7 +17,7 @@ type Known = ComicFocus | null;
 
 const known = new Map<string, Known>(readStore());
 const pending = new Map<string, Promise<Known>>();
-const waiting = new Map<number, (focus: Known) => void>();
+const waiting = new Map<number, (answer: { focus: Known; failed?: boolean }) => void>();
 let nextId = 0;
 let worker: Worker | null | undefined;
 
@@ -45,8 +45,8 @@ function getWorker(): Worker | null {
       typeof OffscreenCanvas === 'undefined'
         ? null
         : new Worker(new URL('./comicFocus.worker.ts', import.meta.url), { type: 'module' });
-    worker?.addEventListener('message', (e: MessageEvent<{ id: number; focus: Known }>) => {
-      waiting.get(e.data.id)?.(e.data.focus);
+    worker?.addEventListener('message', (e: MessageEvent<{ id: number; focus: Known; failed?: boolean }>) => {
+      waiting.get(e.data.id)?.(e.data);
       waiting.delete(e.data.id);
     });
   } catch {
@@ -67,9 +67,10 @@ function focusFor(src: string, tall: boolean): Promise<Known> {
   const w = getWorker();
   if (!w) return Promise.resolve(null);
   const id = nextId++;
-  const promise = new Promise<Known>((resolve) => waiting.set(id, resolve)).then((focus) => {
-    known.set(key, focus);
+  const promise = new Promise<{ focus: Known; failed?: boolean }>((resolve) => waiting.set(id, resolve)).then(({ focus, failed }) => {
     pending.delete(key);
+    if (failed) return null;
+    known.set(key, focus);
     writeStore();
     return focus;
   });
@@ -81,6 +82,12 @@ function focusFor(src: string, tall: boolean): Promise<Known> {
     aspect: tall ? TALL_ASPECT : undefined,
   });
   return promise;
+}
+
+/** Find a page's panels before a card asks for them, both the wide one and the upright one. */
+export function warmComicFocus(src: string): void {
+  void focusFor(src, false);
+  void focusFor(src, true);
 }
 
 const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.(PHONE).matches === true;

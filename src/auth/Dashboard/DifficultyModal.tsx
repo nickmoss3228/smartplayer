@@ -15,7 +15,8 @@ import {
   getLevelStatus,
 } from "./dashboardModule";
 import Sheet from "../../components/Sheet/Sheet";
-import { useStoryGroupsWithStatus, type DifficultySlug } from "../../types/storyGroups";
+import { overviewTitle } from "../../modules/hub/hubData";
+import { useAppLocale, useStoryGroupsWithStatus, type DifficultySlug } from "../../types/storyGroups";
 import StoryThumb from "./StoryThumb";
 
 interface DifficultyModalProps {
@@ -30,6 +31,7 @@ const DifficultyModal: React.FC<DifficultyModalProps> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
+  const locale = useAppLocale();
   const [expandedStory, setExpandedStory] = useState<string | null>(
     // Auto-expand if there's only one story
     overview.stories.length === 1 ? overview.stories[0].storyId : null
@@ -143,7 +145,7 @@ const DifficultyModal: React.FC<DifficultyModalProps> = ({
                   />
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-black/85 truncate text-sm">
-                      {groupFor(story.storyId)?.title ?? story.storyName}
+                      {groupFor(story.storyId)?.title ?? overviewTitle(story, locale)}
                     </p>
                     <p className="text-[12px] text-black/50 mt-0.5">
                       {t("dashboard.home.partsOf", { completed: story.completedParts.length, count: story.totalParts })}

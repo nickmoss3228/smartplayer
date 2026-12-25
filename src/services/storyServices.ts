@@ -32,6 +32,39 @@ export type {
 } from "@api/story";
 import type { PublishedStory, PublishedStoryListItem } from "@api/story";
 
+/**
+ * Stories already fetched, so going shelf → story → player asks once and the
+ * second page paints with no spinner. Short on purpose: the server decides what
+ * is unlocked, and signs paid audio for hours, so minutes are always safe. Keyed
+ * by who asked, because the answer differs. Failures and 404s are never kept.
+ */
+const STORY_TTL_MS = 5 * 60 * 1000;
+const storyCache = new Map<string, { at: number; story: PublishedStory }>();
+const storyRequests = new Map<string, Promise<PublishedStory | null>>();
+
+const storyCacheKey = (difficulty: string, storyId: string) => {
+  let token = "";
+  try {
+    token = localStorage.getItem("token") ?? "";
+  } catch {
+    // Storage blocked: everyone is a guest then.
+  }
+  return `${token}|${difficulty}/${storyId}`;
+};
+
+/** The story if it was fetched a moment ago, without asking the server. */
+export const peekPublishedStory = (difficulty?: string, storyId?: string): PublishedStory | null => {
+  if (!difficulty || !storyId) return null;
+  const hit = storyCache.get(storyCacheKey(difficulty, storyId));
+  return hit && Date.now() - hit.at < STORY_TTL_MS ? hit.story : null;
+};
+
+/** Forget every story: what the account may open has changed. */
+export const clearStoryCache = () => {
+  storyCache.clear();
+  storyRequests.clear();
+};
+
 // Returns null if the story doesn't exist (isn't published, or was never a
 // DB story at all) — callers treat that as "not found in the DB either".
 export const fetchPublishedStory = async (
@@ -39,8 +72,7 @@ export const fetchPublishedStory = async (
   storyId: string
 ): Promise<PublishedStory | null> => {
   try {
-    const res = await api.get(`/api/stories/${difficulty}/${storyId}`);
-    return res.data;
+    return await fetchPublishedStoryStrict(difficulty, storyId);
   } catch {
     return null;
   }
@@ -53,13 +85,28 @@ export const fetchPublishedStoryStrict = async (
   difficulty: string,
   storyId: string
 ): Promise<PublishedStory | null> => {
-  try {
-    const res = await api.get(`/api/stories/${difficulty}/${storyId}`);
-    return res.data;
-  } catch (error) {
-    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
-    throw error;
-  }
+  const known = peekPublishedStory(difficulty, storyId);
+  if (known) return known;
+  const key = storyCacheKey(difficulty, storyId);
+  const inFlight = storyRequests.get(key);
+  if (inFlight) return inFlight;
+
+  const ask = async () => {
+    try {
+      const res = await api.get<PublishedStory>(`/api/stories/${difficulty}/${storyId}`);
+      // Cleared while this was on its way: the answer may already be out of date.
+      if (storyRequests.get(key) === request && res.data) storyCache.set(key, { at: Date.now(), story: res.data });
+      return res.data;
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+      throw error;
+    } finally {
+      if (storyRequests.get(key) === request) storyRequests.delete(key);
+    }
+  };
+  const request: Promise<PublishedStory | null> = ask();
+  storyRequests.set(key, request);
+  return request;
 };
 
 /**

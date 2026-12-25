@@ -270,12 +270,12 @@ describe('startedStories', () => {
   });
 
   it('keeps only partly done stories, newest first, untimed last in overview order', () => {
-    const r = startedStories({ overview, detailed });
+    const r = startedStories({ locale: 'ru', overview, detailed });
     expect(r.map((s) => s.storyId)).toEqual(['e-new', 'h-mid', 'm-old', 'e-untimed', 'm-untimed']);
   });
 
   it('fills the fields', () => {
-    const [first, , , third] = startedStories({ overview, detailed });
+    const [first, , , third] = startedStories({ locale: 'ru', overview, detailed });
     expect(first).toEqual({
       difficulty: 'easy',
       storyId: 'e-new',
@@ -286,31 +286,41 @@ describe('startedStories', () => {
       href: '/levels/easy/e-new',
     });
     expect(third.nextPart).toBe(2);
-    expect(startedStories({ overview, detailed }).find((s) => s.storyId === 'h-mid')!.nextPart).toBe(1);
+    expect(startedStories({ locale: 'ru', overview, detailed }).find((s) => s.storyId === 'h-mid')!.nextPart).toBe(1);
   });
 
   it('applies exclude and limit', () => {
-    const r = startedStories({ overview, detailed, exclude: { difficulty: 'easy', storyId: 'e-new' }, limit: 2 });
+    const r = startedStories({ locale: 'ru', overview, detailed, exclude: { difficulty: 'easy', storyId: 'e-new' }, limit: 2 });
     expect(r.map((s) => s.storyId)).toEqual(['h-mid', 'm-old']);
   });
 
   it('does not exclude a same-named story in another difficulty', () => {
     const ov = mkOverview({ easy: [['x', 2, [1]]], hard: [['x', 2, [1]]] });
-    const r = startedStories({ overview: ov, detailed: null, exclude: { difficulty: 'easy', storyId: 'x' } });
+    const r = startedStories({ locale: 'ru', overview: ov, detailed: null, exclude: { difficulty: 'easy', storyId: 'x' } });
     expect(r.map((s) => s.difficulty)).toEqual(['hard']);
   });
 
   it('falls back to storyId for an empty name', () => {
     const ov = mkOverview({ easy: [['x', 2, [1]]] });
     ov.easy.stories[0].storyName = '';
-    expect(startedStories({ overview: ov, detailed: null })[0].title).toBe('x');
+    expect(startedStories({ locale: 'ru', overview: ov, detailed: null })[0].title).toBe('x');
+  });
+
+  it("names a story in the reader's language, not by the admin's label", () => {
+    const ov = mkOverview({ easy: [['x', 3, [1]]] });
+    ov.easy.stories[0].storyName = 'Мир Даниэля';
+    ov.easy.stories[0].title = { en: "Daniel's World", ru: 'Мир Даниэля' };
+    expect(startedStories({ locale: 'en', overview: ov, detailed: null })[0].title).toBe("Daniel's World");
+    expect(startedStories({ locale: 'ru', overview: ov, detailed: null })[0].title).toBe('Мир Даниэля');
+    ov.easy.stories[0].title = { en: ' ', ru: 'Мир Даниэля' };
+    expect(startedStories({ locale: 'en', overview: ov, detailed: null })[0].title).toBe('Мир Даниэля');
   });
 
   it('copes with null inputs and malformed keys', () => {
-    expect(startedStories({ overview: null, detailed: null })).toEqual([]);
+    expect(startedStories({ locale: 'ru', overview: null, detailed: null })).toEqual([]);
     const d = mkDetailed({ easy: { junk: iso(T3), 'e-untimed:x': iso(T3) } });
     // malformed keys give no timestamps, so plain difficulty/overview order
-    expect(startedStories({ overview, detailed: d }).map((s) => s.storyId)).toEqual([
+    expect(startedStories({ locale: 'ru', overview, detailed: d }).map((s) => s.storyId)).toEqual([
       'e-new',
       'e-untimed',
       'm-old',

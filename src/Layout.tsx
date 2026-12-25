@@ -5,13 +5,24 @@ import { HUB_ENABLED } from "./config/features";
 import { ReactNode, useEffect } from "react";
 import { useAuth } from "./context/AuthContext";
 import { useHeartbeat } from "./hooks/useHeartbeat";
+import { readLastLevel } from "./services/lastLevel";
+import { pausePreload } from "./services/preload";
+import { warmUp } from "./services/warmup";
 import { forwardedState } from "./auth/returnTo";
 import { WELCOME_PATH, shouldRedirectToOnboarding } from "./modules/onboarding/gate";
+
+/** Long enough for the page's own requests to go first. */
+const WARM_UP_AFTER_MS = 1200;
+
+// Matches /levels/:difficulty/:storySlug/:trackNumber (Player route)
+// and the legacy /player route
+const isPlayerPath = (pathname: string) =>
+  /^\/levels\/[^/]+\/[^/]+\/[^/]+$/.test(pathname) || pathname === "/player";
 
 export function Layout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigationType = useNavigationType();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   useHeartbeat(!!user);
 
   // iOS Safari keeps the previous page's scroll offset on a client-side route
@@ -21,6 +32,18 @@ export function Layout({ children }: { children: ReactNode }) {
     if (navigationType === "POP") return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
   }, [location.pathname, navigationType]);
+
+  // Get the next pages ready once this one has settled (services/warmup.ts):
+  // for a student anywhere in the app, for a guest once they look at the levels.
+  // Never while the player is open.
+  const onPlayer = isPlayerPath(location.pathname);
+  const warm = !authLoading && !onPlayer && (!!user || location.pathname.startsWith("/levels"));
+  useEffect(() => pausePreload(onPlayer), [onPlayer]);
+  useEffect(() => {
+    if (!warm) return;
+    const timer = window.setTimeout(() => void warmUp(user?.id, readLastLevel()), WARM_UP_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [warm, user?.id]);
 
   // A new account goes through /welcome before anything else. Decided here,
   // before the navbar renders, so the page it was headed for never flashes.
@@ -40,11 +63,7 @@ export function Layout({ children }: { children: ReactNode }) {
     );
   }
 
-  // Matches /levels/:difficulty/:storySlug/:trackNumber (Player route)
-  // and the legacy /player route
-  const isPlayerRoute =
-    /^\/levels\/[^/]+\/[^/]+\/[^/]+$/.test(location.pathname) ||
-    location.pathname === "/player";
+  const isPlayerRoute = onPlayer;
 
   // The auth screens are a full-bleed split of their own (auth/authKit.tsx);
   // the fixed navbar floated over their dark panel and repeated the brand.
@@ -53,14 +72,18 @@ export function Layout({ children }: { children: ReactNode }) {
     location.pathname,
   );
 
+  // The penguin's house takes the whole screen, like the player: the way out is
+  // the arrow in its top left corner (PenguinHouse.tsx).
+  const isHouseRoute = location.pathname === "/house";
+
   // The hub's bottom bar: a signed-in student, wherever the navbar is, except
   // the admin panel (its own login, nothing to do with this account).
   const showTabBar =
-    HUB_ENABLED && !!user && !isPlayerRoute && !isAuthRoute && !location.pathname.startsWith("/admin");
+    HUB_ENABLED && !!user && !isPlayerRoute && !isAuthRoute && !isHouseRoute && !location.pathname.startsWith("/admin");
 
   return (
     <>
-      {!isPlayerRoute && !isAuthRoute && <Navbar />}
+      {!isPlayerRoute && !isAuthRoute && !isHouseRoute && <Navbar />}
       {children}
       {showTabBar && <TabBar />}
     </>

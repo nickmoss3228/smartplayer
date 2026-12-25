@@ -11,8 +11,7 @@
 // - hungry: he sits down and cries, or waddles right up to the glass and
 //   pleads with big eyes, then goes back;
 // - calm (his house didn't load): smiling, a wave now and then.
-// He stands full height on the hub's stage (PenguinHouseCard), a little left of
-// the middle, with his speech bubble beside his head. A tap on him gets a
+// He stands full height on the hub's stage (PenguinHouseCard), left of the middle, with his speech bubble beside his head. A tap on him gets a
 // reaction and a line.
 //
 // He sits above the card's stretched link, so tapping him does not open the
@@ -64,16 +63,30 @@ function writeSeen(userId?: string) {
 
 const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
 
+/** Where his feet are, above the card's bottom edge: on the front of the rug, just over the buttons. */
+const FEET = '72px';
 /**
- * His size where he stands: as big as the stage lets him, between the title at
- * the top and the milk and buttons at the bottom (his box is 9/7 as tall as it
- * is wide), never wider than 260px or two thirds of the card.
+ * His size where he stands: from the buttons up to the title. The picture he is
+ * drawn in is 9/7 as tall as it is wide and he fills 73% of that height, with
+ * 15% of it empty under his feet, so its bottom edge sits lower than they do.
  */
-const SIZE = 'min(260px, 66cqw, calc((100cqh - 196px) * 7 / 9))';
-/** Where his feet are: just above the milk row and the buttons. */
-const FLOOR = '104px';
-/** Where he stands across the card: a little left, so the bubble fits at his right. */
-const HOME_X = '42%';
+const SIZE = 'min(340px, 72cqw, calc((100cqh - 138px) / 0.73 * 7 / 9))';
+const FLOOR = `calc(${FEET} - ${SIZE} * 9 / 7 * 0.15)`;
+/**
+ * Where he stands across the card: left of the middle, so the bubble fits at his
+ * right. He comes up to the glass and goes back along this same line: a step to
+ * the side would need him to turn that way, or he slides across the floor.
+ */
+const HOME_X = '36%';
+/**
+ * Which way he faces (radians). The camera stands a little to his side, so 0 is
+ * three-quarters on; to come up to the glass he turns to face it squarely. He goes
+ * back facing it too, stepping backwards: from behind, his eyes stand up over his
+ * head and it reads as a face with no beak.
+ */
+const TO_CAMERA = Math.atan2(-2.1, 5.6);
+/** He turns first, and only then sets off. */
+const TURN_MS = 160;
 
 export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?: string; userId?: string }) {
   const { t } = useTranslation();
@@ -83,6 +96,7 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
   const [beat, setBeat] = useState<Beat>(() => breathFor(mood));
   const [replay, setReplay] = useState(0);
   const [spot, setSpot] = useState<{ at: Spot; ms: number }>({ at: 'home', ms: 0 });
+  const spotRef = useRef<Spot>('home');
   const [bubble, setBubble] = useState<string | null>(null);
 
   const beatRef = useRef<Beat>(beat);
@@ -108,7 +122,10 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
     beatRef.current = b;
     setBeat(b);
     setReplay((r) => r + 1);
-    if (b.spot) setSpot({ at: b.spot, ms: b.ms });
+    if (b.spot) {
+      spotRef.current = b.spot;
+      setSpot({ at: b.spot, ms: b.ms });
+    }
     if (reducedMotion()) return;
     timer.current = window.setTimeout(() => nextRef.current(), b.once ? ONE_SHOT_FALLBACK_MS : b.ms);
   }, []);
@@ -123,12 +140,13 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
   }, [play]);
   nextRef.current = next;
 
-  // his mood changed (the house loaded, he was fed): start the other show, back at his spot
+  // his mood changed (the house loaded, he was fed): start the other show; if he is up at the
+  // glass, he walks back to his spot first
   useEffect(() => {
     queue.current = [];
     lastRoutine.current = null;
-    setSpot({ at: 'home', ms: 900 });
-  }, [mood]);
+    if (spotRef.current === 'close') play({ action: 'walk', expression: breathFor(mood).expression, ms: 1900, spot: 'home' });
+  }, [mood, play]);
 
   // arriving: he recognises them and says hello, then the show starts
   useEffect(() => {
@@ -160,12 +178,16 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
     if (sadRef.current) {
       say(t('house.card.say.tap.hungry'), 3600);
       // he comes right up and pleads, then goes on with his day
-      queue.current = [
-        { action: 'plead', expression: 'pleading', ms: 3600, spot: 'close' },
-        { action: 'walk', expression: 'sad', ms: 1900, spot: 'home' },
-        breathFor(moodRef.current),
-      ];
-      play({ action: 'walk', expression: 'sad', ms: 1200, spot: 'close' });
+      const plead: Beat = { action: 'plead', expression: 'pleading', ms: 3600, spot: 'close' };
+      const back: Beat[] = [{ action: 'walk', expression: 'sad', ms: 1900, spot: 'home' }, breathFor(moodRef.current)];
+      // already there (or on his way): no walking on the spot
+      if (spotRef.current === 'close' && beatRef.current.action === 'plead') {
+        queue.current = back;
+        play(plead);
+      } else {
+        queue.current = [plead, ...back];
+        play({ action: 'walk', expression: 'sad', ms: 1900, spot: 'close' });
+      }
       return;
     }
     const m = nextMove(TAP_MOVES, beatRef.current);
@@ -176,7 +198,12 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
   };
 
   const close = spot.at === 'close';
-  const ease = `${spot.ms}ms ease-in-out`;
+  const walking = beat.action === 'walk';
+  const turn = walking || close ? TO_CAMERA : 0;
+  // going back, his steps run backwards
+  const speed = walking && !close ? -1 : 1;
+  // an even walk, as the eye sees it: things grow faster the nearer they come
+  const move = `${spot.ms - TURN_MS}ms ${close ? 'cubic-bezier(0.4, 0.15, 0.8, 0.7)' : 'cubic-bezier(0.2, 0.3, 0.6, 0.85)'} ${TURN_MS}ms`;
   return (
     // a size container: up close he is sized by the card's height (cqh), whatever the card's shape
     <div
@@ -191,10 +218,11 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
           // home: standing on the stage's floor; close: right up at the glass, big and sharp (the
           // canvas really grows), his eyes in the middle of the card, the rest of him below its edge
           width: close ? 'min(108cqh, 150cqw)' : SIZE,
-          left: close ? '50%' : HOME_X,
+          left: HOME_X,
           bottom: close ? '-58cqh' : FLOOR,
           transform: 'translateX(-50%)',
-          transition: `width ${ease}, left ${ease}, bottom ${ease}`,
+          // only a walk moves him; the card changing shape must not send him sliding
+          transition: walking ? `width ${move}, bottom ${move}` : 'none',
         }}
       >
         <button
@@ -203,14 +231,18 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
           aria-label={t('house.card.pet')}
           className="pointer-events-auto block w-full cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
         >
-          <Mascot action={beat.action} expression={beat.expression} replay={replay} onActionEnd={onActionEnd} look={look} className="w-full" />
+          <Mascot action={beat.action} expression={beat.expression} replay={replay} onActionEnd={onActionEnd} look={look} turn={turn} easeTurn speed={speed} className="w-full" />
         </button>
       </div>
       <div
         aria-hidden="true"
-        // over his right shoulder, clear of his face (his box is 9/7 as tall as it is wide), the tail toward him
-        style={{ bottom: `calc(${FLOOR} + ${SIZE} * 9 / 7 * 0.84)` }}
-        className={`absolute right-3 w-max max-w-[min(180px,46%)] rounded-[18px] rounded-bl-[6px] bg-white px-3.5 py-2.5
+        // beside his head, level with the top of it, the tail toward him
+        style={{
+          left: `calc(${HOME_X} + ${SIZE} * 0.24)`,
+          bottom: `calc(${FEET} + ${SIZE} * 9 / 7 * 0.73 - 60px)`,
+          maxWidth: `min(180px, calc(100% - ${HOME_X} - ${SIZE} * 0.24 - 12px))`,
+        }}
+        className={`absolute w-max rounded-[18px] rounded-bl-[6px] bg-white px-3.5 py-2.5
           text-[14px] font-bold leading-snug text-ink shadow-[0_6px_18px_rgba(0,0,0,0.25)] transition-all duration-300
           ${bubble && !close ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'}`}
       >

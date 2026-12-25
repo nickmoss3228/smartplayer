@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import {
   fetchPublishedStoriesList,
   fetchPublishedStory,
+  peekPublishedStory,
   type PublishedStoryListItem,
 } from '../services/storyServices';
 import type { CastMember, StoryListPart } from '@api/story';
@@ -184,6 +185,24 @@ const NO_STORIES: PublishedStoryListItem[] = [];
 const NO_HIDDEN: Set<string> = new Set();
 
 /**
+ * Asks for a level's list before anyone opens it, so the shelf's first visit has
+ * no skeleton either. Returns the list, or null if the server did not answer.
+ */
+export async function warmStoryList(
+  userId: string | undefined,
+  difficulty: DifficultySlug,
+): Promise<PublishedStoryListItem[] | null> {
+  const key = `${userId ?? 'guest'}:${difficulty}`;
+  const known = publishedListCache.get(key);
+  if (known) return known.stories;
+  const { stories, hidden, ok } = await fetchPublishedStoriesList(difficulty);
+  if (!ok) return null;
+  // The page itself may have asked meanwhile; its answer is the newer one.
+  if (!publishedListCache.has(key)) publishedListCache.set(key, { stories, hidden: new Set(hidden) });
+  return stories;
+}
+
+/**
  * The level's stories, plus whether the server has answered yet.
  *
  * `loading` is the whole point. Without it a page has no way to tell the
@@ -308,14 +327,22 @@ export function useStoryGroup(
   difficulty: DifficultySlug,
   slug: string,
 ): { storyGroup: StoryGroup | undefined; loading: boolean } {
-  const [dbGroup, setDbGroup] = useState<StoryGroup | undefined>(undefined);
-  const [dbChecked, setDbChecked] = useState(false);
-  const [hidden, setHidden] = useState<Set<string>>(() => new Set());
   const locale = useAppLocale();
+  const { user } = useAuth();
+  // Coming from the shelf both answers are usually here already: no spinner then.
+  const listKey = `${user?.id ?? 'guest'}:${difficulty}`;
+  const [seed] = useState(() => {
+    const story = peekPublishedStory(difficulty, slug);
+    const list = publishedListCache.get(listKey);
+    return story && list ? { group: dbStoryToGroup(story, difficulty, locale), hidden: list.hidden } : null;
+  });
+  const [dbGroup, setDbGroup] = useState<StoryGroup | undefined>(seed?.group);
+  const [dbChecked, setDbChecked] = useState(seed !== null);
+  const [hidden, setHidden] = useState<Set<string>>(() => seed?.hidden ?? new Set());
 
   useEffect(() => {
     let cancelled = false;
-    setDbChecked(false);
+    if (!peekPublishedStory(difficulty, slug) || !publishedListCache.has(listKey)) setDbChecked(false);
     // Both: a published story can still be hidden from learners.
     Promise.all([
       fetchPublishedStory(difficulty, slug),
@@ -333,7 +360,7 @@ export function useStoryGroup(
     return () => {
       cancelled = true;
     };
-  }, [difficulty, slug, locale]);
+  }, [difficulty, slug, locale, listKey]);
 
   return {
     storyGroup: dbGroup && hidden.has(dbGroup.slug) ? undefined : dbGroup,

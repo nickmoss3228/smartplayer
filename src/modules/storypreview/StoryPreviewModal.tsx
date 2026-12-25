@@ -6,6 +6,7 @@ import { Theme } from "../../types/LevelProgress.ts";
 import type { StoryPreview } from "./partPreview";
 import { useTranslation } from "react-i18next";
 import { CREAM_REWARDS, CURRENCIES, QUIZ_PASS_BITAWARD } from "../../config/currencies";
+import { imageCors } from '../../services/preload';
 
 interface StoryPreviewModalProps {
   isOpen: boolean;
@@ -91,6 +92,7 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
         <div className="relative h-52 w-full overflow-hidden flex-shrink-0">
           {preview.image ? (
             <img
+              crossOrigin={imageCors(preview.image)}
               src={preview.image}
               alt={title}
               className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"

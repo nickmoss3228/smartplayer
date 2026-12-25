@@ -6,6 +6,7 @@ import { useClipPlayer } from "../../../hooks/useClipPlayer";
 import { fitInside } from "../../../modules/comicPractice/boxes";
 import { buildRound, questionsFromClips } from "../../../modules/comicPractice/panelQuizRounds";
 import { playChime } from "../../../utils/soundEffects";
+import { imageCors } from "../../../services/preload";
 
 interface PanelQuizProps {
   comicUrl: string;
@@ -233,6 +234,7 @@ export const PanelQuiz: React.FC<PanelQuizProps> = ({ comicUrl, audioUrl, quiz, 
           }}
         >
           <img
+            crossOrigin={imageCors(comicUrl)}
             src={comicUrl}
             alt=""
             draggable={false}

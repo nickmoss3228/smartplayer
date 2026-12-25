@@ -28,6 +28,8 @@ export interface MascotProps {
   /** Another build of the penguin (the mascot preview's experiments), and how far he is turned (radians). */
   model?: string;
   turn?: number;
+  /** He turns to a new `turn` with his whole body over a moment, instead of at once. */
+  easeTurn?: boolean;
   /** Spoken name for screen readers; without it the mascot is decorative. */
   label?: string;
   className?: string;
@@ -100,6 +102,7 @@ export default function Mascot({
   look,
   model,
   turn,
+  easeTurn,
   label,
   className = '',
 }: MascotProps) {
@@ -147,6 +150,7 @@ export default function Mascot({
                 look={look}
                 model={model}
                 turn={turn}
+                easeTurn={easeTurn}
               />
             </Suspense>
           </SceneBoundary>

@@ -46,6 +46,10 @@ interface Result {
   at: number | null;
 }
 
+/** The story's name in the reader's language; storyName is the admin's own label, in one language. */
+export const overviewTitle = (s: Pick<StoryOverview, 'storyId' | 'storyName' | 'title'>, locale: string): string =>
+  s.title?.[locale === 'en' ? 'en' : 'ru']?.trim() || s.storyName?.trim() || s.storyId;
+
 const isDifficulty = (d: unknown): d is Difficulty => DIFFICULTIES.includes(d as Difficulty);
 
 const storiesOf = (overview: OverviewData | null, d: Difficulty): StoryOverview[] => {
@@ -194,7 +198,9 @@ export function pickContinue(args: {
     const title =
       source === 'device' && lastPlayed
         ? lastPlayedTitle(lastPlayed, locale)
-        : story?.storyName?.trim() || c.storyId;
+        : story
+          ? overviewTitle(story, locale)
+          : c.storyId;
     return {
       difficulty: c.difficulty,
       storyId: c.storyId,
@@ -225,10 +231,11 @@ export function pickContinue(args: {
 export function startedStories(args: {
   overview: OverviewData | null;
   detailed: DetailedProgressMap | null;
+  locale: string;
   exclude?: { difficulty: string; storyId: string } | null;
   limit?: number;
 }): StartedStory[] {
-  const { overview, detailed, exclude, limit = 6 } = args;
+  const { overview, detailed, locale, exclude, limit = 6 } = args;
   const times = newestPerStory(flattenResults(detailed));
 
   const items: { story: StartedStory; at: number | null }[] = [];
@@ -241,7 +248,7 @@ export function startedStories(args: {
         story: {
           difficulty: d,
           storyId: s.storyId,
-          title: s.storyName?.trim() || s.storyId,
+          title: overviewTitle(s, locale),
           done: doneOf(s).length,
           total: totalOf(s),
           nextPart: lowestUndone(s)!,

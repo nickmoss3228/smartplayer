@@ -9,6 +9,7 @@
 // controllers do not validate with them, they keep their own checks.
 
 import { z } from "zod";
+import { LocalizedText } from "./story.js";
 import { RewardBonus, Wallet } from "./wallet.js";
 
 export const Difficulty = z.enum(["easy", "medium", "hard"]);
@@ -95,7 +96,10 @@ export type CompleteLevelResponse = z.infer<typeof CompleteLevelResponse>;
 
 export const StoryOverview = z.object({
   storyId: z.string(),
+  /** The admin's own label, in one language. Show `title` when it is there. */
   storyName: z.string(),
+  /** What readers see. Absent on a story that is not in the database. */
+  title: LocalizedText.optional(),
   characterIcon: z.string(),
   totalParts: z.number().int(),
   completedParts: z.array(z.number().int()),

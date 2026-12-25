@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useWebGLRecovery } from '../../hooks/useWebGLRecovery';
 import { useGLTF } from '@react-three/drei';
@@ -629,7 +629,18 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
   );
 }
 
-export default function MascotScene({ active, speed = 1, turn = 0, ...props }: MascotSceneProps & { turn?: number }) {
+/** Turned about his own middle: at once, or eased round (`ease`), as when he turns to walk away. */
+function Turned({ turn, ease, children }: { turn: number; ease: boolean; children: ReactNode }) {
+  const group = useRef<THREE.Group>(null);
+  const at = useRef(turn);
+  useFrame((_, delta) => {
+    at.current = ease ? at.current + (turn - at.current) * (1 - Math.exp(-Math.min(delta, 0.1) * 9)) : turn;
+    if (group.current) group.current.rotation.y = at.current;
+  });
+  return <group ref={group}>{children}</group>;
+}
+
+export default function MascotScene({ active, speed = 1, turn = 0, easeTurn = false, ...props }: MascotSceneProps & { turn?: number; easeTurn?: boolean }) {
   const motion = useRef<PenguinMotion>({ speed });
   motion.current.speed = speed;
   const recovery = useWebGLRecovery();
@@ -653,10 +664,9 @@ export default function MascotScene({ active, speed = 1, turn = 0, ...props }: M
       <directionalLight position={[-1, 1.5, 6]} intensity={0.7} />
       <directionalLight position={[3.5, 3, -4]} intensity={1.1} />
       <Suspense fallback={null}>
-        {/* turned about his own middle (the mascot preview turns him to look round him) */}
-        <group rotation-y={turn}>
+        <Turned turn={turn} ease={easeTurn && !props.still}>
           <Penguin {...props} motion={motion} />
-        </group>
+        </Turned>
       </Suspense>
     </Canvas>
   );

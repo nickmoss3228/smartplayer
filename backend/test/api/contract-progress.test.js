@@ -68,6 +68,12 @@ describe("contract: progress, fresh account", () => {
     assert.equal(overview.status, 200);
     const o = matches(OverviewResponse, overview.body);
     assert.equal(o.easy.completed, 0);
+    // A published story is named in both languages, so the hub can follow the reader's.
+    const shelf = await api("GET", "/api/stories/easy");
+    for (const published of shelf.body.stories) {
+      const mine = o.easy.stories.find((s) => s.storyId === published.storyId);
+      assert.deepEqual(mine?.title, published.localized.title, published.storyId);
+    }
 
     const level = await api("GET", "/api/progress/easy", { token: u.token });
     assert.equal(level.status, 200);
