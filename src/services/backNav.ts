@@ -39,6 +39,16 @@ let layers: Layer[] = [];
 let settling: ReturnType<typeof setTimeout> | undefined;
 /** Runs when the step back we asked for lands, instead of the router. */
 let onRewound: (() => void) | null = null;
+/**
+ * A step back of our own (`settle` dropping entries) that has not landed yet. It
+ * takes the browser a moment, and until then the current entry is still the old
+ * one: a second look at it would step back again, off the page or off the site.
+ */
+let stepping: ReturnType<typeof setTimeout> | undefined;
+/** Moves asked for meanwhile; they need to know where they start from. */
+let waiting: (() => void)[] = [];
+/** Longer than any step back takes; only for one the browser never reports. */
+const STEP_LOST_MS = 500;
 /** The router's key of the page on screen. */
 let pageKey = 'default';
 
@@ -80,13 +90,30 @@ export function notePage(pathname: string, key: string): void {
 
 // ── Layers ─────────────────────────────────────────────────────────────────
 
+/** Our own step back has landed. */
+const landed = (): void => {
+  clearTimeout(stepping);
+  stepping = undefined;
+  const moves = waiting;
+  waiting = [];
+  if (moves.length > 0) moves.forEach((move) => move());
+  else settleSoon();
+};
+
+/** Runs a move now, or once our own step back has landed. */
+const whenLanded = (move: () => void): void => {
+  if (stepping === undefined) move();
+  else waiting.push(move);
+};
+
 /** Makes the history entries match the layers that are open. */
 const settle = (): void => {
   settling = undefined;
-  if (onRewound) return;
+  if (onRewound || stepping !== undefined) return;
   const state = entry();
   const depth = depthOf(state);
   if (depth > layers.length) {
+    stepping = setTimeout(landed, STEP_LOST_MS);
     window.history.go(layers.length - depth);
     return;
   }
@@ -100,9 +127,9 @@ const settle = (): void => {
 // A tick later, so one layer closing as another opens (the practice window
 // giving way to a quiz) settles to no change at all, and so a link inside a
 // layer has already moved the page on.
-const settleSoon = (): void => {
+function settleSoon(): void {
   if (settling === undefined) settling = setTimeout(settle, 0);
-};
+}
 
 /** Opens a layer; the returned function takes it away again. */
 export function openLayer(close: CloseLayer): () => void {
@@ -128,6 +155,12 @@ const onPopState = (event: PopStateEvent): void => {
   // Between a page and its own layers the page has not changed: the router
   // need not hear of it.
   if ((state.key ?? 'default') === pageKey) event.stopImmediatePropagation();
+
+  // Nobody pressed back: a layer that opened meanwhile stays open.
+  if (stepping !== undefined) {
+    landed();
+    return;
+  }
 
   for (const layer of layers.slice(depthOf(state)).reverse()) {
     if (layer.close() === false) break;
@@ -183,34 +216,42 @@ export function parentOf(pathname: string): string {
 
 /** The arrow: exactly what the browser's back button would do. */
 export function goBack(navigate: Navigate, pathname: string): void {
-  if ((entry().idx ?? 0) > 0) window.history.back();
-  else navigate(parentOf(pathname), { replace: true });
+  whenLanded(() => {
+    if ((entry().idx ?? 0) > 0) window.history.back();
+    else navigate(parentOf(pathname), { replace: true });
+  });
 }
 
 /** Leaves the page even if layers are open on it. */
 export function leavePage(navigate: Navigate, pathname: string): void {
-  const state = entry();
-  const depth = depthOf(state);
-  layers = [];
-  if ((state.idx ?? 0) > depth) window.history.go(-depth - 1);
-  else rewind(depth, () => navigate(parentOf(pathname), { replace: true }));
+  whenLanded(() => {
+    const state = entry();
+    const depth = depthOf(state);
+    layers = [];
+    if ((state.idx ?? 0) > depth) window.history.go(-depth - 1);
+    else rewind(depth, () => navigate(parentOf(pathname), { replace: true }));
+  });
 }
 
 /** Swaps the page for another of the same rank: the story's next part. */
 export function replacePage(navigate: Navigate, to: string, state?: unknown): void {
-  rewind(depthOf(entry()), () => navigate(to, { replace: true, state }));
+  whenLanded(() => {
+    rewind(depthOf(entry()), () => navigate(to, { replace: true, state }));
+  });
 }
 
 /** Back up to a named page: to where it was open, or in place of this one. */
 export function returnTo(navigate: Navigate, to: string): void {
-  const at = lastIndexOf(to);
-  if (at === -1) {
-    replacePage(navigate, to);
-    return;
-  }
-  layers = [];
-  const delta = at - (entry().idx ?? 0);
-  if (delta < 0) window.history.go(delta);
+  whenLanded(() => {
+    const at = lastIndexOf(to);
+    if (at === -1) {
+      replacePage(navigate, to);
+      return;
+    }
+    layers = [];
+    const delta = at - (entry().idx ?? 0);
+    if (delta < 0) window.history.go(delta);
+  });
 }
 
 /**
@@ -218,26 +259,28 @@ export function returnTo(navigate: Navigate, to: string): void {
  * leads Home and not through every tab tapped before it.
  */
 export function openTab(navigate: Navigate, pathname: string, to: string): void {
-  if (pathname === to) {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    return;
-  }
-  if (to === '/home') {
-    returnTo(navigate, to);
-    return;
-  }
-  const home = lastIndexOf('/home');
-  const current = entry().idx ?? 0;
-  if (home === -1) {
-    rewind(depthOf(entry()), () => {
-      navigate('/home', { replace: true });
+  whenLanded(() => {
+    if (pathname === to) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (to === '/home') {
+      returnTo(navigate, to);
+      return;
+    }
+    const home = lastIndexOf('/home');
+    const current = entry().idx ?? 0;
+    if (home === -1) {
+      rewind(depthOf(entry()), () => {
+        navigate('/home', { replace: true });
+        navigate(to);
+      });
+    } else if (home === current) {
       navigate(to);
-    });
-  } else if (home === current) {
-    navigate(to);
-  } else {
-    rewind(current - home - 1, () => navigate(to, { replace: true }));
-  }
+    } else {
+      rewind(current - home - 1, () => navigate(to, { replace: true }));
+    }
+  });
 }
 
 /** Tests only. */
@@ -247,4 +290,7 @@ export function resetBackNav(): void {
   pageKey = 'default';
   clearTimeout(settling);
   settling = undefined;
+  clearTimeout(stepping);
+  stepping = undefined;
+  waiting = [];
 }
