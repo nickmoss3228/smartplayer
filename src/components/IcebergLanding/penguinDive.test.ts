@@ -1,248 +1,44 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SETTLED,
   approach,
-  blend,
+  canDive,
   clamp01,
+  clearAt,
   easeInOut,
-  expressionFor,
   flightAt,
   headingAngle,
-  moveFor,
   nearestAngle,
-  phaseAt,
+  sinkAt,
   smoothstep,
   springStep,
-  roam,
-  swimAim,
-  AIM,
-  swimSpeed,
   throwLift,
-  type DiveMetrics,
-  type DivePhase,
   type Spring,
 } from './penguinDive';
 
-const VH = 1000;
-const metrics = (over: Partial<DiveMetrics> = {}): DiveMetrics => ({
-  vh: VH,
-  waterline: 900,
-  surface: 2000,
-  finalTop: 5000,
-  ...over,
-});
-
-describe('phaseAt', () => {
-  it('perches while the waterline is below 60% of the viewport', () => {
-    expect(phaseAt(metrics({ waterline: 601 }))).toBe('perch');
-    expect(phaseAt(metrics({ waterline: 900 }))).toBe('perch');
+describe('canDive', () => {
+  it('waits for the water to come up the screen', () => {
+    expect(canDive(1000, 700, 1300)).toBe(false);
+    expect(canDive(1000, 600, 1200)).toBe(true);
   });
-
-  it('swims once the waterline is at or above 60% (equal is not perch)', () => {
-    expect(phaseAt(metrics({ waterline: 600 }))).toBe('swim');
-    expect(phaseAt(metrics({ waterline: 100, surface: 800 }))).toBe('swim');
-  });
-
-  it('stays swimming while the comics card is below 75%, away at exactly 75%', () => {
-    expect(phaseAt(metrics({ waterline: 100, surface: 751 }))).toBe('swim');
-    expect(phaseAt(metrics({ waterline: 100, surface: 750 }))).toBe('away');
-    expect(phaseAt(metrics({ waterline: 100, surface: 100 }))).toBe('away');
-  });
-
-  it('is final when finalTop is under 80% of the viewport, and that wins', () => {
-    expect(phaseAt(metrics({ finalTop: 799 }))).toBe('final');
-    expect(phaseAt(metrics({ finalTop: 800 }))).not.toBe('final');
-    expect(phaseAt(metrics({ finalTop: 0, waterline: 900, surface: 2000 }))).toBe('final');
-    expect(phaseAt(metrics({ finalTop: 100, waterline: 100, surface: 100 }))).toBe('final');
+  it('does not jump where nobody can see it: the iceberg is already past', () => {
+    expect(canDive(1000, -500, 100)).toBe(false);
   });
 });
 
-describe('roam', () => {
-  it('stays within -1..1 on both axes', () => {
-    for (let t = 0; t < 600; t += 0.37) {
-      const r = roam(t);
-      expect(Math.abs(r.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(r.y)).toBeLessThanOrEqual(1);
+describe('sinkAt', () => {
+  it('only ever goes down, stays clear past the texts and is gone at the end', () => {
+    for (const height of [300, 600, 1200]) {
+      const steps = Array.from({ length: 80 }, (_, i) => sinkAt(i * 0.1, height));
+      steps.slice(1).forEach((s, i) => expect(s.depth).toBeGreaterThanOrEqual(steps[i].depth));
+      steps.filter((s) => s.depth < 0.85).forEach((s) => expect(clearAt(s.depth)).toBe(1));
+      expect(steps.at(-1)!.done).toBe(true);
+      expect(clearAt(steps.at(-1)!.depth)).toBe(0);
     }
   });
-
-  it('covers most of its area, so it never parks in one part of it', () => {
-    let lo = { x: 1, y: 1 };
-    let hi = { x: -1, y: -1 };
-    for (let t = 0; t < 120; t += 0.25) {
-      const r = roam(t);
-      lo = { x: Math.min(lo.x, r.x), y: Math.min(lo.y, r.y) };
-      hi = { x: Math.max(hi.x, r.x), y: Math.max(hi.y, r.y) };
-    }
-    expect(hi.x - lo.x).toBeGreaterThan(1.6);
-    expect(hi.y - lo.y).toBeGreaterThan(1.6);
-  });
-
-  it('moves gently: never faster than about one area-width every 2 s', () => {
-    for (let t = 0; t < 120; t += 0.05) {
-      const a = roam(t);
-      const b = roam(t + 0.05);
-      expect(Math.abs(b.x - a.x) / 0.05).toBeLessThan(1);
-      expect(Math.abs(b.y - a.y) / 0.05).toBeLessThan(1.2);
-    }
-  });
-});
-
-describe('swimAim', () => {
-  it('points its head the way it swims sideways', () => {
-    expect(swimAim(-200, 0, -1, 0)).toBeCloseTo(Math.PI / 2);
-    expect(swimAim(200, 0, 1, 0)).toBeCloseTo(-Math.PI / 2);
-  });
-
-  it('tips head-down going straight down, but not onto its head, leaning to the side it faces', () => {
-    const left = swimAim(0, 300, -1, 0);
-    expect(left).toBeGreaterThan(Math.PI * 0.75);
-    expect(left).toBeLessThan(Math.PI * 0.9);
-    const right = swimAim(0, 300, 1, 0);
-    expect(right).toBeLessThan(-Math.PI * 0.75);
-    expect(right).toBeGreaterThan(-Math.PI * 0.9);
-  });
-
-  it('tips head-up going straight up', () => {
-    const a = swimAim(0, -300, -1, 0);
-    expect(a).toBeGreaterThan(0.1);
-    expect(a).toBeLessThan(Math.PI * 0.25);
-  });
-
-  it('keeps its last aim when barely moving', () => {
-    expect(swimAim(AIM.still - 1, 0, 1, 1.23)).toBe(1.23);
-    expect(swimAim(0, 0, -1, -0.5)).toBe(-0.5);
-  });
-});
-
-describe('swimSpeed', () => {
-  it('starts at 0.8 when still and grows with |velocity|', () => {
-    expect(swimSpeed(0, 0)).toBeCloseTo(0.8);
-    expect(swimSpeed(350, 0)).toBeCloseTo(1.3);
-    expect(swimSpeed(350, 0)).toBeGreaterThan(swimSpeed(100, 0));
-  });
-
-  it('is capped at 0.8 + 1.7', () => {
-    expect(swimSpeed(1e6, 0)).toBeCloseTo(2.5);
-    expect(swimSpeed(1e6, 0)).toBe(swimSpeed(5e5, 0));
-  });
-
-  it('is 1.5 times faster in zone 1 only', () => {
-    expect(swimSpeed(300, 1)).toBeCloseTo(swimSpeed(300, 0) * 1.5);
-    expect(swimSpeed(300, 2)).toBe(swimSpeed(300, 0));
-    expect(swimSpeed(1e6, 1)).toBeCloseTo(2.5 * 1.5);
-  });
-
-  it('is symmetric in the sign of velocity', () => {
-    expect(swimSpeed(-420, 0)).toBe(swimSpeed(420, 0));
-    expect(swimSpeed(-420, 1)).toBe(swimSpeed(420, 1));
-  });
-});
-
-describe('expressionFor', () => {
-  it('maps the zones to faces', () => {
-    expect([0, 1, 2, 3, 4].map(expressionFor)).toEqual([
-      'mischievous',
-      'crazy',
-      'surprised',
-      'happy',
-      'excited',
-    ]);
-  });
-
-  it('is neutral outside the zones', () => {
-    expect(expressionFor(-1)).toBe('neutral');
-    expect(expressionFor(7)).toBe('neutral');
-  });
-});
-
-describe('moveFor', () => {
-  const all: DivePhase[] = ['perch', 'swim', 'away', 'final'];
-
-  it('dives from perch to swim: a flight with a hold, a splash in and a glide', () => {
-    const m = moveFor('perch', 'swim');
-    expect(m.kind).toBe('flight');
-    expect(m.action).toBe('dive');
-    expect(m.hold).toBeGreaterThan(0);
-    expect(m.splash).toBe('in');
-    expect(m.glide).toBeGreaterThan(0);
-  });
-
-  it('dives the same way when scrolled from perch straight to away', () => {
-    const m = moveFor('perch', 'away');
-    expect(m.kind).toBe('flight');
-    expect(m.action).toBe('dive');
-    expect(m.hold).toBeGreaterThan(0);
-    expect(m.splash).toBe('in');
-    expect(m.glide).toBeGreaterThan(0);
-  });
-
-  it('leaps out with a splash from swim back onto the perch', () => {
-    const m = moveFor('swim', 'perch');
-    expect(m.kind).toBe('flight');
-    expect(m.splash).toBe('out');
-    expect(m.glide).toBe(0);
-  });
-
-  it('swims off, without a flight or a splash, from swim to away', () => {
-    const m = moveFor('swim', 'away');
-    expect(m.kind).toBe('spring');
-    expect(m.action).toBe('swim');
-    expect(m.splash).toBeNull();
-  });
-
-  it('springs from away or final back into swim, without a flight', () => {
-    for (const from of ['away', 'final'] as const) {
-      const m = moveFor(from, 'swim');
-      expect(m.kind).toBe('spring');
-      expect(m.arc).toBe(0);
-      expect(m.splash).toBeNull();
-    }
-  });
-
-  it('goes to final as a flight with the largest arc among the hops', () => {
-    for (const from of ['perch', 'swim', 'away'] as const) {
-      const m = moveFor(from, 'final');
-      expect(m.kind).toBe('flight');
-      expect(m.splash).toBeNull();
-    }
-    const finalArc = moveFor('swim', 'final').arc;
-    for (const from of ['perch', 'swim', 'away'] as const) {
-      expect(moveFor(from, 'final').arc).toBe(finalArc);
-    }
-    for (const from of all) {
-      for (const to of all) {
-        const m = moveFor(from, to);
-        if (m.action === 'happy') expect(finalArc).toBeGreaterThanOrEqual(m.arc);
-      }
-    }
-  });
-
-  it('only the dive has a hold or a glide', () => {
-    for (const from of all) {
-      for (const to of all) {
-        const m = moveFor(from, to);
-        const dive = from === 'perch' && (to === 'swim' || to === 'away');
-        expect(m.hold > 0).toBe(dive);
-        expect(m.glide > 0).toBe(dive);
-      }
-    }
-  });
-
-  it('flights take some time and springs take none', () => {
-    for (const from of all) {
-      for (const to of all) {
-        const m = moveFor(from, to);
-        if (m.kind === 'flight') expect(m.duration).toBeGreaterThan(0);
-        else expect(m.duration).toBe(0);
-      }
-    }
-  });
-});
-
-describe('SETTLED', () => {
-  it('holds the resting action of each beat', () => {
-    expect(SETTLED).toEqual({ perch: 'sit', swim: 'swim', away: 'idle', final: 'wave' });
+  it('takes 4 to 6.5 seconds, whatever the height', () => {
+    expect(sinkAt(3.9, 100).done).toBe(false);
+    expect(sinkAt(4, 100).done).toBe(true);
+    expect(sinkAt(6.5, 5000).done).toBe(true);
   });
 });
 
@@ -415,20 +211,5 @@ describe('throwLift', () => {
 
   it('is 0 for no rise and no drop', () => {
     expect(throwLift(0, 0)).toBe(0);
-  });
-});
-
-describe('blend', () => {
-  it('leaves at full rate and has faded out, flat, by the landing', () => {
-    expect(blend(0)).toEqual({ at: 0, rate: 1 });
-    expect(blend(1).at).toBe(0);
-    expect(blend(1).rate).toBeCloseTo(0, 10);
-  });
-
-  it('has a rate matching the numeric derivative of `at`', () => {
-    const h = 1e-6;
-    for (const u of [0.1, 0.33, 0.5, 0.8]) {
-      expect(blend(u).rate).toBeCloseTo((blend(u + h).at - blend(u - h).at) / (2 * h), 5);
-    }
   });
 });

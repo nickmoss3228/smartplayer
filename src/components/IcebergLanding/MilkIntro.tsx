@@ -5,7 +5,10 @@ import HeroMark from './HeroMark';
 import { Actor, useNear } from './StepActor';
 
 /**
- * The top of "what to do about it": the penguin is back, now leading. In a loop
+ * NOT ON THE PAGE since 2026-12-25: kept, with its styles (.dv-milk) and its line
+ * (iceberg.steps.milkLine), to be put somewhere else later. Render <MilkIntro />.
+ *
+ * It was the top of "what to do about it": the penguin is back, now leading. In a loop
  * while it is on screen: the iceberg from the logo turns into a glass and fills
  * with milk; he reaches out, takes the glass (the logo's glass dims as it leaves
  * and it appears in his flipper), drinks it in three gulps as the milk drains;

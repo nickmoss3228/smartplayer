@@ -5,9 +5,8 @@ import { hush } from './speech';
 import { TRY_MARKERS, TRY_UNTIL } from './TryPlayer';
 
 /**
- * One story and one sound for the whole landing: the player and the checks in
- * the solutions, and the scenes at the end, all play through it, so starting one
- * stops the other. The story is asked for only once somebody `want`s it, which a
+ * One story and one sound for the whole landing: the player and the checks play
+ * through it, so starting one stops the other. The story is asked for only once somebody `want`s it, which a
  * section does when the reader gets near.
  */
 interface StoryDemo {

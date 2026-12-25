@@ -1,16 +1,15 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IoBulbOutline, IoCheckmark, IoMicOutline, IoVolumeHigh } from 'react-icons/io5';
+import { IoMicOutline, IoVolumeHigh } from 'react-icons/io5';
 import type { LeoPart1 } from '../Landing/leoPart1';
 import type { PhraseDemo } from '../LandingVariants/usePhraseDemo';
 import { say } from './speech';
 import { TRY_PEAKS } from './TryPlayer';
 
 /**
- * How malako checks what was heard and makes it stay, one under another: the
- * word tiles, the dictation, repeating aloud and the text that opens at the
- * end. They are the app's own elements, not pictures of them, and the first two
- * work: the words come from the two sentences the visitor has just played.
+ * Two of the app's own ways to practise, as its own elements and not pictures of
+ * them: the word tiles, which work (their words come from the two sentences the
+ * visitor has just played), and a voice recording beside the narrator's.
  */
 
 /** Words of the part: how they sound (the clip's file name in the part's vocabulary) and what they mean. */
@@ -21,13 +20,6 @@ const WORDS = [
 ];
 /** The tiles in their order on screen: the three words among others of the same part. */
 const TILES = ['квартира', 'удобный', 'только', 'местный магазин', 'около', 'добрый'];
-const DICTATION = { en: 'near', ru: 'около' };
-/** The two sentences and their translation, as in the PDF of the part. */
-const TEXT = [
-  { en: 'I’m a student and I’m studying designing now.', ru: 'Я студент и сейчас учусь на дизайнера.' },
-  { en: 'Because the local shop is near my house, it is convenient for me to work here.', ru: 'Местный магазин рядом с моим домом, поэтому мне удобно здесь работать.' },
-];
-
 /** Says a word: its clip from the story, or the browser's voice while the story is not loaded. */
 function useWord(demo: PhraseDemo, leo: LeoPart1 | null) {
   const [spoken, setSpoken] = useState<string | null>(null);
@@ -93,39 +85,8 @@ function WordTiles({ word }: { word: Word }) {
   );
 }
 
-function Dictation({ word }: { word: Word }) {
-  const { t } = useTranslation();
-  const [text, setText] = useState('');
-  const [hint, setHint] = useState(false);
-  const right = text.trim().toLowerCase() === DICTATION.en;
-  return (
-    <div className="ck-panel">
-      <Head on={word.on('ck-dict')} onPlay={() => word.play('ck-dict', DICTATION.en, DICTATION.ru)} title={t('iceberg.two.checks.dictAsk')} text={t('iceberg.two.checks.dictText')} />
-      <input
-        className={`ck-input${right ? ' is-right' : ''}`}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label={t('iceberg.two.checks.dictText')}
-        placeholder={hint ? `${DICTATION.en[0]}${' _'.repeat(DICTATION.en.length - 1)}` : ''}
-        maxLength={24}
-        lang="en"
-        autoComplete="off"
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
-      />
-      <p className="ck-foot" role="status">
-        {right ? (
-          <span className="ck-ok"><IoCheckmark aria-hidden="true" />{t('landingV.quiz.right')} <span lang="en">{DICTATION.en}</span> — <span lang="ru">{DICTATION.ru}</span></span>
-        ) : (
-          <button type="button" className="ck-ghost" onClick={() => { setHint(true); setText(''); }}><IoBulbOutline aria-hidden="true" />{t('iceberg.two.checks.hint')}</button>
-        )}
-      </p>
-    </div>
-  );
-}
-
-function Voice({ demo }: { demo: PhraseDemo }) {
+/** Recording your own voice: the narrator's phrase, and yours under it. */
+export function VoicePractice({ demo }: { demo: PhraseDemo }) {
   const { t } = useTranslation();
   const on = demo.playing && demo.source === 'ck-voice';
   // the visitor's own take is drawn a little off the narrator's: same shape, own rhythm
@@ -149,41 +110,17 @@ function Voice({ demo }: { demo: PhraseDemo }) {
   );
 }
 
-function PdfPage() {
-  const { t } = useTranslation();
-  return (
-    <div className="ck-page">
-      <p className="ck-page-title">{t('landingV.player.title')}</p>
-      {TEXT.map((l) => (
-        <div key={l.en}>
-          <p lang="en">{l.en}</p>
-          <p lang="ru">{l.ru}</p>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export default function Checks({ demo, leo }: { demo: PhraseDemo; leo: LeoPart1 | null }) {
+/** The word practice: hear a word, find what it means. */
+export function WordPractice({ demo, leo }: { demo: PhraseDemo; leo: LeoPart1 | null }) {
   const { t } = useTranslation();
   const word = useWord(demo, leo);
-  const rows: [string, ReactNode][] = [
-    ['words', <WordTiles word={word} />],
-    ['dictation', <Dictation word={word} />],
-    ['voice', <Voice demo={demo} />],
-    ['pdf', <PdfPage />],
-  ];
   return (
-    <ul className="ck">
-      {rows.map(([key, el]) => (
-        <li key={key} className="ck-row">
-          <div className="ck-text">
-            <h4>{t(`landingV.c.more.${key}.title`)}</h4>
-            <p>{t(`landingV.c.more.${key}.text`)}</p>
-          </div>
-          {el}
-        </li>
-      ))}
-    </ul>
+    <div className="ck-row">
+      <div className="ck-text">
+        <h4>{t('landingV.c.more.words.title')}</h4>
+        <p>{t('landingV.c.more.words.text')}</p>
+      </div>
+      <WordTiles word={word} />
+    </div>
   );
 }

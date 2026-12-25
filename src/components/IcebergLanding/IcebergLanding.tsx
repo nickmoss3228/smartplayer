@@ -8,13 +8,15 @@ import Speed from './Speed';
 import Perception from './Perception';
 import LetterO from './LetterO';
 import Linking from './Linking';
-import Difference from './Difference';
+import PlayerBlock from './PlayerBlock';
 import OwnText from './OwnText';
 import { StoryDemoProvider } from './StoryDemo';
 import StoryCast from './StoryCast';
 import Bubbles from './Bubbles';
 import DepthRail, { type RailStop } from './DepthRail';
 import Steps from './Steps';
+import Rich from './Rich';
+import Wave from './Wave';
 import Fish from './Fish';
 import Lazy3D, { prefersStill } from './Lazy3D';
 import StickyCta from './StickyCta';
@@ -33,18 +35,17 @@ import './twoProblems.css';
  * The landing (/), built as one argument and drawn as a dive down the iceberg
  * and back up (2026-11-13):
  * 1. what learners say ("I know the grammar, I have the vocabulary. By ear?
- *    I don't understand...") and the iceberg that answers it, with the way in
- *    (the CTA) on the first screen;
- * 2. the two problems under the water (2026-12-24, four before): spelling, which
+ *    I don't understand..."), the question why, and the iceberg that answers it;
+ * 2. the player to try (PlayerBlock), before any argument, and the rest of what
+ *    malako does (Steps): the audio vocabulary, the audio quizzes, the comics and
+ *    the voice recording (all since 2026-12-25);
+ * 3. the stories (StoryCast), folded to their start;
+ * 4. last, why it is made this way: the two problems under the water (2026-12-24, four before): spelling, which
  *    goes on into the sounds Russian lacks (LetterO, Perception), and speed, which
  *    goes on into words running together (Speed, Linking). Four bands of water,
  *    darker the deeper; each fades into the next, fish cross them, bubbles and 3D
  *    marine snow drift in the deep ones. DepthRail at the right edge shows the place;
- * 3. the way up (Steps): a solution for each problem, with the player to try, the
- *    water lightening until the claim breaks the surface;
- * 4. the stories (StoryCast), folded to their start;
- * 5. what sets malako apart (Difference);
- * 6. "Try it yourself" over the whole iceberg in 3D, the page ending in the water.
+ * 5. a short way up through the surface, and "Try it yourself" over the whole iceberg in 3D, the page ending in the water.
  *
  * The page with four problems is saved in player/backups/landing-four-problems-2026-12-24.
  *
@@ -90,7 +91,7 @@ export function water(i: number) {
 export const LAYER_KEYS = ['spelling', 'speed', 'perception', 'linking'] as const;
 
 /** The page's bands: each one's loops (waves, bubbles, rays, floes) run only while it is on screen. */
-export const BANDS = '.ib-hero, .dv-wave, .dv-zone, .dv-ascent, .dv-air, .ib-sec, .ib-final';
+export const BANDS = '.ib-hero, .dv-wave, .dv-zone, .dv-ascent, .dv-rise, .dv-air, .ib-sec, .ib-final';
 
 /** The flat berg, shown until the 3D one loads and wherever WebGL is missing: tip above the middle line, body below. */
 export function BergDrawing() {
@@ -158,11 +159,16 @@ export default function IcebergLanding() {
   // spelling hides the sound, and the sound itself is new; speech is fast, and its words run together
   const sections = [<LetterO key="letter" />, <Perception key="perception" />, <Speed key="speed" />, <Linking key="linking" />];
   const stops: RailStop[] = [
+    { at: '.pb', label: t('iceberg.two.rail.player') },
+    { at: '.sv', label: t('iceberg.steps.items.0.short') },
+    { at: '.qz', label: t('iceberg.two.rail.quizzes') },
+    { at: '.sl-comics', label: t('iceberg.two.rail.comics') },
+    { at: '.sl-voice', label: t('landingV.c.more.voice.title') },
+    { at: '.ib-cast', label: t('iceberg.two.rail.stories') },
+    { at: '.pb-why', label: t('iceberg.two.rail.why') },
     { at: '.dv-z1', label: t('iceberg.two.berg.spelling.title') },
     { at: '.dv-z3', label: t('iceberg.two.berg.speed.title') },
-    { at: '.dv-ascent', label: t('iceberg.two.solution') },
-    { at: '.ib-cast', label: t('iceberg.two.rail.stories') },
-    { at: '.df', label: t('iceberg.two.rail.difference') },
+    { at: '.dv-final', label: t('iceberg.cta.button') },
   ];
   const rootRef = useRef<HTMLDivElement>(null);
   const { heroClass, bergReady } = useHeroIntro();
@@ -190,14 +196,13 @@ export default function IcebergLanding() {
     <div ref={rootRef} className="ib ib-dive" data-skin="deep">
       <header className={heroClass}>
         <div className="ib-wrap">
-          {/* what malako is, read across the mark: «Твой аудио (mark) тренажёр» */}
+          {/* what malako is, read across the mark: «Твой Английский (mark) Аудио Тренажёр» */}
           <div className="ib-lockup">
             <span className="ib-lockup-word">{t('iceberg.hero.markLeft')}</span>
             <HeroMark />
             <span className="ib-lockup-word">{t('iceberg.hero.markRight')}</span>
           </div>
           <p className="ib-brand">{t('brand')}</p>
-          <Slogan className="ib-slogan" />
           {/* what learners say: two things ticked off and greyed, so the eye lands on the one that hurts */}
           <h1 className="ib-question">
             {checks.map((line) => (
@@ -210,23 +215,20 @@ export default function IcebergLanding() {
               <Trans t={t} i18nKey="iceberg.hero.pain" components={{ u: <span className="ib-q-hurt" /> }} />
             </span>
           </h1>
-          {/* the way in, on the first screen too, not only at the bottom */}
-          <Link to={TRY_IT_PATH} state={TRY_IT_STATE} className="ib-cta dv-hero-cta">
-            {t('iceberg.cta.button')}
-            <ArrowRightIcon aria-hidden="true" />
-          </Link>
+          {/* no button here (2026-12-25): the question the iceberg under it answers */}
+          <p className="ib-ask">{t('iceberg.two.hero.ask')}</p>
         </div>
-        {/* the penguin sits on the berg's side until the reader scrolls on: then he dives and goes down out of sight */}
+        {/* the penguin sits on the berg's side, then dives to its bottom, once (DivingPenguin) */}
         <div className="ib-berg-wrap dv-room">
           <div className="dv-perch">
-            <Iceberg ready={bergReady} keys={PROBLEMS} base="iceberg.two.berg" titles={false} />
+            <Iceberg ready={bergReady} keys={PROBLEMS} base="iceberg.two.berg" titles={false} marks />
             {/* still, until the live one takes over (and for good under reduced motion) */}
             <img className={`dv-perch-still${penguinLive ? ' off' : ''}`} src={penguinStill} alt="" aria-hidden="true" draggable={false} />
           </div>
         </div>
         <div className="ib-wrap ib-hero-foot">
-          <a href="#ib-letter-title" className="ib-down">
-            {t('iceberg.hero.down')}
+          <a href="#pb-title" className="ib-down">
+            {t('iceberg.two.hero.down')}
             <ArrowDownIcon aria-hidden="true" />
           </a>
         </div>
@@ -235,6 +237,27 @@ export default function IcebergLanding() {
       <DepthRail stops={stops} label={t('iceberg.two.rail.label')} />
       <StickyCta label={t('iceberg.cta.button')} />
       <DivingPenguin onLive={onPenguinLive} />
+
+      {/* one story and one sound for the player, the quiz and the checks */}
+      <StoryDemoProvider>
+      <PlayerBlock />
+      {/* «А ещё…»: the audio vocabulary, the quizzes, the comics, the voice recording */}
+      <Steps />
+      {/* the stories themselves: Leo introduces his people */}
+      <StoryCast />
+      </StoryDemoProvider>
+
+      {/* the problems come last: why the trainer is made the way it is */}
+      <div className="ib-wrap pb-why">
+        <div className="ib-claim">
+          <h2 className="ib-claim-text"><Rich text={t('iceberg.two.player.why')} /></h2>
+          <Link to={TRY_IT_PATH} state={TRY_IT_STATE} className="ib-cta">
+            {t('iceberg.cta.button')}
+            <ArrowRightIcon aria-hidden="true" />
+          </Link>
+        </div>
+        <h2 className="pb-title">{t('iceberg.two.player.problems')}</h2>
+      </div>
 
       {sections.map((section, i) => (
         <div key={i}>
@@ -258,13 +281,12 @@ export default function IcebergLanding() {
         </div>
       ))}
 
-      {/* the way up: the steps rise out of the deep and break the surface */}
-      <StoryDemoProvider>
-        <Steps />
-        {/* the stories themselves: Leo introduces his people, so the page sells the fun before the arguments */}
-        <StoryCast />
-        <Difference />
-      </StoryDemoProvider>
+      {/* the way up: out of the deep and through the surface, to the last iceberg */}
+      <div className="dv-rise" aria-hidden="true">
+        <Fish count={4} seed={3} />
+        <Bubbles count={8} />
+      </div>
+      <Wave from={WATER[0]} to={ROOM} tall />
 
       {/* the whole iceberg at last: the tip in the air, the body under the waterline */}
       <section className="ib-final dv-final">
