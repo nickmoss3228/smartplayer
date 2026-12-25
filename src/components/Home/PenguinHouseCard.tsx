@@ -3,8 +3,8 @@
 // The penguin's stage on the hub: a tall card under the Continue row where he
 // lives at full height in his living room (a picture of the 3D room of /house,
 // fire and tree). HomePenguin greets the learner and puts on a show for his
-// mood; a tag at the top says how he feels. At the bottom: a week of milk as
-// seven glasses (one glass a day, so a full row is a week fed), then two
+// mood; a tag at the top says how he feels. Across from it: a week of milk as
+// seven glasses (one glass a day, so a full row is a week fed). At the bottom two
 // buttons: into the house and to the wardrobe. When the milk runs low or out
 // he is sad, and the first button becomes "listen to a story" instead, since a
 // story is what earns him milk.
@@ -37,7 +37,7 @@ const secondary =
 /** A glass in the week row: drawn in CSS, filled white or just an outline. */
 const Glass = ({ full }: { full: boolean }) => (
   <span
-    className={`block h-[24px] w-[17px] rounded-[3px_3px_6px_6px] border-2 ${
+    className={`block h-[21px] w-[14px] rounded-[3px_3px_6px_6px] border-2 ${
       full ? 'border-white bg-[linear-gradient(to_top,#fff_78%,transparent_78%)]' : 'border-white/45'
     }`}
   />
@@ -58,7 +58,7 @@ const PenguinHouseCard = () => {
 
   return (
     <div
-      className="group relative flex h-[clamp(440px,64svh,580px)] flex-col overflow-hidden rounded-card border border-line bg-[#1d120c] lg:h-full lg:min-h-[540px]"
+      className="group relative flex h-[clamp(300px,43svh,387px)] flex-col overflow-hidden rounded-card border border-line bg-[#1d120c] lg:h-full lg:min-h-[360px]"
     >
       {/* His living room fills the card: it leans in a little when the card is hovered, as if stepping closer. */}
       <img
@@ -86,8 +86,9 @@ const PenguinHouseCard = () => {
       )}
 
       <div className="pointer-events-none relative z-20 flex flex-1 flex-col justify-between p-4">
-        <div className="flex flex-col items-start gap-1.5">
-          <span className="text-lg font-extrabold leading-tight text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]">{t('house.card.title')}</span>
+        <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <span className="text-lg max-[374px]:text-base font-extrabold leading-tight text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]">{t('house.card.title')}</span>
           {house && (
             <span
               className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold leading-none shadow-sm ${
@@ -99,29 +100,33 @@ const PenguinHouseCard = () => {
             </span>
           )}
         </div>
+        {/* the milk up here, across from the title: the floor in front of the tree is his */}
+        {house && (
+          <div className="flex flex-none flex-col items-end gap-1.5 text-white">
+            <span
+              role="img"
+              aria-label={t('house.card.week', { count: days })}
+              className="flex flex-none gap-1"
+            >
+              {Array.from({ length: WEEK }, (_, i) => (
+                <Glass key={i} full={i < days} />
+              ))}
+            </span>
+            <span className="flex items-center gap-1.5 text-[13px] font-bold [text-shadow:0_1px_4px_rgba(0,0,0,0.6)]">
+              <MilkIcon size={16} className="flex-none text-[#bfe3ff]" />
+              {/* the narrowest phones: just the number, or the title wraps down over his face */}
+              <span aria-hidden="true" className="hidden max-[374px]:inline">{house.milk}</span>
+              <span className="max-[374px]:sr-only">
+                {t('house.card.milk', { count: house.milk })}
+                {/* on a phone the glasses say how long it lasts; wider, the words say it too */}
+                {!hungry && <span className="hidden font-semibold text-white/75 sm:inline"> · {t('house.card.days', { count: house.daysOfMilk })}</span>}
+              </span>
+            </span>
+          </div>
+        )}
+        </div>
 
         <div className="flex flex-col gap-3">
-          {house && (
-            <div className="flex items-center justify-between gap-3 text-white">
-              <span className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold [text-shadow:0_1px_4px_rgba(0,0,0,0.5)]">
-                <MilkIcon size={16} className="flex-none text-[#bfe3ff]" />
-                <span className="truncate">
-                  {t('house.card.milk', { count: house.milk })}
-                  {/* on a phone the glasses say how long it lasts; wider, the words say it too */}
-                  {!hungry && <span className="hidden font-semibold text-white/75 sm:inline"> · {t('house.card.days', { count: house.daysOfMilk })}</span>}
-                </span>
-              </span>
-              <span
-                role="img"
-                aria-label={t('house.card.week', { count: days })}
-                className="flex flex-none gap-[5px]"
-              >
-                {Array.from({ length: WEEK }, (_, i) => (
-                  <Glass key={i} full={i < days} />
-                ))}
-              </span>
-            </div>
-          )}
           <div className="flex gap-2">
             {sad ? (
               // the longer label, so it gets more of the row

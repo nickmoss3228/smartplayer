@@ -17,6 +17,7 @@ import type { ContinueTarget, StartedStory } from '../../modules/hub/hubData';
 import type { OverviewData } from '../../types/Dashboard';
 import { formatPartList } from '../../modules/hub/remainingParts';
 import { useContinueComic, usePartTitles } from './useHubData';
+import { imageCors } from '../../services/preload';
 
 const card = 'bg-white rounded-card border border-line';
 const eyebrow = 'm-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim';
@@ -182,6 +183,7 @@ const ContinueRow = ({ target }: { target: ContinueTarget }) => {
       <span className="relative h-16 w-16 flex-none overflow-hidden rounded-[14px] bg-white/10 sm:h-20 sm:w-28">
         {comic && (
           <img
+            crossOrigin={imageCors(comic)}
             src={comic}
             alt=""
             className="absolute inset-0 h-full w-full object-cover object-[50%_30%] transition-transform duration-500 group-hover:scale-[1.06]"

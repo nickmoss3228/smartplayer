@@ -48,6 +48,7 @@ import {
 } from "../modules/comicPractice/panelQuizProgress";
 import {
   fetchPublishedStoryStrict,
+  peekPublishedStory,
   PublishedStory,
 } from "../services/storyServices";
 import { AudioTrack } from "../types";
@@ -63,6 +64,7 @@ import { useGuide } from "../components/PenguinGuide/useGuide";
 import GuideButton from "../components/PenguinGuide/GuideButton";
 import PlayerGuide from "../components/PenguinGuide/PlayerGuide";
 import RunningTitle from "../components/Player/RunningTitle";
+import { usePageTint } from "../hooks/usePageTint";
 
 // Whether a track's «Практика» button (the quiz and the practice games) stays
 // unlocked persists across visits (not just the current session) once the
@@ -192,13 +194,15 @@ const Player = React.memo(() => {
     window.scrollTo(0, 0);
   }, [routerLocation.pathname]);
 
-  const themes: Record<Difficulty, { background: string }> = {
-    easy: { background: "from-green-500 via-emerald-500 to-teal-500" },
-    medium: { background: "from-yellow-300 via-orange-400 to-red-500" },
-    hard: { background: "from-red-500 via-purple-500 to-pink-500" },
+  // `top` is the gradient's first colour, for the strip under the phone's status bar.
+  const themes: Record<Difficulty, { background: string; top: string }> = {
+    easy: { background: "from-green-500 via-emerald-500 to-teal-500", top: "var(--color-green-500)" },
+    medium: { background: "from-yellow-300 via-orange-400 to-red-500", top: "var(--color-yellow-300)" },
+    hard: { background: "from-red-500 via-purple-500 to-pink-500", top: "var(--color-red-500)" },
   };
 
   const theme = themes[difficulty] || themes.easy;
+  usePageTint(theme.top);
 
   // Reset per-track UI state whenever the level changes, but restore the
   // listened-gate from storage instead of always relocking it.
@@ -281,16 +285,23 @@ const Player = React.memo(() => {
 
   // Resolved once, from ONE source — the published story (see
   // modules/story/resolveStory.ts). Nothing plays until the server answers.
-  const [dbStory, setDbStory] = useState<PublishedStory | null>(null);
-  const [dbChecked, setDbChecked] = useState(false);
+  // A story already fetched (by the shelf, the hub, or the last part) paints at once.
+  const [dbStory, setDbStory] = useState<PublishedStory | null>(() => peekPublishedStory(difficulty, storySlug));
+  const [dbChecked, setDbChecked] = useState(() => dbStory !== null);
   // A network/server failure (not a 404): shown with a Retry, which bumps loadAttempt.
   const [dbLoadError, setDbLoadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    setDbChecked(false);
     setDbLoadError(false);
+    const known = peekPublishedStory(difficulty, storySlug);
+    if (known) {
+      setDbStory(known);
+      setDbChecked(true);
+      return;
+    }
+    setDbChecked(false);
     const load = async () => {
       try {
         const story = await fetchPublishedStoryStrict(difficulty, storySlug);
@@ -758,7 +769,7 @@ const Player = React.memo(() => {
     1 + (canRepeat && playerVisible ? 1 : 0) + (playerVisible && (!guide.seen || guide.open) ? 1 : 0);
 
   return dbStoryLoading ? (
-    <div className="flex justify-center items-center h-dvh">
+    <div className={`flex justify-center items-center h-dvh bg-gradient-to-b md:bg-gradient-to-br ${theme.background}`}>
       <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-white/70" />
     </div>
   ) : dbLoadError ? (
@@ -783,7 +794,7 @@ const Player = React.memo(() => {
     </div>
   ) : (
     <div
-      className={`h-dvh overflow-hidden bg-gradient-to-br ${theme.background} pt-1`}
+      className={`h-dvh overflow-hidden bg-gradient-to-b md:bg-gradient-to-br ${theme.background} pt-1`}
     >
       {previewEnded && (
         <div

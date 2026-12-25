@@ -1320,6 +1320,7 @@ export async function getOverview(req: AuthedRequest, res: Response) {
         return {
           storyId: meta.storyId,
           storyName: meta.storyName,
+          title: meta.title,
           characterIcon: meta.characterIcon,
           totalParts: meta.totalParts,
           completedParts,

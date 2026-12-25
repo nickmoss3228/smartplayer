@@ -350,6 +350,15 @@
   bottom: calc(var(--tabbar-gap) + var(--vv-lift, 0px));
 }
 
+/* The penguin's house fills the screen (pages/PenguinHouse), so its own buttons
+   keep clear of the notch, the home indicator and Safari's floating toolbar. */
+.house-top { top: max(0.75rem, env(safe-area-inset-top)); }
+.house-controls { bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + var(--vv-lift, 0px)); }
+.house-hungry { bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 7.25rem + var(--vv-lift, 0px)); }
+@media (min-width: 40rem) {
+  .house-hungry { bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 4rem + var(--vv-lift, 0px)); }
+}
+
 /* Glass, as close to iOS 26's Liquid Glass as a web page gets: the page behind
    is blurred and its colour pushed up (backdrop-filter, which Safari supports),
    a lit top edge and a darker lower edge give the pill its thickness, and a soft

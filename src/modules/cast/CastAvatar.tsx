@@ -1,6 +1,7 @@
 import React from 'react';
 import { IoLockClosed, IoPersonOutline } from 'react-icons/io5';
 import type { CastCard } from './castReveal';
+import { imageCors } from '../../services/preload';
 
 /**
  * A character's face. Round, because faces are — the one round thing in a
@@ -41,6 +42,7 @@ export const CastAvatar: React.FC<{ card: CastCard; accent: string; size: number
         style={{ ...box, boxShadow: `0 0 0 2px ${accent}` }}
       >
         <img
+          crossOrigin={imageCors(card.imageUrl)}
           src={card.imageUrl}
           alt=""
           loading="lazy"

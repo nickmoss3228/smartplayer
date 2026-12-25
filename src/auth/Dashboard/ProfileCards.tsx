@@ -183,19 +183,24 @@ export const StreakCard: React.FC<StreakProps> = ({ current, longest, week, goal
 
 // ── Badges ──────────────────────────────────────────────────────────────────
 
+// Four to a row at any phone width: the cells share the card, so the shelf never
+// runs past its edge. From sm up each badge has a fixed place of its own.
+const badgeCell = 'min-w-0 text-center sm:w-[76px] sm:flex-none';
+const badgeName = 'block mt-1.5 text-[11px] sm:text-[12px] font-bold leading-tight [overflow-wrap:anywhere]';
+
 const BadgeMedal: React.FC<{ badge: Badge }> = ({ badge }) => {
   const { t } = useTranslation();
   const Icon = badge.category.icon;
   return (
-    <li className="w-[76px] flex-none text-center">
+    <li className={badgeCell}>
       <span
-        className="relative mx-auto w-16 h-16 rounded-full bg-ink flex items-center justify-center overflow-hidden"
+        className="relative mx-auto w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-ink flex items-center justify-center overflow-hidden"
         style={{ boxShadow: 'inset 0 0 0 3px #fff, 0 0 0 2px #111' }}
       >
         {dots}
-        <Icon size={26} aria-hidden="true" className="relative text-white" />
+        <Icon aria-hidden="true" className="relative w-5 h-5 sm:w-[26px] sm:h-[26px] text-white" />
       </span>
-      <span className="block mt-1.5 text-[12px] font-bold leading-tight text-ink">
+      <span className={`${badgeName} text-ink`}>
         {t(`profile.badges.names.${badge.category.key}`, { tier: t(`profile.badges.tiers.${badge.tier.tier}`) })}
       </span>
     </li>
@@ -225,23 +230,23 @@ export const BadgeShelf: React.FC<ShelfProps> = ({ earned, next, onOpenAll }) =>
           {t('profile.badges.all', { count: earned.length, total: BADGE_TOTAL })}
         </button>
       </div>
-      <ul className="m-0 mt-3 p-0 list-none flex gap-2.5 overflow-x-auto">
+      <ul className="m-0 mt-3 p-0 list-none grid grid-cols-4 gap-1.5 sm:flex sm:gap-2.5">
         {shown.map((b) => (
           <BadgeMedal key={b.id} badge={b} />
         ))}
         {next && (
-          <li className="w-[76px] flex-none text-center">
+          <li className={badgeCell}>
             <span
-              className="mx-auto w-16 h-16 rounded-full flex items-center justify-center"
+              className="mx-auto w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center"
               style={{ background: `conic-gradient(#111 0 ${next.percent}%, #e4e1da ${next.percent}% 100%)` }}
               role="img"
               aria-label={t('profile.badges.nextAria', { percent: next.percent })}
             >
-              <span className="w-[50px] h-[50px] rounded-full bg-white flex items-center justify-center text-[13px] font-black text-ink">
+              <span className="w-[38px] h-[38px] sm:w-[50px] sm:h-[50px] rounded-full bg-white flex items-center justify-center text-[11px] sm:text-[13px] font-black text-ink">
                 {next.percent}%
               </span>
             </span>
-            <span className="block mt-1.5 text-[12px] font-bold leading-tight text-dim">
+            <span className={`${badgeName} text-dim`}>
               {t(`profile.badges.names.${next.category.key}`, { tier: t(`profile.badges.tiers.${next.tier.tier}`) })}
             </span>
           </li>

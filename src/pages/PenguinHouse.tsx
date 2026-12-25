@@ -30,6 +30,8 @@ import { useAuth } from '../context/AuthContext';
 import type { MascotAction, MascotExpression } from '../components/Mascot/mascotClips';
 import RoomScene from '../components/Room/RoomScene';
 import { ARCHICAD_LIVING } from '../components/Room/archicadLiving';
+import { usePageTint } from '../hooks/usePageTint';
+import { useViewportLift } from '../hooks/useViewportLift';
 
 const token = () => localStorage.getItem('token') ?? '';
 const refundSeenKey = (userId: string) => `malako.house.refundSeen.${userId}`;
@@ -49,6 +51,8 @@ function daysUntil(iso: string) {
 
 const PenguinHouse = () => {
   const { t } = useTranslation();
+  usePageTint('#140c08');
+  useViewportLift();
   const { setWalletDirect } = useWallet();
   const { look } = usePenguin();
   const { user } = useAuth();
@@ -172,12 +176,12 @@ const PenguinHouse = () => {
   const staleCream = house?.staleSoon?.cream ?? null;
 
   return (
-    // full screen between the navbar and the tab bar: the room is the page
-    <div className="fixed inset-x-0 top-13 bottom-(--tabbar-h) overflow-hidden bg-[#140c08]">
-      <RoomScene penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls living={ARCHICAD_LIVING} />
+    // the whole screen: Layout draws no navbar and no tab bar here, the arrow leads out
+    <div className="fixed inset-0 overflow-hidden bg-[#140c08]">
+      <RoomScene penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls controlsClassName="house-controls" living={ARCHICAD_LIVING} />
 
       {/* over the room's top edge: back, title, the balances */}
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex items-center gap-2 [&>*]:pointer-events-auto">
+      <div className="pointer-events-none house-top absolute inset-x-3 z-20 flex items-center gap-2 [&>*]:pointer-events-auto">
         <Link
           to="/home"
           aria-label={t('house.page.back')}
@@ -282,7 +286,7 @@ const PenguinHouse = () => {
       )}
 
       {hungry && (
-        <div className="absolute inset-x-3 bottom-32 z-10 sm:bottom-19 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-card bg-white/90 px-4 py-3 shadow-sm backdrop-blur">
+        <div className="house-hungry absolute inset-x-3 z-10 mx-auto flex max-w-[560px] flex-wrap items-center gap-3 rounded-card bg-white/90 px-4 py-3 shadow-sm backdrop-blur">
           <p className="m-0 flex-1 text-[14px] leading-snug text-ink">{t('house.card.hungry')}</p>
           <Link
             to="/levels"

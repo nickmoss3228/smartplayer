@@ -24,6 +24,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; url: string; aspect?: numb
     self.postMessage({ id, focus: rect && { ...rect, aspect: bitmap.width / bitmap.height } });
     bitmap.close();
   } catch {
-    self.postMessage({ id, focus: null });
+    // Not "no panel on this page": the page never arrived, so it is asked again next time.
+    self.postMessage({ id, focus: null, failed: true });
   }
 };

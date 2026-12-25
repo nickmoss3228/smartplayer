@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { IoExpandOutline } from "react-icons/io5";
 import { ComicsModal } from "./ComicsModal";
+import { imageCors } from "../../../services/preload";
 
 // ─── Preview card ─────────────────────────────────────────────────────────────
 interface ComicsDisplayProps {
@@ -65,6 +66,7 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
             focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
         >
           <img
+            crossOrigin={imageCors(src)}
             src={src}
             alt={title ?? ""}
             draggable={false}
@@ -94,6 +96,7 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
       "
       >
         <img
+          crossOrigin={imageCors(src)}
           src={src}
           alt={title ?? "Comics preview"}
           draggable={false}

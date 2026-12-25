@@ -9,6 +9,7 @@ import {
   zoomAt,
   type View,
 } from "./zoomMath";
+import { imageCors } from "../../../services/preload";
 
 const STEP = 0.5; // +/− buttons and keys
 const DOUBLE_TAP_SCALE = 2.5;
@@ -336,6 +337,7 @@ export const ComicsModal: React.FC<ModalProps> = ({ src, title, onClose }) => {
           they stay out of `style` so a render can't overwrite a live frame ── */}
       <img
         ref={imgRef}
+        crossOrigin={imageCors(src)}
         src={src}
         alt={title ?? "Comic"}
         draggable={false}

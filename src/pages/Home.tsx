@@ -52,9 +52,10 @@ const Home = () => {
       startedStories({
         overview,
         detailed,
+        locale,
         exclude: target ? { difficulty: target.difficulty, storyId: target.storyId } : null,
       }),
-    [overview, detailed, target],
+    [overview, detailed, locale, target],
   );
   const weekStart = useMemo(() => startOfWeek(new Date()), []);
   const weekParts = useMemo(() => partsCompletedSince(detailed, weekStart), [detailed, weekStart]);

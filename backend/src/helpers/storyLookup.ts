@@ -21,6 +21,7 @@ function toStoryMeta(story: Story): StoryRegistryEntry {
   return {
     storyId: story.storyId,
     storyName: story.storyName,
+    title: { en: story.titleEn, ru: story.titleRu },
     characterIcon: story.characterIcon,
     totalParts: story.totalParts,
   };

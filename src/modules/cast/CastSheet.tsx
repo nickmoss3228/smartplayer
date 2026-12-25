@@ -4,6 +4,7 @@ import { IoClose } from 'react-icons/io5';
 import Sheet from '../../components/Sheet/Sheet';
 import { CastAvatar } from './CastAvatar';
 import { castTimeline, defaultCastFocus, type CastCard } from './castReveal';
+import { imageCors } from '../../services/preload';
 
 const micro = 'font-mono text-[12px] uppercase tracking-[0.08em]';
 
@@ -192,6 +193,7 @@ export const CastSheet: React.FC<{
                   style={{ boxShadow: `0 0 0 2px ${accent}` }}
                 >
                   <img
+                    crossOrigin={imageCors(selected.imageUrl)}
                     src={selected.imageUrl}
                     alt=""
                     decoding="async"

@@ -2,6 +2,8 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { StoryOverview } from "../../types/Dashboard";
+import { overviewTitle } from "../../modules/hub/hubData";
+import { useAppLocale } from "../../types/storyGroups";
 
 interface StoryCardProps {
   story: StoryOverview;
@@ -11,6 +13,7 @@ interface StoryCardProps {
 
 const StoryCard: React.FC<StoryCardProps> = ({ story, onClick }) => {
   const { t } = useTranslation();
+  const locale = useAppLocale();
 
   const completedCount = story.completedParts.length;
   const percentage =
@@ -42,7 +45,7 @@ const StoryCard: React.FC<StoryCardProps> = ({ story, onClick }) => {
       <div className="flex items-center gap-3 mb-3">
         <span className="text-3xl">{story.characterIcon}</span>
         <div className="flex-1 min-w-0">
-          <p className="font-bold text-sm truncate">{story.storyName}</p>
+          <p className="font-bold text-sm truncate">{overviewTitle(story, locale)}</p>
           <p className="text-xs opacity-60">
             {isStarted
               ? t("dashboard.story.partsProgress", {

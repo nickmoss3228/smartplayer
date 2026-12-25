@@ -226,7 +226,7 @@ function App() {
                   element={
                     <ProtectedRoute>
                       {/* the room's own loading screen while its code (three.js) downloads */}
-                      <Suspense fallback={<HouseLoading className="fixed inset-x-0 top-13 bottom-(--tabbar-h) z-[15]" />}>
+                      <Suspense fallback={<HouseLoading className="fixed inset-0 z-[15]" />}>
                         <PenguinHouse />
                       </Suspense>
                     </ProtectedRoute>

@@ -15,7 +15,7 @@ import {
 import { themes } from '../../modules/levelprogress/themes.levelprogress';
 import { clearPlayerFromShelf } from '../../services/playerBack';
 import { preloadImages } from '../../services/preload';
-import { fetchPublishedStory, type PublishedStory } from '../../services/storyServices';
+import { fetchPublishedStory, peekPublishedStory, type PublishedStory } from '../../services/storyServices';
 import type { LevelProgressProps } from '../../types/LevelProgress';
 import { useAppLocale } from '../../types/storyGroups';
 import { resolveStory, withLocalizedTitles } from '../../modules/story/resolveStory';
@@ -71,12 +71,14 @@ export function useLevelProgressPage(props: LevelProgressProps) {
 
   // The published story — every story is one now. Re-asked per user: the
   // server decides which parts come back unlocked from who is asking.
-  const [dbStory, setDbStory] = useState<PublishedStory | null>(null);
-  const [dbChecked, setDbChecked] = useState(false);
+  const [dbStory, setDbStory] = useState<PublishedStory | null>(() => peekPublishedStory(difficultyKey, storySlug));
+  const [dbChecked, setDbChecked] = useState(() => dbStory !== null);
   useEffect(() => {
     let cancelled = false;
-    setDbStory(null);
-    setDbChecked(false);
+    const known = peekPublishedStory(difficultyKey, storySlug);
+    setDbStory(known);
+    setDbChecked(known !== null);
+    if (known) return;
     const load = async () => {
       // Never throws: a missing or unpublished story comes back as null.
       const story = await fetchPublishedStory(difficultyKey, storySlug);
@@ -137,7 +139,7 @@ export function useLevelProgressPage(props: LevelProgressProps) {
   // level: a published story's pages arrive with the database answer, after
   // the first render, and keying on the level preloaded the static list only.
   useEffect(() => {
-    preloadImages(comics.filter(Boolean));
+    preloadImages(comics, { first: true });
   }, [comics]);
 
   useEffect(() => {
