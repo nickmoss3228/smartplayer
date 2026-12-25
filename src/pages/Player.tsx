@@ -190,15 +190,18 @@ const Player = React.memo(() => {
     window.scrollTo(0, 0);
   }, [routerLocation.pathname]);
 
-  // `top` is the gradient's first colour, for the strip under the phone's status bar.
+  // `top` is the gradient's first colour, for the strip under the phone's status bar. A plain
+  // hex, because Tailwind's own is outside sRGB and blends differently in the two places.
   const themes: Record<Difficulty, { background: string; top: string }> = {
-    easy: { background: "from-green-500 via-emerald-500 to-teal-500", top: "var(--color-green-500)" },
-    medium: { background: "from-yellow-300 via-orange-400 to-red-500", top: "var(--color-yellow-300)" },
-    hard: { background: "from-red-500 via-purple-500 to-pink-500", top: "var(--color-red-500)" },
+    easy: { background: "from-green-500 via-emerald-500 to-teal-500", top: "#00c950" },
+    medium: { background: "from-yellow-300 via-orange-400 to-red-500", top: "#ffdf20" },
+    hard: { background: "from-red-500 via-purple-500 to-pink-500", top: "#fb2c36" },
   };
 
   const theme = themes[difficulty] || themes.easy;
-  usePageTint(theme.top);
+  // What the top edge really looks like: the panel over the gradient is 15% white.
+  const topColor = `color-mix(in srgb, white 15%, ${theme.top})`;
+  usePageTint(topColor);
 
   // Reset per-track UI state whenever the level changes, but restore the
   // listened-gate from storage instead of always relocking it.
@@ -799,8 +802,15 @@ const Player = React.memo(() => {
     </div>
   ) : (
     <div
-      className={`h-dvh overflow-hidden bg-gradient-to-b md:bg-gradient-to-br ${theme.background} pt-1`}
+      className={`h-dvh overflow-hidden bg-gradient-to-b [--tw-gradient-from-position:0.875rem] md:bg-gradient-to-br md:[--tw-gradient-from-position:0%] ${theme.background} pt-1`}
+      style={{ "--tw-gradient-from": theme.top } as React.CSSProperties}
     >
+      {/* Phones: iOS 26 blurs the top of a page into the status bar, title and all,
+          unless something fixed lies along the top edge in a colour of its own: then
+          it carries that colour up instead. WebKit wants it more than 10px tall and
+          the width of the screen (LocalFrameView::fixedContainerEdges). It is the
+          colour already there, so it cannot be seen. */}
+      <div aria-hidden="true" className="fixed inset-x-0 top-0 z-10 h-3.5 md:hidden" style={{ backgroundColor: topColor }} />
       {previewEnded && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 dialog-backdrop-in"
