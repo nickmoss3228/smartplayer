@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useInView } from './useInView';
 import { EarIcon } from './EarIcon';
 
@@ -55,10 +56,13 @@ const FOUR = ['spelling', 'speed', 'perception', 'linking'] as const;
  * `keys` are the layers under the water and `base` where their texts are: the landing
  * passes its two problems, /landing-demo keeps the four. `titles` false leaves the
  * boxes without a heading: the accented words in the lines carry the names.
+ * `marks` puts the hero's ticks on grammar and vocabulary, and a red cross on
+ * understanding by ear in place of its ear icon.
  */
-export default function Iceberg({ ready = true, keys = FOUR, base = 'iceberg.berg', titles = true }: { ready?: boolean; keys?: readonly string[]; base?: string; titles?: boolean }) {
+export default function Iceberg({ ready = true, keys = FOUR, base = 'iceberg.berg', titles = true, marks = false }: { ready?: boolean; keys?: readonly string[]; base?: string; titles?: boolean; marks?: boolean }) {
   const { t } = useTranslation();
   const [ref, seen] = useInView<HTMLDivElement>(0.2);
+  const tick = marks && <CheckIcon className="ib-tick" aria-hidden="true" />;
   const deep = keys.map((k) => t(`${base}.${k}`, { returnObjects: true }) as Deep);
 
   return (
@@ -85,8 +89,8 @@ export default function Iceberg({ ready = true, keys = FOUR, base = 'iceberg.ber
           <path className="ib-wave" d={WAVE} />
         </svg>
         <div className="ib-bob ib-labels">
-          <span className="ib-chip ib-top" style={{ left: '20%', top: '42%' }}>{t(`${base}.grammar`)}</span>
-          <span className="ib-chip ib-top ib-d1" style={{ left: '80%', top: '55%' }}>{t(`${base}.vocab`)}</span>
+          <span className="ib-chip ib-top" style={{ left: '20%', top: '42%' }}>{tick}{t(`${base}.grammar`)}</span>
+          <span className="ib-chip ib-top ib-d1" style={{ left: '80%', top: '55%' }}>{tick}{t(`${base}.vocab`)}</span>
         </div>
       </div>
 
@@ -125,7 +129,7 @@ export default function Iceberg({ ready = true, keys = FOUR, base = 'iceberg.ber
 
         <div className="ib-bob ib-column">
           <span className="ib-chip ib-flow ib-mid ib-d2">
-            <EarIcon className="ib-chip-ico" />
+            {marks ? <XMarkIcon className="ib-tick ib-tick-no" aria-hidden="true" /> : <EarIcon className="ib-chip-ico" />}
             <b>{t(`${base}.listeningWhy`)}</b>
           </span>
           {deep.map((d, i) => (

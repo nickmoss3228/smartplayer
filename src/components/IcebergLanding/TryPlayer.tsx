@@ -1,6 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IoChevronBack, IoChevronForward } from 'react-icons/io5';
 import type { LeoPart1 } from '../Landing/leoPart1';
@@ -12,12 +11,10 @@ import { TimeMarkers } from '../Player/Controls/TimeMarkers';
 import { formatTime } from '../Player/hooks/constants';
 import { playerThemes } from '../Player/playerThemes';
 import WordsButton from '../Player/Vocabulary/WordsButton';
-import QuizPenguin from '../Quiz/QuizPenguin';
 import Sheet from '../Sheet/Sheet';
 import { useWordLook, wordPageClass } from '../../modules/vocab/wordLook';
-import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
+import PartQuiz, { QUESTION } from './PartQuiz';
 
-const Quiz = lazy(() => import('../Quiz/Quiz'));
 const WordWindow = lazy(() => import('../Player/Vocabulary/WordWindow'));
 
 /**
@@ -28,7 +25,7 @@ const WordWindow = lazy(() => import('../Player/Vocabulary/WordWindow'));
  * phone player, wide screens the desktop one.
  *
  * As in the app, the quiz is not beside the player but inside it: «Практика» opens
- * it in the same panel (the app's own Quiz, with one question of the part), and it
+ * it in the same panel (PartQuiz: the app's own Quiz, with one question of the part), and it
  * lights up once both sentences have been heard. Unlike the app it is never locked:
  * a visitor may go straight to it.
  */
@@ -47,11 +44,6 @@ export const TRY_PEAKS = [
   [1,1,1,1,2,1,1,69,28,40,99,78,87,52,4,60,43,17,68,45,18,9,1,1,1,36,69,47,32,54,58,10,52,47,37,30,46,45,52,25,44,40,33,32,17,9,2,1,1,2],
 ];
 const BARS = TRY_PEAKS.flat();
-
-/** «Where does Leo work?», the part's third question. The landing grades it itself: a visitor has no progress to save. */
-const QUESTION = 2;
-const RIGHT = 3;
-const checkAnswer = async (_question: number, picked: number) => ({ correct: picked === RIGHT, correctOption: RIGHT });
 
 const NONE: Set<string> = new Set();
 const sayKey = (rate: number) => (rate <= 0.65 ? 'slow' : rate < 1 ? 'mid' : 'full');
@@ -89,8 +81,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
   const { t } = useTranslation();
   const wide = useWide();
   const [look] = useWordLook();
-  const [view, setView] = useState<'player' | 'quiz' | 'done'>('player');
-  const [won, setWon] = useState(false);
+  const [view, setView] = useState<'player' | 'quiz'>('player');
   const [words, setWords] = useState(false);
   /** Off plays the two sentences one after the other, as the app's «Подряд». */
   const [phrases, setPhrases] = useState(true);
@@ -138,9 +129,8 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
     return clip.current;
   }, []);
 
-  const question = useMemo(() => leo?.quiz.slice(QUESTION, QUESTION + 1) ?? [], [leo]);
   // fetched ahead, so the question is there the moment the quiz opens (its answers wait for it to be heard)
-  const asked = question[0]?.audio?.fast;
+  const asked = leo?.quiz[QUESTION]?.audio?.fast;
   useEffect(() => {
     if (!asked) return;
     const ahead = new Audio();
@@ -148,7 +138,6 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
     ahead.src = asked;
     return () => ahead.removeAttribute('src');
   }, [asked]);
-  const story = useMemo(() => (leo ? { src: leo.audioUrl, markers: leo.allMarkers ?? leo.markers } : null), [leo]);
 
   const status = demo.failed ? t('landingV.player.failed') : t(`landingV.player.say.${mine ? sayKey(demo.rate) : 'idle'}`);
   const controls = (layout: 'mobile' | 'desktop') => (
@@ -179,36 +168,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
 
   let body: ReactNode;
   if (view === 'quiz') {
-    body = (
-      <Suspense fallback={<div className="flex-1 rounded-card bg-ink" />}>
-        <Quiz
-          questions={question}
-          difficulty="easy"
-          storyId="leo"
-          partNumber={1}
-          rewardAvailable={false}
-          checkAnswer={checkAnswer}
-          storyAudio={story}
-          onClose={() => open('player')}
-          onQuizComplete={(r) => { setWon(r.correctAnswers > 0); setView('done'); }}
-        />
-      </Suspense>
-    );
-  } else if (view === 'done') {
-    body = (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-card bg-ink px-5 py-8 text-center text-panel-text shadow-xl dialog-panel-in" role="status">
-        <QuizPenguin mood={won ? 'passed' : 'failed'} className="w-[120px]" />
-        <p className="mb-3 max-w-[18em] text-balance text-[21px] font-extrabold leading-tight tracking-[-0.02em]">{t(won ? 'iceberg.two.quiz.right' : 'iceberg.two.quiz.wrong')}</p>
-        {won && (
-          <Link to={TRY_IT_PATH} state={TRY_IT_STATE} className="flex min-h-12 w-full max-w-[320px] items-center justify-center rounded-[3px] bg-white px-5 text-[15px] font-semibold text-ink transition-opacity hover:opacity-90">
-            {t('iceberg.cast.cta')}
-          </Link>
-        )}
-        <button type="button" onClick={() => open('player')} className={`min-h-12 w-full max-w-[320px] cursor-pointer rounded-[3px] px-5 text-[15px] font-semibold transition ${won ? 'border border-panel-line text-panel-text hover:border-panel-dim' : 'bg-white text-ink hover:opacity-90'}`}>
-          {t('quiz.end.backToPart')}
-        </button>
-      </div>
-    );
+    body = <PartQuiz leo={leo} onBack={() => open('player')} />;
   } else if (wide) {
     body = (
       <div className="flex flex-1 flex-col gap-4 text-left">

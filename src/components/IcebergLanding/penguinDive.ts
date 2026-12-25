@@ -1,18 +1,9 @@
-import type { MascotAction, MascotExpression } from '../Mascot/mascotClips';
-
 /**
- * The penguin's dive down the landing, as plain functions of what is on screen
- * (DivingPenguin.tsx measures, these decide), so the beats can be tested
- * without a browser:
- *
- * - perch: on the tip of the hero's iceberg, while the waterline is still low on screen;
- * - swim:  under water, beside the four layers and up the steps' rope;
- * - away:  swum off before the comics card, gone while the comics, the stories and the rivals talk;
- * - final: on the tip of the last iceberg, by the final button.
- *
- * Scrolling back runs the same beats backwards.
+ * The penguin's one dive off the hero's iceberg, as plain functions
+ * (DivingPenguin.tsx draws them), so it can be tested without a browser. It runs
+ * once, on its own clock: the scroll has no say in it. All of it is in the
+ * iceberg's own coordinates.
  */
-export type DivePhase = 'perch' | 'swim' | 'away' | 'final';
 
 /**
  * Penguin height in its canvas, in px (the page scales the box from there);
@@ -22,121 +13,32 @@ export type DivePhase = 'perch' | 'swim' | 'away' | 'final';
 export const BASE_H = 130;
 export const BOX = 1.5;
 
-export interface DiveMetrics {
-  /** Viewport height. */
-  vh: number;
-  /** Where the hero iceberg's waterline is on screen (px from the top of the viewport). */
-  waterline: number;
-  /** Top of the steps' comics card: the penguin leaves before it. */
-  surface: number;
-  /** Top of the final iceberg's stage. */
-  finalTop: number;
-}
-
-/** The line, as a share of the viewport height, where each beat changes. */
-export const LINES = { dive: 0.6, surface: 0.75, final: 0.8 } as const;
-
-export function phaseAt({ vh, waterline, surface, finalTop }: DiveMetrics): DivePhase {
-  if (finalTop < vh * LINES.final) return 'final';
-  if (waterline > vh * LINES.dive) return 'perch';
-  if (surface > vh * LINES.surface) return 'swim';
-  return 'away';
-}
-
 /**
- * Where it wanders while swimming, as -1..1 on each axis of its area: two
- * sines per axis at unrelated periods (seconds), so the path never visibly
- * repeats and it never parks in one spot. Slow enough to read as idle
- * swimming, not darting: about one crossing of its area every 6 s.
+ * The jump: seconds it crouches on the tip (`hold`) and is in the air (`air`), how
+ * high the arc tops out above the tip in penguin heights (`arc`), and seconds it
+ * coasts in the water, still streamlined, before it swims (`glide`).
  */
-export const ROAM = { x: [13, 5.3], y: [7.7, 3.9] } as const;
+export const JUMP = { hold: 0.22, air: 0.7, arc: 0.45, glide: 1.2 } as const;
 
-export function roam(t: number): Point {
-  const TAU = Math.PI * 2;
-  return {
-    x: 0.72 * Math.sin((TAU * t) / ROAM.x[0]) + 0.28 * Math.sin((TAU * t) / ROAM.x[1] + 1.1),
-    y: 0.65 * Math.sin((TAU * t) / ROAM.y[0] + 2) + 0.35 * Math.sin((TAU * t) / ROAM.y[1] + 0.4),
-  };
+/** The way down: px a second, within so many seconds whatever the iceberg's height; it fades over `fade` of the depth. */
+export const SINK = { speed: 135, seconds: [4, 6.5], from: 0.04, to: 0.97, fade: [0.86, 0.95] } as const;
+
+/** When it jumps: the waterline has come up to `line` of the screen and there is still water to see under it. */
+export const START = { line: 0.6, water: 0.35 } as const;
+
+export function canDive(vh: number, waterline: number, bottom: number): boolean {
+  return waterline <= vh * START.line && bottom >= vh * START.water;
 }
 
-/**
- * Its turn while swimming (it always faces the reader), in radians
- * counter-clockwise from head-up: it points its head the way it moves
- * through the water (vx, vy in px/s, screen axes: its own swimming plus the
- * scroll, which carries the water past it). Steep moves are flattened
- * (`steep`) and pulled a little towards the side it last swam to (`side`),
- * so going straight down it tips head-down at about 0.83π instead of
- * standing on its head; under `still` px/s it keeps its last aim.
- */
-export const AIM = { still: 25, steep: 0.6, side: 0.35 } as const;
+/** How clearly it shows at a depth: clear past the last of the texts, gone just above the bottom. */
+export const clearAt = (depth: number) => 1 - smoothstep(SINK.fade[0], SINK.fade[1], depth);
 
-export function swimAim(vx: number, vy: number, facing: 1 | -1, prev: number): number {
-  const speed = Math.hypot(vx, vy);
-  if (speed < AIM.still) return prev;
-  return headingAngle(vx + facing * AIM.side * speed, vy * AIM.steep);
-}
-
-/** How fast it beats its flippers: with the scroll, and twice as hard through "speed". */
-export function swimSpeed(velocity: number, zone: number): number {
-  const base = 0.8 + Math.min(Math.abs(velocity) / 700, 1.7);
-  return zone === 1 ? base * 1.5 : base;
-}
-
-/**
- * Its face in each band: zone 0-3 are the four layers (spelling, speed,
- * perception, linking), 4 the steps, -1 none of them.
- */
-export function expressionFor(zone: number): MascotExpression {
-  return (['mischievous', 'crazy', 'surprised', 'happy', 'excited'] as const)[zone] ?? 'neutral';
-}
-
-/** What it does once it has arrived in a beat. */
-export const SETTLED: Record<DivePhase, MascotAction> = {
-  // sat on the hero iceberg's sharp tip, legs over the front
-  perch: 'sit',
-  swim: 'swim',
-  away: 'idle',
-  final: 'wave',
-};
-
-export interface Move {
-  /**
-   * flight: a thrown arc through the air, from where it is to where the beat
-   * is (or to the water's edge, for a dive); spring: it swims there.
-   */
-  kind: 'flight' | 'spring';
-  /** Seconds it stays put first, gathering itself (the clip's crouch). */
-  hold: number;
-  /** Seconds in the air. */
-  duration: number;
-  /** How high the arc tops out above the higher of its two ends, in penguin heights. */
-  arc: number;
-  /** The clip during the move. */
-  action: MascotAction;
-  expression: MascotExpression;
-  /** Splash where it goes into the water, or where it comes out. */
-  splash: 'in' | 'out' | null;
-  /** Seconds it coasts under water after a dive, still streamlined, before it starts to swim. */
-  glide: number;
-}
-
-/** How it gets from one beat to the next. */
-export function moveFor(from: DivePhase, to: DivePhase): Move {
-  const flight = { kind: 'flight', hold: 0, glide: 0, splash: null } as const;
-  if (from === 'perch' && (to === 'swim' || to === 'away')) {
-    // crouch on the tip, spring up and over, in head first, coast down
-    return { ...flight, hold: 0.22, duration: 0.7, arc: 0.45, action: 'dive', expression: 'excited', splash: 'in', glide: 1.2 };
-  }
-  if (from === 'swim' && to === 'perch') {
-    // scrolled back to the top: out of the water and back onto the hero's tip
-    return { ...flight, duration: 0.8, arc: 0.4, action: 'swim', expression: 'happy', splash: 'out' };
-  }
-  if (to === 'swim' || (from === 'swim' && to === 'away')) {
-    // swims in from the side, or off it (up and away before the comics card)
-    return { kind: 'spring', hold: 0, duration: 0, arc: 0, action: 'swim', expression: to === 'swim' ? 'excited' : 'happy', splash: null, glide: 0 };
-  }
-  // hops in onto the last iceberg, back onto the first, or off the side
-  return { ...flight, duration: 0.9, arc: to === 'final' ? 0.6 : 0.45, action: 'happy', expression: 'happy' };
+/** `t` seconds after it went in: how deep it should be by now, 0 the surface and 1 the iceberg's bottom edge. */
+export function sinkAt(t: number, height: number): { depth: number; done: boolean } {
+  const seconds = Math.min(SINK.seconds[1], Math.max(SINK.seconds[0], height / SINK.speed));
+  const u = clamp01(t / seconds);
+  const depth = SINK.from + (SINK.to - SINK.from) * u;
+  return { depth, done: u >= 1 };
 }
 
 export interface Point {
@@ -171,16 +73,7 @@ export function throwLift(dy: number, rise: number): number {
   return (d + 2 * r + 2 * Math.sqrt(r * (d + r))) / 4;
 }
 
-/**
- * How much of a starting-speed mismatch is still in a throw at `u`, and its
- * rate: u(1-u)², which leaves at full rate and has faded out, still and
- * flat, by the landing. A throw that starts from a swimmer already on the
- * move adds `mismatch * seconds * blend(u)` to its path, so it carries on
- * smoothly into the arc instead of jolting, and still lands on the spot.
- */
-export const blend = (u: number) => ({ at: u * (1 - u) ** 2, rate: (1 - u) * (1 - 3 * u) });
-
-/** The roll that points its head along a velocity (screen axes), in swimRoll's terms. */
+/** The roll that points its head along a velocity (screen axes). */
 export const headingAngle = (vx: number, vy: number) => Math.atan2(-vx, -vy);
 
 /** `target`, plus or minus whole turns, as close as possible to `current`: so it turns the short way. */

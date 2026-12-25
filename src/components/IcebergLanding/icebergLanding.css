@@ -67,13 +67,13 @@
    beat and the iceberg last and slowest. `backwards` fill, so once a piece has
    landed its own styles (the checks' .7 opacity, the button's hover) take over.
    Reduced motion never gets .ib-intro (prefersStill in the hook). */
-.ib-intro:not(.ib-go) :is(.ib-mark, .ib-lockup-word, .ib-brand, .ib-slogan, .ib-q-check, .ib-q-pain, .dv-hero-cta, .ib-berg-wrap, .ib-down) { opacity: 0; }
-.ib-intro.ib-go :is(.ib-mark, .ib-lockup-word, .ib-brand, .ib-slogan, .ib-q-check, .ib-q-pain, .dv-hero-cta, .ib-down) { animation: ib-enter .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+.ib-intro:not(.ib-go) :is(.ib-mark, .ib-lockup-word, .ib-brand, .ib-slogan, .ib-q-check, .ib-q-pain, .ib-ask, .dv-hero-cta, .ib-berg-wrap, .ib-down) { opacity: 0; }
+.ib-intro.ib-go :is(.ib-mark, .ib-lockup-word, .ib-brand, .ib-slogan, .ib-q-check, .ib-q-pain, .ib-ask, .dv-hero-cta, .ib-down) { animation: ib-enter .8s cubic-bezier(.16, 1, .3, 1) backwards; }
 .ib-intro.ib-go .ib-slogan { animation-delay: 70ms; }
 .ib-intro.ib-go .ib-q-check:nth-child(1) { animation-delay: 150ms; }
 .ib-intro.ib-go .ib-q-check:nth-child(2) { animation-delay: 220ms; }
 .ib-intro.ib-go .ib-q-pain { animation-duration: .9s; animation-delay: 360ms; }
-.ib-intro.ib-go .dv-hero-cta { animation-delay: 500ms; }
+.ib-intro.ib-go :is(.ib-ask, .dv-hero-cta) { animation-delay: 500ms; }
 .ib-intro.ib-go .ib-berg-wrap { animation: ib-enter-berg 1.1s cubic-bezier(.16, 1, .3, 1) 420ms backwards; }
 .ib-intro.ib-go .ib-down { animation-delay: 720ms; }
 .ib-intro.ib-go .ib-q-check { animation-name: ib-enter-dim; }
@@ -82,12 +82,12 @@
    On desktop the slower cascade has room to breathe; on a phone the pain line
    used to land last of all, well after the reader had started scrolling. */
 @media (max-width: 640px) {
-  .ib-intro.ib-go :is(.ib-mark, .ib-lockup-word, .ib-brand, .ib-slogan, .ib-q-check, .ib-q-pain, .dv-hero-cta, .ib-down) { animation-duration: .6s; }
+  .ib-intro.ib-go :is(.ib-mark, .ib-lockup-word, .ib-brand, .ib-slogan, .ib-q-check, .ib-q-pain, .ib-ask, .dv-hero-cta, .ib-down) { animation-duration: .6s; }
   .ib-intro.ib-go .ib-slogan { animation-delay: 40ms; }
   .ib-intro.ib-go .ib-q-check:nth-child(1) { animation-delay: 80ms; }
   .ib-intro.ib-go .ib-q-check:nth-child(2) { animation-delay: 130ms; }
   .ib-intro.ib-go .ib-q-pain { animation-duration: .65s; animation-delay: 200ms; }
-  .ib-intro.ib-go .dv-hero-cta { animation-delay: 300ms; }
+  .ib-intro.ib-go :is(.ib-ask, .dv-hero-cta) { animation-delay: 300ms; }
   .ib-intro.ib-go .ib-berg-wrap { animation-delay: 300ms; }
   .ib-intro.ib-go .ib-down { animation-delay: 450ms; }
 }
@@ -100,10 +100,10 @@
 @media (max-width: 640px) { .ib-mark { width: 92px; height: 92px; margin-bottom: 3px; } }
 /* The words on either side of the mark. Equal side columns keep the mark on the page's centre line. */
 .ib-lockup { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: clamp(8px, 2vw, 20px); }
-/* the size of the «Грамматику знаю» lines (.ib-q-check); on phones «Твой аудио» wraps onto two lines */
+/* the size of the «Грамматику знаю» lines (.ib-q-check); twoProblems.css sizes and wraps them on small screens */
 .ib-lockup-word { font-size: clamp(24px, 5vw, 40px); font-weight: 800; letter-spacing: -.04em; line-height: 1.06; text-align: left; }
 .ib-lockup-word:first-child { text-align: right; }
-/* the narrowest phones: a smaller mark, so «тренажёр» still fits beside it */
+/* the narrowest phones: a smaller mark, so «Английский» still fits beside it */
 @media (max-width: 350px) { .ib-lockup .ib-mark { width: 64px; height: 64px; } }
 .ib-berg-wrap { max-width: 780px; margin: 36px auto 0; padding: 0 var(--gutter); }
 .ib-hero-foot { margin-top: 28px; }

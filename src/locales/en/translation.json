@@ -2420,12 +2420,24 @@
         "spelling": "The letters don’t tell you the sound, so the ear has to catch it. <b>But most of these sounds are new to it.</b>",
         "speed": "And it gets faster still: <b>the last sound of a word sticks to the next one</b>, and whole words run together."
       },
+      "hero": {
+        "ask": "Why?",
+        "down": "And we know how to fix that!"
+      },
+      "player": {
+        "title": "We built this trainer to break the listening barrier.",
+        "why": "Why the malako trainer is <b>the most effective tool</b> for <b>training your ear</b> for English",
+        "problems": "What problems does malako solve, and how does it do it?"
+      },
+      "also": "And there’s more…",
       "rail": {
         "label": "Where you are on the page",
+        "player": "Trainer",
         "stories": "Stories",
-        "difference": "Why malako"
+        "quizzes": "Audio quizzes",
+        "comics": "Comics",
+        "why": "Why malako"
       },
-      "solution": "Solution",
       "speedFix": "<b>We take each sentence on its own, slow it down and listen to it several times.</b>",
       "tryTitle": "Try it on two sentences",
       "quiz": {
@@ -2438,55 +2450,27 @@
       },
       "comic": {
         "title": "Make sure you understand it all, with comics",
-        "text": "A picture for every part shows who, where and what’s going on, so it’s easier to follow."
+        "text": "The comic shows who, where and what’s going on."
+      },
+      "quizzes": {
+        "title": "New. Audio quizzes!",
+        "text": "We’ll ask you about what you’ve just heard, like a real tutor."
       },
       "checks": {
         "listen": "Listen",
         "wordsAsk": "Which word do you hear?",
         "wordsMiss": "Not that one. Listen again",
         "wordsDone": "You know them all!",
-        "wordsCount": "{{n}} of {{total}} found",
-        "dictAsk": "What did you hear?",
-        "dictText": "Type the word in English",
-        "hint": "Hint"
+        "wordsCount": "{{n}} of {{total}} found"
       },
-      "claimA": "malako is an instrument that covers both problems",
-      "claimB": "and does it for you automatically.",
       "cast": {
         "open": "Keep reading",
         "fold": "Fold the comic"
-      },
-      "difference": {
-        "title": "What makes malako different",
-        "usual": "Usually",
-        "ours": "In malako",
-        "rows": [
-          {
-            "title": "You listen, you don’t read",
-            "usual": "text or subtitles run beside the sound, and the eyes do the ears’ work.",
-            "ours": "there is no English text in the player. It opens once you have finished the part by ear."
-          },
-          {
-            "title": "The speed changes by itself",
-            "usual": "you slow down, rewind and repeat by hand.",
-            "ours": "every phrase plays slowly, then faster, then at normal speed. You just listen."
-          },
-          {
-            "title": "One big story",
-            "usual": "lessons and clips have nothing to do with each other.",
-            "ours": "the stories have the same characters and a comic for every part. You want to know what happens next."
-          },
-          {
-            "title": "For people who think in Russian",
-            "usual": "words and grammar are explained, but not why speech is hard to hear.",
-            "ours": "the trainer is built around what stops Russian speakers from hearing English."
-          }
-        ]
       }
     },
     "hero": {
-      "markLeft": "Your audio",
-      "markRight": "trainer",
+      "markLeft": "Your English",
+      "markRight": "Audio Trainer",
       "checks": [
         "I know the grammar",
         "I know the words"
@@ -2495,10 +2479,10 @@
       "down": "Here’s why you can’t hear it"
     },
     "berg": {
-      "listeningWhy": "You can't follow it by ear because:",
       "grammar": "Grammar",
       "vocab": "Vocabulary",
       "listening": "Listening comprehension",
+      "listeningWhy": "You can't follow it by ear because:",
       "speed": {
         "title": "Speed",
         "lines": [
