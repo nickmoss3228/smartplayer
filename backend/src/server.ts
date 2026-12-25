@@ -3,7 +3,9 @@ import { connectDB } from "./config/db.js";
 import type { Server } from "node:http";
 import { config } from "./config/env.js";
 import { closeDb } from "./db/index.js";
+import { alertError, describeError } from "./helpers/errorAlerts.js";
 import { startReconciliation } from "./jobs/reconcilePayments.js";
+import { flushNotifications } from "./services/telegram.service.js";
 import {
   assertProvidersValid,
   assertPaymentsSafeForEnvironment,
@@ -16,6 +18,8 @@ import {
 // most of that; anything still open after it is cut so the process exits on
 // its own terms rather than being killed mid-write.
 const SHUTDOWN_GRACE_MS = 8_000;
+// Part of the above: how long a queued Telegram message may hold up the exit.
+const NOTIFICATION_FLUSH_MS = 3_000;
 
 // ── Process-level safety nets ───────────────────────────────────────────────
 //
@@ -28,10 +32,13 @@ const SHUTDOWN_GRACE_MS = 8_000;
 // backend back.
 process.on("unhandledRejection", (reason) => {
   console.error("[process] unhandled promise rejection:", reason);
+  alertError(`Unhandled rejection: ${describeError(reason)}`);
 });
 process.on("uncaughtException", (error) => {
   console.error("[process] uncaught exception, exiting:", error);
-  process.exit(1);
+  alertError(`The server crashed and is restarting: ${describeError(error)}`);
+  // Exits as soon as the alert is out, and after NOTIFICATION_FLUSH_MS regardless.
+  void flushNotifications(NOTIFICATION_FLUSH_MS).finally(() => process.exit(1));
 });
 
 async function start() {
@@ -113,6 +120,7 @@ async function start() {
     forceExit.unref();
 
     server.close(async () => {
+      await flushNotifications(NOTIFICATION_FLUSH_MS);
       try {
         await closeDb();
       } catch (error) {

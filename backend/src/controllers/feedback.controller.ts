@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { audit, isId } from "../db/index.js";
+import { notifyFeedback } from "../helpers/ownerNotifications.js";
 
 // These were Mongoose schema validators (maxLength on models/Feedback.js), so a
 // long submission used to fail inside save() and surface as a 500. A text
@@ -50,6 +51,7 @@ export const createFeedback = async (req: Request, res: Response) => {
       page: cleanPage(page),
     });
 
+    notifyFeedback(toJson(feedback), req.user?.username ?? null);
     res.status(201).json({ success: true, feedback: toJson(feedback) });
   } catch (err) {
     console.error("createFeedback error:", err);

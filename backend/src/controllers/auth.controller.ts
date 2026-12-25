@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import crypto from "crypto";
 import type { Request, Response } from "express";
 import { sessions, userDocs, users as usersRepo } from "../db/index.js";
+import { notifyLogin, notifySignup } from "../helpers/ownerNotifications.js";
 import { attachSession, signDeviceTicket } from "../helpers/sessionStore.js";
 import { config } from "../config/env.js";
 import { MIN_PASSWORD_LENGTH } from "../config/password.js";
@@ -279,6 +280,7 @@ export async function signup(req: Request, res: Response) {
           devices: result.devices,
         });
       }
+      notifySignup(user.username, req);
       // Same body verifyPhone returns on success, so the client has exactly
       // one shape to understand for "you are signed in".
       return res.status(201).json({
@@ -402,6 +404,7 @@ export async function login(req: Request, res: Response) {
       });
     }
 
+    notifyLogin(user.username, req);
     res.json({
       message: "Login successful",
       token: result.token,
@@ -483,6 +486,8 @@ export async function verifyPhone(req: Request, res: Response) {
       return res.status(400).json({ code: "INVALID_VERIFICATION", message: "The verification code is incorrect or expired." });
     }
 
+    // An older account proving its phone at login is a login, not a new account.
+    const isNewAccount = user.pendingRegistration;
     user.isPhoneVerified = true;
     // The account is real from here on; it can no longer be cleared away by
     // someone signing up with the same username.
@@ -513,6 +518,7 @@ export async function verifyPhone(req: Request, res: Response) {
       });
     }
 
+    (isNewAccount ? notifySignup : notifyLogin)(user.username, req);
     res.json({ token: result.token, user: { id: user._id, username: user.username, email: user.email, phoneNumber: user.phoneNumber, createdAt: user.createdAt, ...onboardingFields(user) } });
   } catch (error) {
     console.error("Phone verification error:", error);

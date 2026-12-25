@@ -1,5 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import helmet from "helmet";
+import { alertServerErrors } from "./helpers/errorAlerts.js";
 import { corsMiddleware } from "./middleware/cors.js";
 import { apiLimiter } from "./middleware/rateLimit.js";
 import { auditAdminAction } from "./middleware/auditLog.js";
@@ -75,6 +76,9 @@ app.use((req, res, next) => {
   );
   next();
 });
+
+// Above every route, the payment webhook included.
+app.use(alertServerErrors);
 
 // corsMiddleware MUST stay above the limiter. A 429 emitted without an
 // Access-Control-Allow-Origin header is reported by the browser as a CORS

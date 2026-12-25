@@ -30,6 +30,7 @@
 import { db, payments as paymentsRepo } from "../db/index.js";
 import { config } from "../config/env.js";
 import { getProvider } from "../services/payments/index.js";
+import { alertError, describeError } from "../helpers/errorAlerts.js";
 import { settlePayment, grantFor } from "../helpers/settlePayment.js";
 
 const MINUTE = 60 * 1000;
@@ -81,6 +82,7 @@ export async function reconcileOnce({ now = Date.now() }: { now?: number } = {})
       } catch (error) {
         stats.errors += 1;
         console.error(`[reconcile] ${row.providerPaymentId} failed:`, (error as Error).message);
+        alertError(`Checking pending payments failed: ${describeError(error)}`);
       }
     }
   }
@@ -104,6 +106,7 @@ export async function reconcileOnce({ now = Date.now() }: { now?: number } = {})
     } catch (error) {
       stats.errors += 1;
       console.error(`[reconcile] repair of ${payment.id} failed:`, (error as Error).message);
+      alertError(`A paid order (${payment.id}) could not be granted: ${describeError(error)}`);
     }
   }
 
@@ -162,9 +165,10 @@ export function startReconciliation(): ReturnType<typeof setInterval> | null {
   }
 
   const timer = setInterval(() => {
-    reconcileOnce().catch((error) =>
-      console.error("[reconcile] sweep failed:", (error as Error).message)
-    );
+    reconcileOnce().catch((error) => {
+      console.error("[reconcile] sweep failed:", (error as Error).message);
+      alertError(`The payment check failed: ${describeError(error)}`);
+    });
   }, RECONCILE_INTERVAL_MS);
 
   // Do not hold the process open on shutdown.

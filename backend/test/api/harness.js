@@ -84,6 +84,9 @@ Object.assign(process.env, {
   // a real key in .env can never make the suite send real mail.
   POSTBOX_ACCESS_KEY_ID: "",
   POSTBOX_SECRET_ACCESS_KEY: "",
+  // Pinned blank so the suite can never message the real Telegram chat.
+  TELEGRAM_RELAY_URL: "",
+  TELEGRAM_RELAY_SECRET: "",
 });
 
 export const ADMIN_CODE = "test-admin-code";

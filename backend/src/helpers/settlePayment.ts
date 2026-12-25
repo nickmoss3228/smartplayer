@@ -27,6 +27,7 @@ import type { Tx } from "../db/index.js";
 import type { PaymentWithItems } from "../db/repos/payments.repo.js";
 import { BUILT_IN_CATALOG, type Catalog } from "../config/priceCatalog.js";
 import { getCatalog } from "./catalogStore.js";
+import { notifyPayment } from "./ownerNotifications.js";
 
 /** The part of a payment rowsFor reads. */
 export interface GrantablePayment {
@@ -218,6 +219,7 @@ export async function settlePayment(
         `acquirer says ${confirmed.amountMinor}, order says ${known.amountMinor}. NOT granting.`
     );
     await paymentsRepo.markFailed(known.id, confirmed.raw ?? null);
+    void notifyPayment("amount_mismatch", known);
     return { outcome: "amount_mismatch", payment: known };
   }
 
@@ -254,6 +256,7 @@ export async function settlePayment(
     return { outcome: "replay", payment: known };
   }
 
+  void notifyPayment("granted", payment);
   return { outcome: "granted", payment };
 }
 

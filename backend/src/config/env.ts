@@ -130,6 +130,13 @@ export const config = {
     // player stretches the audio itself, as it always did.
     audioWorkerUrl: process.env.AUDIO_WORKER_URL?.trim().replace(/\/+$/, '') || null,
 
+    // Notifications to the owner's Telegram chat (services/telegram.service.ts).
+    // Either one missing means none are sent.
+    telegram: {
+        relayUrl: process.env.TELEGRAM_RELAY_URL?.trim() || null,
+        relaySecret: process.env.TELEGRAM_RELAY_SECRET?.trim() || null,
+    },
+
     // Where the browser lives. Read straight from process.env in
     // controllers/password.controller.js and services/email.service.js for
     // historical reasons; surfaced here because the payment return URL needs
