@@ -2,7 +2,7 @@
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { BrowserRouter, Link, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parentOf, resetBackNav } from '../services/backNav';
 import { useBackLayer, useBackMoves, useBackNavRoot, useGoBack } from './useBackNav';
 
@@ -30,6 +30,7 @@ const Page = () => {
     back: goBack,
     a: () => setOpen(['a']),
     b: () => setOpen(['a', 'b']),
+    onlyA: () => setOpen(['a']),
     swap: () => setOpen(['c']),
     guard: () => setOpen(['guard']),
     none: () => setOpen([]),
@@ -63,7 +64,9 @@ const App = () => {
   return <Page key={pathname} />;
 };
 
-const wait = () => act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+// Twice: effects run when act returns, and what they ask of history comes after that.
+const pause = () => act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+const wait = async () => { await pause(); await pause(); };
 const press = async (selector: string) => {
   act(() => (container.querySelector(selector) as HTMLElement).click());
   await wait();
@@ -159,6 +162,22 @@ describe('going back', () => {
     expect([shown(), open(), idx()]).toEqual(['/levels', '', 1]);
     await system();
     expect(shown()).toBe('/home');
+  });
+
+  it('two layers closing a moment apart step back two entries, not three', async () => {
+    await go('/levels');
+    await run('a');
+    await run('b');
+    expect(idx()).toBe(3);
+    // a real browser takes some milliseconds over a step back; jsdom hardly any
+    const step = window.history.go.bind(window.history);
+    const slow = vi.spyOn(window.history, 'go').mockImplementation((n) => void setTimeout(() => step(n), 30));
+    act(() => (container.querySelector('[data-do="onlyA"]') as HTMLElement).click());
+    await act(async () => { await new Promise((r) => setTimeout(r, 10)); });
+    act(() => (container.querySelector('[data-do="none"]') as HTMLElement).click());
+    await wait();
+    slow.mockRestore();
+    expect([shown(), open(), idx()]).toEqual(['/levels', '', 1]);
   });
 
   it('a layer may refuse to close, and is asked every time', async () => {
