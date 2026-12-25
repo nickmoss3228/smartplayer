@@ -13,7 +13,6 @@ import {
   saveLastListened,
 } from '../../modules/levelprogress/levelprogress.module';
 import { themes } from '../../modules/levelprogress/themes.levelprogress';
-import { clearPlayerFromShelf } from '../../services/playerBack';
 import { preloadImages } from '../../services/preload';
 import { fetchPublishedStory, peekPublishedStory, type PublishedStory } from '../../services/storyServices';
 import type { LevelProgressProps } from '../../types/LevelProgress';
@@ -131,9 +130,6 @@ export function useLevelProgressPage(props: LevelProgressProps) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
-
-  // A part opened from here comes back here, not to the level's shelf.
-  useEffect(clearPlayerFromShelf, []);
 
   // Warm the grid's comic pages. Keyed on the list itself rather than the
   // level: a published story's pages arrive with the database answer, after

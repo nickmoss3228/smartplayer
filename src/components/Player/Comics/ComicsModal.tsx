@@ -10,6 +10,7 @@ import {
   type View,
 } from "./zoomMath";
 import { imageCors } from "../../../services/preload";
+import { useBackLayer } from "../../../hooks/useBackNav";
 
 const STEP = 0.5; // +/− buttons and keys
 const DOUBLE_TAP_SCALE = 2.5;
@@ -27,6 +28,7 @@ interface ModalProps {
 
 export const ComicsModal: React.FC<ModalProps> = ({ src, title, onClose }) => {
   const { t } = useTranslation();
+  useBackLayer(true, onClose);
   // ── zoom / pan state ──────────────────────────────────────────────────────
   /**
    * viewRef is the source of truth. Gestures update it and the transform is

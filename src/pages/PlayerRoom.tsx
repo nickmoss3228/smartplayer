@@ -11,7 +11,8 @@
 
 import { lazy, Suspense } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { useGoBack } from "../hooks/useBackNav";
 import { IoChevronBack } from "react-icons/io5";
 import { ClockBadge } from "../modules/school/ClockBadge";
 import { usePhraseBook } from "../modules/school/phraseBook";
@@ -24,7 +25,7 @@ const SchoolCanvas = lazy(() =>
 
 const PlayerRoom = () => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const { userId } = useParams<{ userId: string }>();
   const { school, character, nickname, loading, error } = usePlayerSchool(userId);
   // Their school, but it talks in YOUR language.
@@ -52,7 +53,7 @@ const PlayerRoom = () => {
   const total = school.ownedRoomIds.length + buildableRooms(school.variantId, school.ownedRoomIds).length;
 
   return (
-    <div className="fixed inset-x-0 top-13 bottom-(--tabbar-h) overflow-hidden bg-[#d8ebf6]">
+    <div className="fixed inset-x-0 top-(--navbar-h) bottom-(--tabbar-h) overflow-hidden bg-[#d8ebf6]">
       <Suspense
         fallback={
           <div className="w-full h-full flex items-center justify-center">
@@ -76,7 +77,7 @@ const PlayerRoom = () => {
       </Suspense>
 
       <button
-        onClick={() => navigate("/players")}
+        onClick={goBack}
         title={t("players.back")}
         className="absolute left-3 top-3 flex items-center gap-1 text-xs font-semibold text-black/70 bg-white/90 rounded-full pl-2 pr-3 py-2 shadow-sm active:scale-95 transition-transform"
       >

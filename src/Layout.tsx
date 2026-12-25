@@ -1,9 +1,10 @@
 import { Navigate, useLocation, useNavigationType } from "react-router-dom";
 import Navbar from "./components/Navbar/Navbar";
 import TabBar from "./components/TabBar/TabBar";
-import { HUB_ENABLED } from "./config/features";
-import { ReactNode, useEffect } from "react";
+import { HUB_ENABLED, PHONE_TOPBAR } from "./config/features";
+import { ReactNode, useEffect, useLayoutEffect } from "react";
 import { useAuth } from "./context/AuthContext";
+import { useBackNavRoot } from "./hooks/useBackNav";
 import { useHeartbeat } from "./hooks/useHeartbeat";
 import { readLastLevel } from "./services/lastLevel";
 import { pausePreload } from "./services/preload";
@@ -24,6 +25,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const navigationType = useNavigationType();
   const { user, loading: authLoading } = useAuth();
   useHeartbeat(!!user);
+  useBackNavRoot();
 
   // iOS Safari keeps the previous page's scroll offset on a client-side route
   // change, so the new page would open scrolled down. Back/forward (POP) is
@@ -44,6 +46,13 @@ export function Layout({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => void warmUp(user?.id, readLastLevel()), WARM_UP_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [warm, user?.id]);
+
+  // A student's phone has no top bar: the tab bar is the navigation there. The
+  // class takes the bar's height out of every page (App.css, --navbar-h).
+  const noPhoneBar = HUB_ENABLED && !!user && !PHONE_TOPBAR;
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("no-topbar", noPhoneBar);
+  }, [noPhoneBar]);
 
   // A new account goes through /welcome before anything else. Decided here,
   // before the navbar renders, so the page it was headed for never flashes.
@@ -83,7 +92,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {!isPlayerRoute && !isAuthRoute && !isHouseRoute && <Navbar />}
+      {!isPlayerRoute && !isAuthRoute && !isHouseRoute && <Navbar desktopOnly={noPhoneBar && !location.pathname.startsWith("/admin")} />}
       {children}
       {showTabBar && <TabBar />}
     </>

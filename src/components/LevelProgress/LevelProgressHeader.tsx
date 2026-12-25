@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useGoBack } from '../../hooks/useBackNav';
 import type { Theme } from '../../types/LevelProgress';
 
 interface Props {
@@ -18,12 +18,12 @@ interface Props {
  */
 export const LevelProgressHeader: React.FC<Props> = ({ difficulty, theme, storyTitle, aside }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
 
   return (
     <div className="flex flex-none items-center gap-1 md:gap-4 animate-fade-in">
       <button
-        onClick={() => navigate(`/levels/${difficulty}`)}
+        onClick={goBack}
         aria-label={t('levelProgress.back')}
         className="-ml-2 flex h-11 flex-none items-center gap-1.5 px-2 text-sm text-black/60 cursor-pointer hover:text-black transition-colors"
       >

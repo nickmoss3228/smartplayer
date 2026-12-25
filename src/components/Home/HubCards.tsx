@@ -12,7 +12,6 @@ import MilkGlass from '../Levels/MilkGlass';
 import { themes } from '../../modules/levelprogress/themes.levelprogress';
 import { buttonPrimary, buttonSecondary } from '../ui/buttonStyles';
 import { saveLastLevel, type LevelId } from '../../services/lastLevel';
-import { saveShelfBack } from '../../services/shelfBack';
 import type { ContinueTarget, StartedStory } from '../../modules/hub/hubData';
 import type { OverviewData } from '../../types/Dashboard';
 import { formatPartList } from '../../modules/hub/remainingParts';
@@ -262,7 +261,6 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
               to={`/levels/${level.id}`}
               onClick={() => {
                 saveLastLevel(level.id);
-                saveShelfBack('/home');
               }}
               aria-current={on ? 'true' : undefined}
               className="group relative flex h-full min-h-[190px] flex-col overflow-hidden rounded-card bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] text-white no-underline

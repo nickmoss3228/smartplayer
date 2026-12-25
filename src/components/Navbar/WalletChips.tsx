@@ -6,7 +6,8 @@ interface WalletChipsProps {
   // "navbar"   → the compact pill row next to the avatar button, desktop only.
   // "dropdown" → same chips, mobile only, meant to sit inside the hamburger
   //              dropdown menu where there's no room for the navbar row.
-  variant?: "navbar" | "dropdown";
+  // "bare"     → the chips alone, at every width (Home, beside the greeting).
+  variant?: "navbar" | "dropdown" | "bare";
 }
 
 // Compact read-only wallet display for the Navbar, next to the avatar button.
@@ -29,6 +30,8 @@ const WalletChips = ({ variant = "navbar" }: WalletChipsProps) => {
       {wallet[key]}
     </div>
   ));
+
+  if (variant === "bare") return <>{chips}</>;
 
   if (variant === "dropdown") {
     return <div className="flex flex-wrap items-center gap-1.5">{chips}</div>;

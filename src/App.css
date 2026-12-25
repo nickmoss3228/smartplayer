@@ -443,3 +443,38 @@
 @media (prefers-reduced-motion: reduce) {
   .house-loading-bob, .house-loading-run { animation: none; }
 }
+
+/* The live penguin's canvas fills its box at every moment, over the pixel size
+   three.js writes on it: see MascotScene.tsx. */
+.mascot-canvas canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ── The top of a page ──────────────────────────────────────────────────────
+   --navbar-h is what the fixed navbar covers. A signed-in student's phone has no
+   navbar (Layout.tsx puts `no-topbar` on <html>), so there it is only the strip
+   under the phone's status bar. --page-top is where a page's first line starts. */
+:root {
+  --navbar-h: 3.25rem;
+  --page-top: calc(var(--navbar-h) + 1.75rem);
+}
+@media (max-width: 1023.98px) {
+  html.no-topbar {
+    --navbar-h: env(safe-area-inset-top, 0px);
+    --page-top: calc(var(--navbar-h) + 1rem);
+  }
+}
+
+/* components/ui/BackHeader. Its background reaches a little past the text on both
+   sides, and up under the status bar, so nothing shows through as the page scrolls. */
+.back-header {
+  top: 0;
+  margin: 0 -1rem;
+  padding: var(--navbar-h) 1rem 0;
+  min-height: calc(var(--navbar-h) + 3.25rem);
+  background: color-mix(in srgb, var(--color-room) 94%, transparent);
+}
+@media (min-width: 1024px) {
+  .back-header { position: static; padding-top: calc(var(--navbar-h) + 1.25rem); background: none; }
+}

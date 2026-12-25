@@ -4,10 +4,10 @@
 // own switches are per-device (modules/settings/preferences.ts); the account
 // rows act on the server through the same modals the dashboard used.
 import React, { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import BackHeader from "../components/ui/BackHeader";
 import { useTranslation } from "react-i18next";
 import {
-  IoChevronBack,
   IoChevronForward,
   IoCreateOutline,
   IoKeyOutline,
@@ -242,18 +242,9 @@ const Settings: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-room pt-16 pb-16 px-4">
-      <div className="max-w-xl mx-auto flex flex-col gap-6">
-        <div className="flex items-center gap-2">
-          <Link
-            to="/dashboard"
-            aria-label={t("settings.back")}
-            className="w-11 h-11 -ml-2 flex items-center justify-center rounded-[12px] text-ink hover:bg-white focus-visible:outline-2 focus-visible:outline-signal"
-          >
-            <IoChevronBack size={24} aria-hidden="true" />
-          </Link>
-          <h1 className="m-0 text-2xl font-extrabold tracking-tight text-ink">{t("settings.title")}</h1>
-        </div>
+    <div className="min-h-screen bg-room pb-16 px-4">
+      <div className="max-w-xl mx-auto flex flex-col gap-4">
+        <BackHeader title={t("settings.title")} backLabel={t("settings.back")} />
 
         <section aria-label={t("settings.goal.title")}>
           <SectionLabel>{t("settings.goal.title")}</SectionLabel>

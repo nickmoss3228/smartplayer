@@ -1,9 +1,9 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { IoTrophy, IoLibraryOutline} from "react-icons/io5";
 import { Theme } from "../../types/LevelProgress";
 import { DifficultyType } from "../../types/Progress";
+import { useBackLayer, useBackMoves } from "../../hooks/useBackNav";
 
 interface CongratsModalProps {
   isOpen: boolean;
@@ -26,13 +26,14 @@ export const CongratsModal: React.FC<CongratsModalProps> = ({
   storyTitle,
 }) => {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const { returnTo } = useBackMoves();
+  useBackLayer(isOpen, onClose);
 
   if (!isOpen) return null;
 
   const handleBrowseStories = () => {
     onClose();
-    navigate(`/levels/${difficulty}`);
+    returnTo(`/levels/${difficulty}`);
   };
 
   const handleNextDifficulty = () => {

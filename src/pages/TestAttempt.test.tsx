@@ -176,6 +176,26 @@ describe("TestAttempt", () => {
     expect(container.textContent).toContain("Plays left: 1");
   });
 
+  it("asks before leaving a running test, and stays when told to", async () => {
+    await render(inProgress());
+    const cross = container.querySelector<HTMLButtonElement>('button[aria-label="Leave the test"]')!;
+    await act(async () => cross.click());
+    expect(container.textContent).toContain("the clock keeps running");
+    await act(async () => button("Stay")!.click());
+    expect(container.textContent).not.toContain("the clock keeps running");
+    expect(container.textContent).toContain("Task 1 of 3");
+  });
+
+  it("asks too when a link around the test is tapped", async () => {
+    const tab = document.createElement("a");
+    tab.href = "/home";
+    document.body.appendChild(tab);
+    await render(inProgress());
+    await act(async () => tab.click());
+    tab.remove();
+    expect(container.textContent).toContain("Leave the test?");
+  });
+
   it("submits after confirmation and shows the result", async () => {
     api.submitTestAttempt.mockResolvedValue({ attempt: submitted(), certificate: null });
     await render(inProgress());
@@ -198,7 +218,7 @@ describe("TestAttempt", () => {
     expect(text).toContain("Questions about the recording");
     expect(text).toContain("0/1");
     expect(container.querySelector('[data-testid="mascot"]')!.getAttribute("data-action")).toBe("sad");
-    expect(container.querySelector('a[href="/testing"]')).not.toBeNull();
+    expect(button("Back to testing") ?? null).not.toBeNull();
   });
 
   it("keeps the review of each answer behind the Review answers button", async () => {
@@ -253,6 +273,6 @@ describe("TestAttempt", () => {
       ),
     );
     expect(container.textContent).toContain("This test could not be opened.");
-    expect(container.querySelector('a[href="/testing"]')).not.toBeNull();
+    expect(button("Back to testing") ?? null).not.toBeNull();
   });
 });

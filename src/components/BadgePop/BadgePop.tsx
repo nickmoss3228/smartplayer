@@ -13,6 +13,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Mascot from '../Mascot/Mascot';
 import { useAuth } from '../../context/AuthContext';
+import { useBackLayer } from '../../hooks/useBackNav';
 import { usePenguin } from '../../context/PenguinContext';
 import { fetchAchievements } from '../../services/achievementServices';
 import { getTotalListeningSeconds } from '../../hooks/useListeningTimer';
@@ -49,6 +50,7 @@ const BadgePop = () => {
   const lastCheck = useRef(0);
   const okRef = useRef<HTMLButtonElement>(null);
   const userId = user?.id ?? '';
+  useBackLayer(shown !== null, () => setShown(null));
 
   const check = useCallback(async () => {
     if (!userId) return;

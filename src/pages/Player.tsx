@@ -55,7 +55,7 @@ import { AudioTrack } from "../types";
 import { useListeningTimeSync } from "../hooks/useListeningTimeSync";
 import { useVocabProgress } from "../components/Player/hooks/useVocabProgress";
 import { getGuestStoryProgress, saveGuestQuizResult } from "../services/guestProgress";
-import { playerBackPath } from "../services/playerBack";
+import { useBackLayer, useBackMoves, useGoBack } from "../hooks/useBackNav";
 import { fetchQuizQuestions } from "../services/quizServices";
 import { preloadAudio } from "../services/preload";
 import { QuizQuestion } from "../types/Quiz";
@@ -135,16 +135,12 @@ const Player = React.memo(() => {
   const backPath = storySlug
     ? `/levels/${difficulty}/${storySlug}`
     : `/levels/${difficulty}`;
-  // Leaving goes back to the way in, which may be the level's shelf. Where the
-  // paywall or the sign-up sheet must open, it is still the story's page.
-  const exitPath = useMemo(
-    () => (storySlugParam ? playerBackPath(difficulty, storySlugParam) : backPath),
-    [difficulty, storySlugParam, backPath],
-  );
 
   const { refreshStoryProgress, getStoryData, storyProgress, isInitialLoad } = useProgress();
 
   const navigate = useNavigate();
+  const goBack = useGoBack();
+  const { leavePage, replacePage } = useBackMoves();
   const routerLocation = useLocation();
 
   const wavesurferRef = useRef<WaveSurferInstance | null>(null);
@@ -727,12 +723,21 @@ const Player = React.memo(() => {
     [skipped, audioTracks],
   );
   const openSkippedPart = useCallback(
-    (part: number) => navigate(`/levels/${difficulty}/${resolvedStorySlug}/${part}`),
-    [navigate, difficulty, resolvedStorySlug],
+    (part: number) => replacePage(`/levels/${difficulty}/${resolvedStorySlug}/${part}`),
+    [replacePage, difficulty, resolvedStorySlug],
   );
   const quizPassed = Boolean(
     (completedParts ?? getGuestStoryProgress(difficulty, resolvedStorySlug).completedParts).includes(level),
   );
+
+  // The exercises open inside the player. Back, and the arrow above them, close
+  // the one that is open; the next one leaves the player.
+  useBackLayer(showQuiz, () => setShowQuiz(false));
+  useBackLayer(showVocabQuiz, () => setShowVocabQuiz(false));
+  useBackLayer(showDictation, () => setShowDictation(false));
+  useBackLayer(showGapFill, () => setShowGapFill(false));
+  useBackLayer(showPanelQuiz, () => setShowPanelQuiz(false));
+  useBackLayer(showReplay, () => setShowReplay(false));
 
   const openPractice = useCallback(() => setShowPractice(true), []);
   const closePractice = useCallback(() => setShowPractice(false), []);
@@ -785,7 +790,7 @@ const Player = React.memo(() => {
           {t("player.retry")}
         </button>
         <button
-          onClick={() => navigate(exitPath)}
+          onClick={leavePage}
           className="cursor-pointer text-sm text-black/60 transition-colors hover:text-black"
         >
           {t("player.back")}
@@ -809,17 +814,17 @@ const Player = React.memo(() => {
               onClick={() =>
                 // Nothing is for sale: the way on is an account, not a purchase.
                 paywallEnabled
-                  ? navigate(backPath, { state: { openPaywall: true } })
-                  : navigate(user ? exitPath : '/login', {
-                      state: user ? undefined : { returnTo: exitPath },
-                    })
+                  ? replacePage(backPath, { openPaywall: true })
+                  : user
+                    ? leavePage()
+                    : navigate('/login', { state: { returnTo: backPath } })
               }
               className="mb-3 w-full cursor-pointer rounded-[3px] bg-gray-900 py-3 font-semibold text-white transition-opacity hover:opacity-90"
             >
               {paywallEnabled ? t("playerPreview.buy") : t("paywall.signUpToContinue")}
             </button>
             <button
-              onClick={() => navigate(exitPath)}
+              onClick={leavePage}
               className="cursor-pointer text-sm text-gray-400 transition-colors hover:text-gray-600"
             >
               {t("playerPreview.back")}
@@ -851,23 +856,9 @@ const Player = React.memo(() => {
               left-aligned row, with the story and part above the title. ── */}
           <div className="shrink-0 relative flex items-center justify-center min-h-[52px] px-2 md:justify-start md:gap-2 md:px-0">
             <button
-              onClick={() =>
-                showQuiz
-                  ? setShowQuiz(false)
-                  : showVocabQuiz
-                    ? setShowVocabQuiz(false)
-                    : showDictation
-                      ? setShowDictation(false)
-                      : showGapFill
-                        ? setShowGapFill(false)
-                        : showPanelQuiz
-                      ? setShowPanelQuiz(false)
-                      : showReplay
-                        ? setShowReplay(false)
-                        : navigate(exitPath)
-              }
+              onClick={goBack}
               aria-label={t("player.back")}
-              className="absolute left-3 flex items-center gap-1.5 text-black/60 cursor-pointer hover:text-black transition-colors text-sm md:static md:-ml-2.5 md:h-10 md:w-10 md:shrink-0 md:justify-center md:rounded-full md:hover:bg-black/5"
+              className="absolute left-0 flex h-11 w-11 items-center justify-center text-black/60 cursor-pointer hover:text-black transition-colors text-sm md:static md:-ml-2.5 md:h-10 md:w-10 md:shrink-0 md:justify-center md:rounded-full md:hover:bg-black/5"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -1027,7 +1018,7 @@ const Player = React.memo(() => {
                   onQuizComplete={handleQuizComplete}
                   onClose={() => setShowQuiz(false)}
                   onNextPart={() =>
-                    navigate(`/levels/${difficulty}/${resolvedStorySlug}/${level + 1}`)
+                    replacePage(`/levels/${difficulty}/${resolvedStorySlug}/${level + 1}`)
                   }
                   isSubmitting={isSubmitting}
                   rewardAvailable={quizRewardAvailable}
@@ -1152,7 +1143,7 @@ const Player = React.memo(() => {
       {guide.open && playerVisible && <PlayerGuide onClose={guide.close} />}
       {showFeedback && <FeedbackModal onClose={handleCloseFeedback} />}
       {showFinishedWall && !user && (
-        <SignupWallSheet variant="finished" returnTo={exitPath} onClose={() => setShowFinishedWall(false)} />
+        <SignupWallSheet variant="finished" returnTo={backPath} onClose={() => setShowFinishedWall(false)} />
       )}
       {showPractice && practiceOptions.length > 0 && (
         <PracticeModal

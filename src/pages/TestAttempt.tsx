@@ -10,16 +10,19 @@
 // with no controls: no pause, no seeking, no speed change.
 
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   IoCheckmarkCircleOutline,
   IoChevronDownOutline,
+  IoClose,
   IoCloseCircleOutline,
   IoPlay,
   IoVolumeHigh,
 } from 'react-icons/io5';
-import { buttonSecondary } from '../components/ui/buttonStyles';
+import { buttonPrimary, buttonSecondary } from '../components/ui/buttonStyles';
+import Sheet from '../components/Sheet/Sheet';
+import { useBackLayer, useBackMoves } from '../hooks/useBackNav';
 import CertificateNameForm from '../components/Testing/CertificateNameForm';
 import Mascot from '../components/Mascot/Mascot';
 import { usePenguin } from '../context/PenguinContext';
@@ -70,6 +73,7 @@ const TestAttempt = () => {
   const { t } = useTranslation();
   const [loaded, setLoaded] = useState<AttemptWithCertificate | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const { returnTo } = useBackMoves();
 
   useEffect(() => {
     let cancelled = false;
@@ -88,14 +92,14 @@ const TestAttempt = () => {
   }, [attemptId]);
 
   return (
-    <div className="min-h-dvh bg-[#f1efea] pt-20 pb-12 px-4 sm:px-8 lg:px-14">
+    <div className="min-h-dvh bg-[#f1efea] pt-(--page-top) pb-12 px-4 sm:px-8 lg:px-14">
       <div className="max-w-3xl mx-auto">
         {loadFailed ? (
           <div className={`${card} p-5`} role="alert">
             <p className="m-0 text-[15px] text-ink">{t('testing.attempt.loadError')}</p>
-            <Link to="/testing" className={`${buttonSecondary} mt-4 w-full sm:w-auto`}>
+            <button type="button" onClick={() => returnTo('/testing')} className={`${buttonSecondary} mt-4 w-full sm:w-auto`}>
               {t('testing.attempt.back')}
-            </Link>
+            </button>
           </div>
         ) : !loaded ? (
           <p className="m-0 text-sm text-dim">{t('testing.attempt.loading')}</p>
@@ -141,6 +145,34 @@ const InProgress = ({ initial, onFinished }: InProgressProps) => {
   attemptRef.current = attempt;
 
   const remaining = new Date(attempt.deadlineAt).getTime() - now;
+
+  // The clock runs on after leaving, so every way out asks first: back (it is a
+  // layer that will not close by itself), the cross, and any link around the
+  // test, which are the navbar's and the tab bar's.
+  const navigate = useNavigate();
+  const { leavePage } = useBackMoves();
+  const [leaving, setLeaving] = useState<{ to: string | null } | null>(null);
+  useBackLayer(true, () => {
+    setLeaving({ to: null });
+    return false;
+  });
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const link = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      const to = link?.getAttribute('href');
+      if (!to?.startsWith('/') || link?.getAttribute('target') === '_blank') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setLeaving({ to });
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+  const leave = () => {
+    if (leaving?.to) navigate(leaving.to);
+    else leavePage();
+  };
 
   // A closed refusal carries the finished attempt: show its result.
   const finish = useCallback(
@@ -334,7 +366,33 @@ const InProgress = ({ initial, onFinished }: InProgressProps) => {
 
   return (
     <div className="pb-28">
-      <header className={`${outlined} bg-white h-14 px-4 flex items-center gap-2.5`}>
+      {leaving && (
+        <Sheet onClose={() => setLeaving(null)} labelledBy="leave-test-title">
+          <div className="p-5 pb-7">
+            <h2 id="leave-test-title" className="m-0 text-[19px] font-extrabold text-ink">
+              {t('testing.attempt.leaveTitle')}
+            </h2>
+            <p className="m-0 mt-2 text-[15px] leading-snug text-dim">{t('testing.attempt.leaveBody')}</p>
+            <div className="mt-5 flex flex-col gap-2">
+              <button type="button" onClick={() => setLeaving(null)} className={`${buttonPrimary} w-full`}>
+                {t('testing.attempt.leaveStay')}
+              </button>
+              <button type="button" onClick={leave} className={`${buttonSecondary} w-full`}>
+                {t('testing.attempt.leave')}
+              </button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+      <header className={`${outlined} bg-white h-14 pl-1.5 pr-4 flex items-center gap-1`}>
+        <button
+          type="button"
+          onClick={() => setLeaving({ to: null })}
+          aria-label={t('testing.attempt.leave')}
+          className="flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-full text-ink hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-signal"
+        >
+          <IoClose size={22} aria-hidden="true" />
+        </button>
         <h1 className="m-0 flex-1 text-[15px] font-bold text-ink">
           {t('testing.attempt.testTitle', { level: attempt.level })}
         </h1>
@@ -619,10 +677,11 @@ const ResultView = ({ attempt, certificate: earned }: { attempt: Attempt; certif
     };
   }).filter((k) => k.total > 0);
 
+  const { returnTo } = useBackMoves();
   const backLink = (primary: boolean) => (
-    <Link to="/testing" className={`${barButton} ${primary ? 'bg-ink text-white' : 'flex-1 h-[46px] bg-white text-sm'}`}>
+    <button type="button" onClick={() => returnTo('/testing')} className={`${barButton} ${primary ? 'w-full bg-ink text-white' : 'flex-1 h-[46px] bg-white text-sm'}`}>
       {t('testing.attempt.back')}
-    </Link>
+    </button>
   );
 
   return (

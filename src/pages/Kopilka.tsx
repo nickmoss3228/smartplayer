@@ -9,9 +9,11 @@
 // (components/Kopilka/WordSheet). The pure rules are modules/vocab/kopilkaModel.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { useBackLayer, useGoBack } from "../hooks/useBackNav";
 import { useTranslation } from "react-i18next";
 import { IoBookmark, IoBookmarkOutline, IoChevronBack, IoChevronDown, IoClose, IoSearch, IoVolumeHigh } from "react-icons/io5";
+import { HUB_ENABLED } from "../config/features";
 import { useAuth } from "../context/AuthContext";
 import { useVocabProgress } from "../components/Player/hooks/useVocabProgress";
 import { useVocabAudio } from "../components/Player/hooks/useVocabAudio";
@@ -127,7 +129,7 @@ const useVocabStages = (enabled: boolean, learnedSize: number) => {
 const Kopilka: React.FC = () => {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const goBack = useGoBack();
   const location = useLocation();
   const { learnedWords, markLearned } = useVocabProgress(!!user);
   const bookmarks = useVocabBookmarks();
@@ -247,6 +249,7 @@ const Kopilka: React.FC = () => {
     setPractice({ mode: "game", words: markWords, eyebrow: t("kopilka.reviewEyebrow") });
   }, [location.hash, markWords, t]);
 
+  useBackLayer(practice !== null, () => setPractice(null));
   useEffect(() => {
     if (!practice) return;
     const onKey = (e: KeyboardEvent) => {
@@ -265,6 +268,8 @@ const Kopilka: React.FC = () => {
 
   const loading = !bookmarks.ready || !lookedUp;
   const signedIn = !!user;
+  // A student's копилка is a tab, and a tab has no arrow. A guest has no tabs.
+  const isTab = HUB_ENABLED && signedIn;
   const hasStages = signedIn && stages !== null;
   const playUrl = (url: string | null) => (url ? playVocabWord(url) : null);
 
@@ -355,17 +360,19 @@ const Kopilka: React.FC = () => {
   const listEmpty = sort === "story" ? shelves.length === 0 : flat.length === 0;
 
   return (
-    <div className="min-h-screen bg-room px-4 pb-10 pt-20 sm:px-6">
+    <div className="min-h-screen bg-room px-4 pb-10 pt-(--page-top) sm:px-6">
       <div className="mx-auto max-w-2xl">
-        <div className="mb-4 -ml-2 flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            aria-label={t("kopilka.back")}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-black/5"
-          >
-            <IoChevronBack size={22} />
-          </button>
+        <div className={`mb-4 flex items-center gap-1 ${isTab ? "" : "-ml-2"}`}>
+          {!isTab && (
+            <button
+              type="button"
+              onClick={goBack}
+              aria-label={t("kopilka.back")}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-black/5"
+            >
+              <IoChevronBack size={22} />
+            </button>
+          )}
           <div className="min-w-0 flex-1">
             <h1 className="m-0 text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ink">{t("kopilka.title")}</h1>
             <p className="m-0 mt-0.5 text-[13px] text-dim">{t("kopilka.subtitle")}</p>

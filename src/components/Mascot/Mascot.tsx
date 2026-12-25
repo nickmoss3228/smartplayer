@@ -1,5 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import stillUrl from './penguin-still.webp';
+import { roomInset } from './mascotFrame';
 import type { MascotAction, MascotExpression, MascotProp } from './mascotClips';
 import type { PenguinLook } from '../../config/wardrobeCatalog';
 
@@ -132,7 +133,8 @@ export default function Mascot({
         }`}
       />
       {live && (
-        <div className="absolute inset-0">
+        // larger than the box, so no jump or wave is cut off (mascotFrame.ts); a tap still counts on the box only
+        <div className="pointer-events-none absolute" style={roomInset}>
           <SceneBoundary onError={onError}>
             <Suspense fallback={null}>
               <MascotScene

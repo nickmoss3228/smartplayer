@@ -42,3 +42,15 @@ export const SHOP_ENABLED = false;
  * and the navbar is the one from before the hub.
  */
 export const HUB_ENABLED = true;
+
+/**
+ * The old top bar on a signed-in student's phone: the logo, the avatar and the
+ * flag with a menu under it. OFF since 2026-12-25: the tab bar does the
+ * navigating, the profile is a tab of its own, and what was in the menu lives on
+ * Home (the milk) and on the profile page (the guide, feedback, settings).
+ *
+ * To go back, set it to true: the bar returns, and the last tab is the penguin's
+ * house again. Computers and visitors who are not signed in always have the bar.
+ * The files as they were: backups/phone-navbar-2026-12-25/.
+ */
+export const PHONE_TOPBAR: boolean = false;

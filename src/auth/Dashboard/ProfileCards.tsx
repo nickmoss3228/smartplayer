@@ -4,7 +4,7 @@
 // look of the home hub: ink panels with halftone dots, white cards with a
 // heavy ink border. The numbers come from modules/profile/profileModel.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IoChevronForward, IoFlameOutline } from 'react-icons/io5';
@@ -20,6 +20,7 @@ import {
   type XpBreakdown,
   XP_RULES,
 } from '../../modules/profile/profileModel';
+import FeedbackModal from '../../components/Feedback/FeedbackModal';
 import Sheet from '../../components/Sheet/Sheet';
 
 const inkPanel = 'relative overflow-hidden rounded-[22px] bg-ink text-white';
@@ -341,5 +342,28 @@ export const SettingsLinks: React.FC = () => {
         </Link>
       ))}
     </nav>
+  );
+};
+
+/** The guide and a word to us: they were in the navbar's menu, which a phone no longer has. */
+export const HelpLinks: React.FC = () => {
+  const { t } = useTranslation();
+  const [feedback, setFeedback] = useState(false);
+  const row =
+    'flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-4 min-h-[56px] text-left text-[15px] font-bold text-ink no-underline transition-colors hover:bg-room';
+  return (
+    <>
+      <nav className={`${whiteCard} overflow-hidden`} aria-label={t('profile.links.help')}>
+        <Link to="/how-to-use" className={row}>
+          <span className="flex-1">{t('navbar.guide')}</span>
+          <IoChevronForward size={16} aria-hidden="true" className="text-muted" />
+        </Link>
+        <button type="button" onClick={() => setFeedback(true)} aria-haspopup="dialog" className={`${row} border-t border-line`}>
+          <span className="flex-1">{t('navbar.feedback')}</span>
+          <IoChevronForward size={16} aria-hidden="true" className="text-muted" />
+        </button>
+      </nav>
+      {feedback && <FeedbackModal onClose={() => setFeedback(false)} />}
+    </>
   );
 };

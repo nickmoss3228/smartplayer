@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { IoCheckmark, IoClose, IoLockClosedOutline } from "react-icons/io5";
 import { formatPartList } from "../../../modules/hub/remainingParts";
+import { useBackLayer } from "../../../hooks/useBackNav";
 
 export type PracticeKind = "quiz" | "words" | "dictation" | "gapFill" | "comic" | "voice";
 
@@ -137,6 +138,7 @@ const GAME_COLUMNS: Record<number, string> = {
  */
 export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, skipped = [], onPickPart, options, onPick, onClose, locked = false }) => {
   const { t, i18n } = useTranslation();
+  useBackLayer(true, onClose);
   const titleId = useId();
   const firstRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);

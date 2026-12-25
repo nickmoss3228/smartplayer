@@ -186,7 +186,7 @@ const CertificatePage = () => {
   const [renaming, setRenaming] = useState(false);
 
   return (
-    <div className="min-h-dvh bg-room pt-20 pb-12 px-4 sm:px-8 lg:px-14">
+    <div className="min-h-dvh bg-room pt-(--page-top) pb-12 px-4 sm:px-8 lg:px-14">
       <title>{`${t('testing.certificate.title')} · ${t('brand')}`}</title>
       <meta name="robots" content="noindex, nofollow" />
       <style>{PRINT_CSS}</style>

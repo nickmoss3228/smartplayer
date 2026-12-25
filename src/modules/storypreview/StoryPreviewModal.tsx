@@ -7,6 +7,7 @@ import type { StoryPreview } from "./partPreview";
 import { useTranslation } from "react-i18next";
 import { CREAM_REWARDS, CURRENCIES, QUIZ_PASS_BITAWARD } from "../../config/currencies";
 import { imageCors } from '../../services/preload';
+import { useBackLayer } from '../../hooks/useBackNav';
 
 interface StoryPreviewModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
   const { t } = useTranslation();  // ← use hook, not standalone t import
   const [showDetails, setShowDetails] = useState(false);
   const [pdfState, setPdfState] = useState<PdfState>("idle");
+  useBackLayer(isOpen && preview !== null, onClose);
 
   // A message about the last part's PDF must not greet the next part.
   const previewId = preview?.id;

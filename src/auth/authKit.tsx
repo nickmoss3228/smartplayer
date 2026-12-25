@@ -15,7 +15,8 @@
  * panel colour and red is kept for focus, markers and errors.
  */
 import { ReactNode, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { useGoBack } from '../hooks/useBackNav'
 import { useTranslation } from 'react-i18next'
 import { IoSyncOutline, IoChevronBack } from 'react-icons/io5'
 import { AuthPanel } from './AuthPanel'
@@ -101,7 +102,7 @@ export const AuthShell = ({ aside, asideFoot, children }: AuthShellProps) => (
  * which step of the flow is showing.
  *
  * The two controls do different jobs and stay visually separate rather than
- * merged into one: the arrow is `navigate(-1)`, wherever that actually is
+ * merged into one: the arrow is `useGoBack`, wherever that actually is
  * (a story's paywall prompt, the homepage, a bookmark) — the same pattern
  * `pages/HowToUse.tsx`'s back button already uses. The brand is always `/`.
  * Collapsing them into one "back to home" control would be wrong the moment
@@ -109,12 +110,12 @@ export const AuthShell = ({ aside, asideFoot, children }: AuthShellProps) => (
  */
 const AuthShellHeader = () => {
   const { t } = useTranslation()
-  const navigate = useNavigate()
+  const goBack = useGoBack()
   return (
     <div className="flex-none flex items-center gap-4">
       <button
         type="button"
-        onClick={() => navigate(-1)}
+        onClick={goBack}
         aria-label={t('auth.back')}
         className="flex-none w-8 h-8 -ml-1.5 flex items-center justify-center rounded-[2px] text-panel-dim hover:text-panel-text hover:bg-white/5 cursor-pointer transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-signal"
       >
