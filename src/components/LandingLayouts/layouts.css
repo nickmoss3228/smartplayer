@@ -1,0 +1,127 @@
+/*
+ * The two layouts of the landing that were not picked (LandingLayouts.tsx). Each hangs
+ * on its own class on the page's root and only moves, resizes and recolours the page's
+ * own blocks. The picked one is IcebergLanding/dive.css.
+ */
+
+/* ── the bar that switches between them ──────────────────────────────── */
+.lay-bar { position: fixed; z-index: 70; left: 12px; bottom: 12px; display: flex; gap: 2px; padding: 4px; border-radius: 12px; background: #12171d; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .6); font-family: var(--font-sans); }
+.lay-bar a { padding: 9px 12px; border-radius: 9px; color: #dfe7ee; font-size: 14px; font-weight: 700; line-height: 1.2; text-decoration: none; white-space: nowrap; }
+.lay-bar a[aria-current] { background: #fff; color: #12171d; }
+@media (max-width: 1023px) { .dv-sticky:not(#x) { bottom: 72px; } }
+@media (max-width: 639px) { .lay-bar { right: 12px; justify-content: space-between; } .lay-bar a { padding: 10px 7px; font-size: 12px; } }
+
+/* ── 1. one training session ─────────────────────────────────────────── */
+.ls-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.ls-list h3 { margin-top: 0; font-size: clamp(25px, 3vw, 38px); }
+.ls-list .sl-steps { margin-top: 22px; gap: 16px; }
+.ls-list .sl-steps h4 { font-size: 19px; }
+.ls-step { scroll-margin-top: 72px; }
+.lay-lesson .ls + .ib-cast { border-top: 0; padding-top: 56px; }
+.ls-also { margin: 40px 0 20px; }
+.ls-num { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--green); color: #06210f; font-size: 21px; font-weight: 800; }
+.ls-words .sl-words { margin-top: 0; }
+.ls .ls-words .ck-row { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 24px; padding: 0; }
+.ls-voice { display: grid; justify-items: center; gap: 8px; }
+.ls-voice > .ck-panel { width: 100%; }
+.ls-again { width: 130px; }
+.ls .ls-comic { margin: 0; display: block; }
+@media (max-width: 1023px) {
+  /* each step a card, its number on the corner */
+  .ls-card { position: relative; display: grid; gap: 22px; padding: 38px 20px 24px; border-radius: 24px; background: #fff; box-shadow: 0 18px 44px -34px rgba(13, 58, 92, .7); }
+  .ls-num { position: absolute; top: -14px; left: 20px; }
+  .ls-list { gap: 34px; margin-top: 44px; }
+  .ls-also { margin: 26px 0 34px; }
+  .ls-demo { min-width: 0; }
+  .ls-card .tpl, .ls-card .qz { margin-inline: -12px; border-radius: 20px; }
+}
+@media (min-width: 640px) and (max-width: 1023px) { .ls-card { padding: 44px 32px 32px; } .ls-card .tpl, .ls-card .qz { margin-inline: auto; } }
+@media (min-width: 1024px) {
+  .ls-body { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 64px; }
+  .ls-list { gap: 0; }
+  .ls-step { min-height: 88vh; display: flex; flex-direction: column; justify-content: center; transition: opacity .35s ease-out; }
+  .ls-step:first-child { min-height: 78vh; justify-content: flex-start; padding-top: 24px; }
+  .ls-step:not(.on) { opacity: .32; }
+  .ls-card { position: relative; padding-left: 68px; }
+  .ls-num { position: absolute; left: 0; top: -2px; transition: background-color .35s; }
+  .ls-step:not(.on) .ls-num { background: #c3d0da; }
+  .ls-also { margin: 0 0 44px; }
+  .ls-stage { position: sticky; top: calc(var(--nav-h) + 16px); height: calc(100vh - var(--nav-h) - 32px); }
+  .ls-pane { position: absolute; inset: 0; display: grid; align-items: center; opacity: 0; visibility: hidden; transform: translateY(18px); transition: opacity .35s ease-out, transform .35s ease-out, visibility 0s .35s; }
+  .ls-pane.on { opacity: 1; visibility: visible; transform: none; transition: opacity .35s ease-out, transform .35s ease-out; }
+  .ls-fit { min-width: 0; zoom: var(--fit, 1); }
+  .ls-fit .fc-frame { width: 460px; }
+  .ls-fit .sl-penguin { width: 150px; }
+  .ls-again { width: 190px; }
+  /* the problems the same way: what is said stays on the left, the examples go by on the right */
+  .lay-lesson .dv-zone .ib-layer > .ib-wrap { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); column-gap: 64px; align-items: start; }
+  .lay-lesson .dv-zone .ib-layer > .ib-wrap > * { grid-column: 2; }
+  .lay-lesson .dv-zone .ib-layer > .ib-wrap > .ib-h2 { grid-column: 1; grid-row: 1 / span 6; position: sticky; top: calc(var(--nav-h) + 40px); margin-top: 0; font-size: clamp(28px, 3vw, 38px); }
+  .lay-lesson .dv-zone .ib-layer > .ib-wrap > :nth-child(2) { margin-top: 0; }
+  .lay-lesson :is(.ib-letter-grid, .ib-lk-cards) { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .ls-pane, .ls-step { transition: none; transform: none; } }
+
+/* ── 2. showcase ─────────────────────────────────────────────────────── */
+.lay-showcase .pb-title { font-size: clamp(28px, 3.8vw, 44px); }
+.lay-showcase .sl h3 { font-size: clamp(23px, 2.5vw, 32px); margin-top: 0; }
+.lay-showcase .sl-text { margin-top: 10px; font-size: 17px; }
+.lay-showcase :is(.sl-two, .sv .sl-light > section) { padding: 20px; border-radius: 24px; background: #fff; box-shadow: 0 18px 44px -34px rgba(13, 58, 92, .7); }
+.lay-showcase .sv { padding-top: clamp(44px, 5vw, 64px); }
+.lay-showcase .sv .sl-light { display: grid; gap: 14px; margin-top: 24px; }
+.lay-showcase .sv .sl-light > section { min-width: 0; margin-top: 0; }
+.lay-showcase .sl-show { grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: start; align-items: start; }
+.lay-showcase .sv .ck-row { grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 24px; }
+.lay-showcase .sl-comics .fc-solo { order: 0; }
+.lay-showcase .sl-comics .fc-frame { width: 100%; aspect-ratio: 1; box-shadow: none; }
+.lay-showcase .qz { min-height: 0; box-shadow: none; }
+@media (max-width: 639px) { .lay-showcase :is(.tpl, .qz) { margin-inline: -12px; border-radius: 20px; } }
+.lay-showcase .ib-cast { padding-block: clamp(44px, 5vw, 64px) 0; }
+.lay-showcase .ib-cs-collage.is-folded { max-height: 460px; }
+.lay-showcase .pb-why { padding-top: 56px; }
+.lay-showcase .pb-why .pb-title { margin-top: 64px; }
+.lay-showcase .dv-rise, .lay-showcase .dv-rise + .dv-wave { display: none; }
+/* the two problems: a panel each */
+.pr-split { display: grid; gap: 14px; max-width: 1480px; margin: 0 auto; padding: 0 12px; }
+.pr-col { display: flex; flex-direction: column; min-width: 0; border-radius: 28px; overflow: clip; background: #0d2c47; }
+.pr-col > div:last-child { flex: 1; display: grid; }
+.pr-col:first-child { background: #2a6390; }
+.pr-split .ib-h2 { font-size: clamp(23px, 2.4vw, 31px); }
+.pr-split .tw-problem { font-size: clamp(32px, 4vw, 48px); }
+@media (min-width: 1024px) {
+  .lay-showcase .ib-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto; column-gap: 40px; max-width: 1240px; margin: 0 auto; padding: 24px var(--gutter) 48px; }
+  .lay-showcase .ib-hero > .ib-wrap { padding: 0; margin: 0; }
+  .lay-showcase .ib-hero > .ib-wrap:first-child { align-self: end; }
+  .lay-showcase .ib-hero .ib-berg-wrap { grid-column: 2; grid-row: 1 / span 2; align-self: center; width: 100%; margin: 0; padding: 0; }
+  .lay-showcase .ib-lockup-word { width: min-content; font-size: 26px; }
+  .lay-showcase .ib-lockup-word:first-child { justify-self: end; }
+  .lay-showcase .ib-q-pain { font-size: clamp(36px, 4.2vw, 56px); }
+  .lay-showcase .ib-berg-sea { padding-bottom: 44px; }
+  .lay-showcase .ib-deep { padding: 14px 18px; gap: 8px; }
+  .lay-showcase .ib-deep-l { font-size: 16px; }
+  .lay-showcase :is(.sl-two, .sv .sl-light > section) { padding: 32px; }
+  .lay-showcase .sv .sl-light { grid-template-columns: minmax(0, 7fr) minmax(0, 6fr); }
+  .lay-showcase .sv .sl-light > section:first-child { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+  .lay-showcase .sl-one { display: block; }
+  .lay-showcase .sl-one .sl-words { margin-top: 20px; }
+  .lay-showcase .sv .ck-row { margin: 0; padding: 0; }
+  .lay-showcase .sv .sl-voice { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+  .lay-showcase .sl-voice .sl-again { width: 110px; }
+  .lay-showcase .sl-comics { grid-template-rows: auto 1fr; }
+  .lay-showcase .sl-comics .fc-frame { height: 100%; aspect-ratio: auto; min-height: 440px; }
+  .lay-showcase .sl-comics :is(.fc-solo, .fc-slide) { height: 100%; }
+  .pr-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: min(1480px, 100% - 96px); padding: 0; }
+  .pr-split .ib-wrap { padding-inline: 28px; }
+  .pr-split .ib-lk-word { padding: 2px 6px; font-size: 15px; }
+  .pr-split .ib-lk-words { gap: 3px; }
+  .pr-split :is(.ib-letter-grid, .ib-lk-cards) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ── in both ────────────────────────────────────────────────────── */
+/* the answers still locked can be read */
+:is(.lay-lesson, .lay-showcase) .qz li button:disabled, :is(.lay-lesson, .lay-showcase) .qz button:disabled.opacity-40 { opacity: .62; }
+/* on a phone the floating button is a small solid one in the corner, not a see-through bar over the text */
+@media (max-width: 639px) {
+  :is(.lay-lesson, .lay-showcase) .dv-sticky { justify-content: flex-end; }
+  :is(.lay-lesson, .lay-showcase) .dv-sticky .ib-cta { width: auto; min-width: 0; padding-inline: 18px; background: #fff; color: #12171d; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

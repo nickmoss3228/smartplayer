@@ -14,7 +14,23 @@ import { useStoryDemo } from './StoryDemo';
  */
 export default function QuizShow() {
   const { t } = useTranslation();
-  const ref = useRef<HTMLElement>(null);
+  const toPlayer = () => document.querySelector('.tpl')?.scrollIntoView({ block: 'start', behavior: prefersStill() ? 'auto' : 'smooth' });
+
+  return (
+    <section className="sl-show sl-quiz" aria-labelledby="sl-quiz">
+      <div className="sl-head">
+        <h3 id="sl-quiz">{t('iceberg.two.quizzes.title')}</h3>
+        <p className="sl-text">{t('iceberg.two.quizzes.text')}</p>
+      </div>
+      <QuizBox onBack={toPlayer} />
+    </section>
+  );
+}
+
+/** The quiz itself, in the player's green frame. */
+export function QuizBox({ onBack }: { onBack: () => void }) {
+  const { t } = useTranslation();
+  const ref = useRef<HTMLDivElement>(null);
   const near = useNear(ref);
   const { demo, leo } = useStoryDemo(near);
   const { stop } = demo;
@@ -27,19 +43,11 @@ export default function QuizShow() {
     return () => el.removeEventListener('click', stop, true);
   }, [stop]);
 
-  const toPlayer = () => document.querySelector('.tpl')?.scrollIntoView({ block: 'start', behavior: prefersStill() ? 'auto' : 'smooth' });
-
   return (
-    <section ref={ref} className="sl-show sl-quiz" aria-labelledby="sl-quiz">
-      <div className="sl-head">
-        <h3 id="sl-quiz">{t('iceberg.two.quizzes.title')}</h3>
-        <p className="sl-text">{t('iceberg.two.quizzes.text')}</p>
-      </div>
-      <div className={`qz bg-gradient-to-br ${playerThemes.easy.background}`}>
-        {demo.failed ? (
-          <p className="grid flex-1 place-items-center rounded-card bg-ink px-6 text-center text-[17px] font-semibold text-panel-text" role="status">{t('landingV.player.failed')}</p>
-        ) : near && <PartQuiz leo={leo} autoPlay={false} onBack={toPlayer} />}
-      </div>
-    </section>
+    <div ref={ref} className={`qz bg-gradient-to-br ${playerThemes.easy.background}`}>
+      {demo.failed ? (
+        <p className="grid flex-1 place-items-center rounded-card bg-ink px-6 text-center text-[17px] font-semibold text-panel-text" role="status">{t('landingV.player.failed')}</p>
+      ) : near && <PartQuiz leo={leo} autoPlay={false} onBack={onBack} />}
+    </div>
   );
 }
