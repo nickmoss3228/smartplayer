@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowDownIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/24/outline';
@@ -30,6 +30,7 @@ const MarineSnow = lazy(() => import('./three/MarineSnow'));
 const Iceberg3D = lazy(() => import('./three/Iceberg3D'));
 import './icebergLanding.css';
 import './twoProblems.css';
+import './dive.css';
 
 /**
  * The landing (/), built as one argument and drawn as a dive down the iceberg
@@ -153,7 +154,18 @@ const BRIDGE_ABOUT = ['как от написания мы переходим к
 /** The two problems; each is read over two bands of water, the second going deeper into the same thing. */
 const PROBLEMS = ['spelling', 'speed'] as const;
 
-export default function IcebergLanding() {
+/** Another way to lay out the same blocks: the live one (pages/Homepage.tsx) and those kept in dev (components/LandingLayouts). */
+export interface LandingLayout {
+  /** Goes on the root: the layout's styles hang on it. */
+  className: string;
+  /** Stands in for the player and «А ещё…», with where its blocks are for the rail. */
+  features?: ReactNode;
+  featureStops?: string[];
+  /** The two problems side by side, each with both its bands. */
+  split?: boolean;
+}
+
+export default function IcebergLanding({ layout }: { layout?: LandingLayout }) {
   const { t } = useTranslation();
   const checks = t('iceberg.hero.checks', { returnObjects: true }) as string[];
   // spelling hides the sound, and the sound itself is new; speech is fast, and its words run together
@@ -170,6 +182,7 @@ export default function IcebergLanding() {
     { at: '.dv-z3', label: t('iceberg.two.berg.speed.title') },
     { at: '.dv-final', label: t('iceberg.cta.button') },
   ];
+  layout?.featureStops?.forEach((at, i) => { stops[i].at = at; });
   const rootRef = useRef<HTMLDivElement>(null);
   const { heroClass, bergReady } = useHeroIntro();
   const [penguinLive, setPenguinLive] = useState(false);
@@ -191,9 +204,31 @@ export default function IcebergLanding() {
     };
   }, []);
 
+  const bands = sections.map((section, i) => (
+    <div key={i}>
+      {/* no strip between the bands: each one's own water fades from the band above and into the band below */}
+      <div className={`dv-zone dv-z${i + 1}${i > 0 ? ' dv-dark' : ''}`} style={{ background: water(i) }}>
+        <Fish count={i === 0 ? 4 : 3} seed={i * 5} />
+        {i > 0 && <Bubbles count={2 + i * 2} />}
+        {i > 0 && <Lazy3D className="dv-3d"><MarineSnow density={0.5 + i * 0.25} /></Lazy3D>}
+        <div className="ib-wrap tw-lead">
+          {i % 2 === 0 ? (
+            <p className="tw-problem">
+              <span>{t('iceberg.steps.problem')} #{i / 2 + 1}</span>
+              {t(`iceberg.two.berg.${PROBLEMS[i / 2]}.title`)}
+            </p>
+          ) : (
+            <OwnText k={`iceberg.two.bridge.${PROBLEMS[(i - 1) / 2]}`} about={BRIDGE_ABOUT[(i - 1) / 2]} className="tw-bridge" />
+          )}
+        </div>
+        {section}
+      </div>
+    </div>
+  ));
+
   return (
     // data-skin="deep": the underwater cards as smoked glass (end of icebergLanding.css); drop it to get the white cards back
-    <div ref={rootRef} className="ib ib-dive" data-skin="deep">
+    <div ref={rootRef} className={`ib ib-dive${layout ? ` ${layout.className}` : ''}`} data-skin="deep">
       <header className={heroClass}>
         <div className="ib-wrap">
           {/* what malako is, read across the mark: «Твой Английский (mark) Аудио Тренажёр» */}
@@ -240,9 +275,13 @@ export default function IcebergLanding() {
 
       {/* one story and one sound for the player, the quiz and the checks */}
       <StoryDemoProvider>
-      <PlayerBlock />
-      {/* «А ещё…»: the audio vocabulary, the quizzes, the comics, the voice recording */}
-      <Steps />
+      {layout?.features ?? (
+        <>
+          <PlayerBlock />
+          {/* «А ещё…»: the audio vocabulary, the quizzes, the comics, the voice recording */}
+          <Steps />
+        </>
+      )}
       {/* the stories themselves: Leo introduces his people */}
       <StoryCast />
       </StoryDemoProvider>
@@ -259,27 +298,12 @@ export default function IcebergLanding() {
         <h2 className="pb-title">{t('iceberg.two.player.problems')}</h2>
       </div>
 
-      {sections.map((section, i) => (
-        <div key={i}>
-          {/* no strip between the bands: each one's own water fades from the band above and into the band below */}
-          <div className={`dv-zone dv-z${i + 1}${i > 0 ? ' dv-dark' : ''}`} style={{ background: water(i) }}>
-            <Fish count={i === 0 ? 4 : 3} seed={i * 5} />
-            {i > 0 && <Bubbles count={2 + i * 2} />}
-            {i > 0 && <Lazy3D className="dv-3d"><MarineSnow density={0.5 + i * 0.25} /></Lazy3D>}
-            <div className="ib-wrap tw-lead">
-              {i % 2 === 0 ? (
-                <p className="tw-problem">
-                  <span>{t('iceberg.steps.problem')} #{i / 2 + 1}</span>
-                  {t(`iceberg.two.berg.${PROBLEMS[i / 2]}.title`)}
-                </p>
-              ) : (
-                <OwnText k={`iceberg.two.bridge.${PROBLEMS[(i - 1) / 2]}`} about={BRIDGE_ABOUT[(i - 1) / 2]} className="tw-bridge" />
-              )}
-            </div>
-            {section}
-          </div>
+      {layout?.split ? (
+        <div className="pr-split">
+          <div className="pr-col">{bands.slice(0, 2)}</div>
+          <div className="pr-col">{bands.slice(2)}</div>
         </div>
-      ))}
+      ) : bands}
 
       {/* the way up: out of the deep and through the surface, to the last iceberg */}
       <div className="dv-rise" aria-hidden="true">

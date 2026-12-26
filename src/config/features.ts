@@ -54,3 +54,14 @@ export const HUB_ENABLED = true;
  * The files as they were: backups/phone-navbar-2026-12-25/.
  */
 export const PHONE_TOPBAR: boolean = false;
+
+/**
+ * How the landing (/) is laid out. The blocks, their order and their texts are the same.
+ *
+ *   'dive'    every block a full-width band of colour (since 2026-12-26)
+ *   'classic' the page from before it, blocks in one column on light water
+ *
+ * To go back, set it to 'classic'. In dev both, and the two layouts that were not
+ * picked, open side by side at /?layout=classic, dive, lesson and showcase.
+ */
+export const LANDING_LAYOUT: 'dive' | 'classic' = 'dive';
