@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import PenguinGuide, { type GuideStep } from './PenguinGuide';
 
-const CARDS = ['continue', 'house', 'levels', 'week', 'kopilka', 'testing'] as const;
+const CARDS = ['house', 'continue', 'levels', 'week', 'kopilka', 'testing'] as const;
 
 const HomeGuide = ({ onClose }: { onClose: () => void }) => {
   const { t } = useTranslation();

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { HAPPY_ROUTINES, IDLE_MOVES, MISSED_AFTER, ROUTINES, SAD_ROUTINES, breathFor, greetingMove, idleDelay, isSad, moodOf, nextMove, nextRoutine, pickGreeting, type Mood } from './penguinGreeting';
+import en from '../../locales/en/translation.json';
+import ru from '../../locales/ru/translation.json';
+import { GREETING_LINES, HAPPY_ROUTINES, IDLE_MOVES, MISSED_AFTER, ROUTINES, SAD_ROUTINES, breathFor, greetingMove, idleDelay, isSad, moodOf, nextMove, nextRoutine, pickGreeting, pickLine, type GreetingKey, type Mood } from './penguinGreeting';
 import { ACTIONS, EXPRESSIONS, ONE_SHOT } from '../Mascot/mascotClips';
 
 const at = (h: number) => new Date(2026, 11, 9, h, 30);
@@ -22,6 +24,28 @@ describe('pickGreeting', () => {
   it('asks to be fed before anything else', () => {
     const now = at(14);
     expect(pickGreeting({ now, lastSeen: now.getTime() - MISSED_AFTER * 2, hungry: true })).toBe('hungry');
+  });
+});
+
+describe('pickLine', () => {
+  const keys = Object.keys(GREETING_LINES) as GreetingKey[];
+
+  it('never says the line he used last time', () => {
+    for (const key of keys) {
+      for (const last of GREETING_LINES[key]) {
+        for (const r of [0, 0.5, 0.999]) expect(pickLine(key, last, () => r)).not.toBe(last);
+      }
+    }
+  });
+
+  it('has every line in both languages, with and without a name', () => {
+    for (const say of [ru.house.card.say, en.house.card.say] as unknown as Record<string, string>[]) {
+      for (const line of keys.flatMap((k) => GREETING_LINES[k])) {
+        expect(say[line], line).toContain('{{name}}');
+        expect(say[`${line}Plain`], `${line}Plain`).toBeTruthy();
+        expect(say[`${line}Plain`]).not.toContain('{{');
+      }
+    }
   });
 });
 

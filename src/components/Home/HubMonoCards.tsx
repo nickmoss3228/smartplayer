@@ -1,9 +1,9 @@
 // components/Home/HubMonoCards.tsx
 //
 // The hub's lower cards: this week, milk and cream, the копилка and the
-// certificate. They are drawn in black and white, like the level tiles above
-// them: plain black cards, white type, the house props in greyscale (no
-// pictures behind the words: they were hard to read over). Each card is one button that
+// certificate. They are near-black glass (.hub-glass in App.css)
+// with white type; colour is kept for the level tiles above them (no pictures
+// behind the words: they were hard to read over). Each card is one button that
 // opens a sheet with the details (components/Sheet), so the hub stays a page
 // of pictures and the numbers and explanations live one tap away.
 
@@ -33,10 +33,7 @@ const COIN_ART: Record<string, string> = {
 
 // ── Shared pieces ────────────────────────────────────────────────────────────
 
-const monoSurface =
-  'bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]';
-
-const eyebrowOnDark = 'block font-mono text-[12px] uppercase tracking-[0.08em] text-white/65';
+const cardEyebrow = 'block font-mono text-[12px] uppercase tracking-[0.08em] text-white/80';
 
 /**
  * A whole card as one button: it presses in a little on a tap and opens its
@@ -58,7 +55,7 @@ const MonoCardButton = ({
     onClick={onClick}
     aria-haspopup="dialog"
     aria-label={label}
-    className={`group relative flex h-full w-full flex-col overflow-hidden rounded-card text-left text-white
+    className={`group relative flex h-full w-full flex-col overflow-hidden rounded-card hub-glass text-left text-white
       transition-transform duration-200 active:scale-[0.98]
       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal ${className}`}
   >
@@ -190,10 +187,10 @@ const WeekChartCard = ({
   const label = [`${t('hub.week.title')}: ${count}`, streakLine, goalLine].filter(Boolean).join('. ');
 
   return (
-    <MonoCardButton onClick={onOpen} label={label} className={`px-3.5 py-3 ${monoSurface}`}>
-      <span className={`relative ${eyebrowOnDark}`}>{t('hub.week.title')}</span>
+    <MonoCardButton onClick={onOpen} label={label} className="px-3.5 py-3">
+      <span className={`relative ${cardEyebrow}`}>{t('hub.week.title')}</span>
       <span className="relative mt-1 block pr-6 text-2xl font-extrabold leading-tight tabular-nums">{count}</span>
-      <HabitLines habit={habit} className="mt-2 text-white/85" />
+      <HabitLines habit={habit} className="mt-2 text-white/80" />
       <span className="relative mt-auto flex items-end gap-1 pt-3" aria-hidden="true">
         {perDay.map((n, i) => {
           const isToday = i === today;
@@ -202,12 +199,12 @@ const WeekChartCard = ({
               <span className="flex h-10 w-full items-end">
                 <span
                   className={`w-full rounded-full ${
-                    n > 0 ? 'bg-gradient-to-t from-neutral-400 to-white shadow-[0_0_10px_rgb(255_255_255/0.35)]' : 'bg-white/15'
-                  } ${isToday ? 'ring-1 ring-white ring-offset-1 ring-offset-[#141414]' : ''}`}
+                    n > 0 ? 'bg-white' : 'bg-white/25'
+                  } ${isToday ? 'ring-1 ring-white ring-offset-1 ring-offset-[#1a1f26]' : ''}`}
                   style={{ height: n > 0 ? `${Math.max(18, (n / max) * 100)}%` : '4px' }}
                 />
               </span>
-              <span className={`text-[12px] font-semibold uppercase leading-none ${isToday ? 'text-white' : 'text-white/65'}`}>
+              <span className={`text-[12px] font-semibold uppercase leading-none ${isToday ? 'text-white' : 'text-white/80'}`}>
                 {dayName.format(dayDate(weekStart, i))}
               </span>
             </span>
@@ -288,24 +285,24 @@ const WeekSheet = ({
   );
 };
 
-/** The balance: each currency as its house prop, in greyscale, on a glass pill. */
+/** The balance: each currency as its house prop, on a glass pill. */
 const CoinsCard = ({ onOpen }: { onOpen: () => void }) => {
   const { t } = useTranslation();
   const { wallet } = useWallet();
   const summary = CURRENCIES.map(({ key, labelKey }) => `${t(labelKey)}: ${wallet ? wallet[key] : '–'}`).join(', ');
 
   return (
-    <MonoCardButton onClick={onOpen} label={`${t('hub.week.earned')}: ${summary}`} className={`px-3 py-3 ${monoSurface}`}>
-      <span className={`relative ${eyebrowOnDark}`}>{t('hub.week.earned')}</span>
+    <MonoCardButton onClick={onOpen} label={`${t('hub.week.earned')}: ${summary}`} className="px-3 py-3">
+      <span className={`relative ${cardEyebrow}`}>{t('hub.week.earned')}</span>
       <span className="relative mt-2 flex flex-1 flex-col justify-center gap-1.5">
         {CURRENCIES.map(({ key, labelKey }) => (
           <span key={key} className="hub-chip-glass flex w-full items-center gap-2 rounded-full py-1 pl-1 pr-3">
-            <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-black/35">
-              <img src={COIN_ART[key]} alt="" aria-hidden="true" className="h-7 w-7 object-contain grayscale contrast-125" />
+            <span className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-white/10">
+              <img src={COIN_ART[key]} alt="" aria-hidden="true" className="h-7 w-7 object-contain" />
             </span>
             <span className="min-w-0">
               <span className="block text-[17px] font-extrabold leading-none tabular-nums">{wallet ? wallet[key] : '–'}</span>
-              <span className="mt-0.5 block truncate text-[12px] leading-none text-white/70">{t(labelKey)}</span>
+              <span className="mt-0.5 block truncate text-[12px] leading-none text-white/80">{t(labelKey)}</span>
             </span>
           </span>
         ))}
@@ -374,12 +371,12 @@ export const KopilkaHubCard = () => {
 
   return (
     <>
-      <MonoCardButton onClick={() => setOpen(true)} label={`${t('kopilka.title')}: ${words}`} className={`min-h-[150px] ${monoSurface}`}>
+      <MonoCardButton onClick={() => setOpen(true)} label={`${t('kopilka.title')}: ${words}`} className="min-h-[150px]">
         <JarDrawing tone="ink" fresh={Math.min(count, 3)} className="absolute bottom-4 right-5 h-[92px] w-[82px] opacity-80" />
         <span className="relative flex flex-1 flex-col p-4 sm:p-5">
-          <span className={eyebrowOnDark}>{t('kopilka.title')}</span>
+          <span className={cardEyebrow}>{t('kopilka.title')}</span>
           <span className="mt-1 block text-2xl font-extrabold leading-tight tabular-nums">{words}</span>
-          <span className="mt-0.5 flex items-center gap-1 text-[13px] text-white/75">
+          <span className="mt-0.5 flex items-center gap-1 text-[13px] text-white/80">
             <IoBookmark size={12} aria-hidden="true" />
             {t('kopilka.marks', { count: markCount })}
           </span>
@@ -391,7 +388,7 @@ export const KopilkaHubCard = () => {
                 </span>
               ))}
               {cardRest > 0 && (
-                <span className="hub-chip-glass rounded-full px-2.5 py-1 text-[13px] font-semibold text-white/70">+{cardRest}</span>
+                <span className="hub-chip-glass rounded-full px-2.5 py-1 text-[13px] font-semibold text-white/80">+{cardRest}</span>
               )}
             </span>
           )}
@@ -482,10 +479,10 @@ export const TestingHubCard = () => {
       <MonoCardButton
         onClick={() => setOpen(true)}
         label={`${t('testing.card.eyebrow')}: ${t('testing.card.title')}`}
-        className={`min-h-[150px] ${monoSurface}`}
+        className="min-h-[150px]"
       >
         <span className="relative flex flex-1 flex-col p-4 sm:p-5">
-          <span className={eyebrowOnDark}>{t('testing.card.eyebrow')}</span>
+          <span className={cardEyebrow}>{t('testing.card.eyebrow')}</span>
           <span className="mt-auto block pt-6 text-xl font-extrabold leading-tight tracking-[-0.02em] sm:text-2xl">
             {t('testing.card.title')}
           </span>
