@@ -11,6 +11,8 @@ export type GreetingKey = 'morning' | 'day' | 'evening' | 'night' | 'back' | 'hu
 const DAY = 24 * 60 * 60 * 1000;
 /** Away this long, and he says he missed them. */
 export const MISSED_AFTER = 3 * DAY;
+/** The app left open in the background this long: coming back to it counts as arriving again. */
+export const GREET_AGAIN_AFTER = 30 * 60 * 1000;
 
 /**
  * The line he greets with. Hunger comes first (he wants to be fed), then a
@@ -24,6 +26,22 @@ export function pickGreeting({ now, lastSeen, hungry }: { now: Date; lastSeen: n
   if (h >= 12 && h < 18) return 'day';
   if (h >= 18 && h < 23) return 'evening';
   return 'night';
+}
+
+/** The lines for each arrival: keys under house.card.say, each with a "Plain" twin for a learner with no name. */
+export const GREETING_LINES: Record<GreetingKey, readonly string[]> = {
+  morning: ['morning', 'morningSlept', 'morningStory', 'morningMilk', 'morningEars'],
+  day: ['day', 'dayMood', 'dayThought', 'dayBreak', 'dayFive'],
+  evening: ['evening', 'eveningCosy', 'eveningDay', 'eveningFire', 'eveningBed'],
+  night: ['night', 'nightQuiet', 'nightShort', 'nightStars'],
+  back: ['back', 'backQuiet'],
+  hungry: ['hungry', 'hungryHelp'],
+};
+
+/** One of them, never the one he said last time. `rand` is Math.random, injectable for tests. */
+export function pickLine(key: GreetingKey, last: string | null, rand: () => number = Math.random): string {
+  const pool = GREETING_LINES[key].filter((line) => line !== last);
+  return pool[Math.floor(rand() * pool.length) % pool.length];
 }
 
 export interface Move {

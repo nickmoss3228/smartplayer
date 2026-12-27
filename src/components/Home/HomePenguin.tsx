@@ -1,9 +1,9 @@
 // components/Home/HomePenguin.tsx
 //
 // The penguin on the hub's house card, alive and never still for long. He
-// greets the learner by name when they arrive (by the time of day, or "I
+// greets the learner by name when they arrive (a line for the time of day, or "I
 // missed you" after a few days away, or "I'm hungry" when the fridge is
-// empty), then puts on a show for how he feels (penguinGreeting.ts has the
+// empty; a different line each time), then puts on a show for how he feels (penguinGreeting.ts has the
 // moods and their routines):
 // - treat (an ice cream today): over the moon, the craziest dances and cheers;
 // - happy: a party: a groove, clapping, a crazy dance, jumps for joy;
@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import Mascot, { type MascotAction } from '../Mascot/Mascot';
 import { usePenguin } from '../../context/PenguinContext';
 import {
+  GREET_AGAIN_AFTER,
   ROUTINES,
   TAP_LINES,
   TAP_MOVES,
@@ -31,6 +32,7 @@ import {
   nextMove,
   nextRoutine,
   pickGreeting,
+  pickLine,
   type Beat,
   type Mood,
   type Routine,
@@ -38,6 +40,7 @@ import {
 } from './penguinGreeting';
 
 const seenKey = (userId: string) => `malako.penguin.lastSeen.${userId}`;
+const LAST_LINE_KEY = 'malako.penguin.lastLine';
 const BUBBLE_MS = 5200;
 /** A one-shot that never reports its end (the still picture, no WebGL) still moves on. */
 const ONE_SHOT_FALLBACK_MS = 4000;
@@ -59,6 +62,23 @@ function writeSeen(userId?: string) {
   } catch {
     /* private mode: he just won't say he missed them */
   }
+}
+
+/** A welcome for this arrival, not the one he used last time on this device. */
+function freshLine(key: ReturnType<typeof pickGreeting>): string {
+  let last: string | null = null;
+  try {
+    last = localStorage.getItem(LAST_LINE_KEY);
+  } catch {
+    /* private mode: he may repeat himself */
+  }
+  const line = pickLine(key, last);
+  try {
+    localStorage.setItem(LAST_LINE_KEY, line);
+  } catch {
+    /* same */
+  }
+  return line;
 }
 
 const reducedMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -91,7 +111,6 @@ const TURN_MS = 160;
 export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?: string; userId?: string }) {
   const { t } = useTranslation();
   const { look } = usePenguin();
-  const hungry = mood === 'hungry';
   const sad = isSad(mood);
   const [beat, setBeat] = useState<Beat>(() => breathFor(mood));
   const [replay, setReplay] = useState(0);
@@ -148,12 +167,20 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
     if (spotRef.current === 'close') play({ action: 'walk', expression: breathFor(mood).expression, ms: 1900, spot: 'home' });
   }, [mood, play]);
 
-  // arriving: he recognises them and says hello, then the show starts
-  useEffect(() => {
-    const key = pickGreeting({ now: new Date(), lastSeen: readSeen(userId), hungry });
+  // he recognises them and says hello, by the clock on their device
+  const greet = () => {
+    const key = pickGreeting({ now: new Date(), lastSeen: readSeen(userId), hungry: moodRef.current === 'hungry' });
     writeSeen(userId);
-    say(name ? t(`house.card.say.${key}`, { name }) : t(`house.card.say.${key}Plain`));
-    const hello = greetingMove(key);
+    const line = freshLine(key);
+    say(name ? t(`house.card.say.${line}`, { name }) : t(`house.card.say.${line}Plain`));
+    return greetingMove(key);
+  };
+  const greetRef = useRef(greet);
+  greetRef.current = greet;
+
+  // arriving: hello, then the show starts
+  useEffect(() => {
+    const hello = greetRef.current();
     const id = window.setTimeout(() => play({ ...hello, ms: 1600, once: true }), 500);
     return () => {
       window.clearTimeout(id);
@@ -161,7 +188,21 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
       window.clearTimeout(bubbleTimer.current);
     };
     // once per visit to the page: a nickname arriving late should not greet twice
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [play]);
+
+  // the app opened again after a while in the background (a phone keeps the page): a new hello
+  useEffect(() => {
+    let hiddenAt: number | null = null;
+    const onVisibility = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+      } else if (hiddenAt !== null) {
+        if (Date.now() - hiddenAt >= GREET_AGAIN_AFTER) greetRef.current();
+        hiddenAt = null;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   const onActionEnd = useCallback(
@@ -243,8 +284,8 @@ export default function HomePenguin({ mood, name, userId }: { mood: Mood; name?:
           maxWidth: `min(180px, calc(100% - ${HOME_X} - ${SIZE} * 0.24 - 12px))`,
         }}
         className={`absolute w-max rounded-[18px] rounded-bl-[6px] bg-white px-3.5 py-2.5
-          text-[14px] font-bold leading-snug text-ink shadow-[0_6px_18px_rgba(0,0,0,0.25)] transition-all duration-300
-          ${bubble && !close ? 'translate-y-0 opacity-100' : 'translate-y-1 opacity-0'}`}
+          text-[14px] font-bold leading-snug text-ink shadow-[0_6px_18px_rgba(0,0,0,0.25)] origin-bottom-left transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+          ${bubble && !close ? 'scale-100 opacity-100' : 'scale-75 opacity-0'}`}
       >
         {bubble ?? ' '}
       </div>

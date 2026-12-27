@@ -5,6 +5,7 @@
 // profile page. Only the Continue card gets the filled button: one primary
 // action per screen (design manifest §5).
 
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { IoChevronForward, IoPlay } from 'react-icons/io5';
@@ -21,6 +22,9 @@ import { imageCors } from '../../services/preload';
 const card = 'bg-white rounded-card border border-line';
 const eyebrow = 'm-0 font-mono text-[12px] uppercase tracking-[0.08em] text-dim';
 
+/** Tints a .hub-glass card (App.css) with a level's accent. */
+const tint = (accent: string) => ({ '--hub-tint': accent }) as CSSProperties;
+
 const LEVELS: { id: LevelId; fill: number; fatKey: string; cefrKey: string }[] = [
   { id: 'easy', fill: 0.28, fatKey: 'levels.fatEasy', cefrKey: 'levels.cefrEasy' },
   { id: 'medium', fill: 0.58, fatKey: 'levels.fatMedium', cefrKey: 'levels.cefrMedium' },
@@ -33,14 +37,14 @@ const PartMeter = ({
   done,
   current,
   accent,
-  onDark = false,
+  onGlass = false,
 }: {
   total: number;
   done: number[];
   current?: number;
   accent: string;
-  /** Over a picture: a translucent white track, so it reads on any comic. */
-  onDark?: boolean;
+  /** On a dark glass card: a white track, so the empty parts still show. */
+  onGlass?: boolean;
 }) => (
   <span className="flex gap-1" aria-hidden="true">
     {Array.from({ length: total }, (_, i) => {
@@ -51,7 +55,7 @@ const PartMeter = ({
         // accent comes in inline, from themes.levelprogress.
         <span
           key={n}
-          className={`flex-1 h-1.5 rounded-full ${isDone || n === current ? '' : onDark ? 'bg-white/30' : 'bg-black/[0.06]'}`}
+          className={`flex-1 h-1.5 rounded-full ${isDone || n === current ? '' : onGlass ? 'bg-white/25' : 'bg-black/[0.06]'}`}
           style={
             isDone
               ? { background: accent }
@@ -72,10 +76,10 @@ export const ContinueCard = ({ target, loading }: { target: ContinueTarget | nul
 
   if (loading && !target) {
     return (
-      <div className="flex h-[84px] items-center gap-3 rounded-card bg-ink/90 p-2.5 animate-pulse" aria-hidden="true">
+      <div className="flex h-[84px] items-center gap-3 rounded-card hub-glass p-2.5 animate-pulse" aria-hidden="true">
         <div className="h-16 w-16 flex-none rounded-[14px] bg-white/15" />
         <div className="flex-1">
-          <div className="h-2.5 w-20 rounded-[3px] bg-white/20" />
+          <div className="h-2.5 w-20 rounded-[3px] bg-white/15" />
           <div className="mt-2 h-4 w-40 rounded-[3px] bg-white/25" />
         </div>
       </div>
@@ -86,12 +90,12 @@ export const ContinueCard = ({ target, loading }: { target: ContinueTarget | nul
     return (
       <Link
         to="/levels"
-        className="group flex min-h-[84px] items-center justify-between gap-3 rounded-card bg-ink px-4 py-3 text-white no-underline
+        className="group flex min-h-[84px] items-center justify-between gap-3 rounded-card hub-glass px-4 py-3 text-white no-underline
           focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
       >
         <span className="min-w-0">
-          <span className="block font-mono text-[12px] uppercase tracking-[0.08em] text-white/70">{t('hub.continue.startEyebrow')}</span>
-          <span className="mt-1 block text-[15px] font-semibold text-white/90">{t('hub.continue.empty')}</span>
+          <span className="block font-mono text-[12px] uppercase tracking-[0.08em] text-white/80">{t('hub.continue.startEyebrow')}</span>
+          <span className="mt-1 block text-[15px] font-semibold text-white">{t('hub.continue.empty')}</span>
         </span>
         <span className="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-white text-ink transition-transform group-hover:scale-105">
           <IoChevronForward className="h-5 w-5" aria-hidden="true" />
@@ -157,7 +161,7 @@ const SkippedParts = ({ target }: { target: ContinueTarget }) => {
 };
 
 /**
- * The part to go back to, as one dark row so the penguin's stage below it gets
+ * The part to go back to, as one row in its level's tint so the penguin's stage below it gets
  * the screen: its comic page as a thumbnail, the story and the part, the part
  * meter, and the play button. The whole row is the link.
  */
@@ -176,10 +180,11 @@ const ContinueRow = ({ target }: { target: ContinueTarget }) => {
       to={target.href}
       onClick={() => saveLastLevel(target.difficulty)}
       aria-label={`${t(isStart ? 'hub.continue.start' : 'hub.continue.play')}: ${target.title}, ${partLine}`}
-      className="group flex min-h-[84px] items-center gap-3 rounded-card bg-ink p-2.5 pr-3 text-white no-underline sm:gap-4 sm:p-3 sm:pr-4
+      style={tint(theme.accent)}
+      className="group flex min-h-[84px] items-center gap-3 rounded-card hub-glass hub-glass-level p-2.5 pr-3 text-white no-underline sm:gap-4 sm:p-3 sm:pr-4
         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
     >
-      <span className="relative h-16 w-16 flex-none overflow-hidden rounded-[14px] bg-white/10 sm:h-20 sm:w-28">
+      <span className="relative h-16 w-16 flex-none overflow-hidden rounded-[14px] bg-white/15 sm:h-20 sm:w-28">
         {comic && (
           <img
             crossOrigin={imageCors(comic)}
@@ -191,20 +196,20 @@ const ContinueRow = ({ target }: { target: ContinueTarget }) => {
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-center gap-2">
-          <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-white/70">
+          <span className="font-mono text-[12px] uppercase tracking-[0.08em] text-white/80">
             {t(isStart ? 'hub.continue.startEyebrow' : 'hub.continue.eyebrow')}
           </span>
-          <span className="hidden items-center gap-1.5 text-[12px] font-semibold text-white/70 sm:flex">
+          <span className="hidden items-center gap-1.5 text-[12px] font-semibold text-white/80 sm:flex">
             <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: theme.accent }} />
             {t(`levels.${target.difficulty}`)} · {t(cefr)}
           </span>
         </span>
         <span className="truncate text-[16px] font-extrabold leading-tight tracking-[-0.01em] sm:text-lg">{target.title}</span>
         <span className="flex items-center gap-2.5">
-          <span className="flex-none text-[12px] text-white/75 tabular-nums">{partLine}</span>
+          <span className="flex-none text-[12px] text-white/80 tabular-nums">{partLine}</span>
           {target.totalParts ? (
             <span className="block min-w-0 max-w-[140px] flex-1">
-              <PartMeter total={target.totalParts} done={target.completedParts} current={target.part} accent="#ffffff" onDark />
+              <PartMeter total={target.totalParts} done={target.completedParts} current={target.part} accent="#ffffff" onGlass />
             </span>
           ) : null}
         </span>
@@ -263,10 +268,10 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
                 saveLastLevel(level.id);
               }}
               aria-current={on ? 'true' : undefined}
-              className="group relative flex h-full min-h-[190px] flex-col overflow-hidden rounded-card bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] text-white no-underline
+              className={`group relative flex h-full min-h-[190px] flex-col overflow-hidden rounded-card hub-glass hub-glass-level ${on ? 'hub-glass-on' : ''} text-white no-underline
                 transition-transform duration-200 active:scale-[0.98]
-                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
-              style={on ? { boxShadow: `0 0 0 2px ${accent}, 0 8px 24px -8px ${accent}` } : undefined}
+                focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal`}
+              style={tint(accent)}
             >
               <span className="flex flex-1 items-center justify-center px-2 pt-3">
                 <MilkGlass fill={level.fill} selected={on} label={t(level.fatKey)} className="h-auto w-[clamp(52px,16vw,68px)]" style={{ color: accent }} />
@@ -274,11 +279,11 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
 
               <span className="p-2.5 sm:p-3">
                 <span className="block truncate text-[15px] font-extrabold leading-tight sm:text-[17px] lg:text-[15px] xl:text-[17px]">{t(`levels.${level.id}`)}</span>
-                <span className="mt-0.5 block text-[13px] font-semibold leading-tight text-white/85">{t(level.cefrKey)}</span>
+                <span className="mt-0.5 block text-[13px] font-semibold leading-tight text-white/80">{t(level.cefrKey)}</span>
                 <span className="mt-2 block h-1 overflow-hidden rounded-full bg-white/25" aria-hidden="true">
                   <span className="block h-full rounded-full" style={{ width: `${share * 100}%`, background: accent }} />
                 </span>
-                <span className="mt-1 block min-h-[1lh] truncate text-[12px] text-white/75 tabular-nums">
+                <span className="mt-1 block min-h-[1lh] truncate text-[12px] text-white/80 tabular-nums">
                   {!info
                     ? ''
                     : info.completed === 0
@@ -298,16 +303,16 @@ export const LevelsCard = ({ overview, current }: { overview: OverviewData | nul
 
 /**
  * Stories begun and not finished, besides the one Continue offers. Drawn like
- * the hub's black-and-white cards below it (HubMonoCards): a plain dark card,
- * each story a glass row with its parts as segments.
+ * the hub's other cards (HubMonoCards): near-black glass, each story a lighter row
+ * with its parts as segments in its level's colour.
  */
 export const StartedCard = ({ stories }: { stories: StartedStory[] }) => {
   const { t } = useTranslation();
   if (stories.length === 0) return null;
 
   return (
-    <div className="relative h-full overflow-hidden rounded-card bg-[radial-gradient(120%_100%_at_0%_0%,#2b2b2b_0%,#141414_55%,#0a0a0a_100%)] p-4 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.12)] sm:p-5">
-      <p className="relative m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-white/65">{t('hub.started.title')}</p>
+    <div className="relative h-full overflow-hidden rounded-card hub-glass p-4 text-white sm:p-5">
+      <p className="relative m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-white/80">{t('hub.started.title')}</p>
       <ul className="relative m-0 mt-3 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
         {stories.slice(0, 4).map((s) => (
           <li key={`${s.difficulty}/${s.storyId}`}>
@@ -320,15 +325,15 @@ export const StartedCard = ({ stories }: { stories: StartedStory[] }) => {
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
                   <span className="truncate text-[14px] font-bold">{s.title}</span>
-                  <span className="flex-shrink-0 text-[12px] tabular-nums text-white/70">
+                  <span className="flex-shrink-0 text-[12px] tabular-nums text-white/80">
                     {t('hub.levels.partsOf', { done: s.done, total: s.total })}
                   </span>
                 </span>
                 <span className="mt-2 block">
-                  <PartMeter total={s.total} done={Array.from({ length: s.done }, (_, i) => i + 1)} accent="#ffffff" onDark />
+                  <PartMeter total={s.total} done={Array.from({ length: s.done }, (_, i) => i + 1)} accent={themes[s.difficulty].accent} onGlass />
                 </span>
               </span>
-              <IoChevronForward size={16} aria-hidden="true" className="flex-shrink-0 text-white/70" />
+              <IoChevronForward size={16} aria-hidden="true" className="flex-shrink-0 text-white/80" />
             </Link>
           </li>
         ))}
