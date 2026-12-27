@@ -129,6 +129,8 @@
 @media (min-width: 640px) and (max-width: 899px) { .tpl { max-width: 520px; margin: 0 auto; } }
 /* the page of the comic, cut at the edge between two rows of panels */
 .tpl-comic { position: relative; aspect-ratio: 340 / 272; }
+/* the light preview under the comic, cropped as the comic is */
+.tpl-ahead { border-radius: 24px; background-size: cover; background-position: top; }
 .tpl-comic > button { position: absolute; inset: 0; }
 @media (min-width: 900px) { .tpl { border-radius: 20px; } .tpl-in { gap: 16px; min-height: 660px; padding: 22px 28px 28px; } }
 .tpl-bars { position: absolute; inset: 6px 8px; display: flex; align-items: center; gap: 2px; color: rgba(255, 255, 255, .42); }
