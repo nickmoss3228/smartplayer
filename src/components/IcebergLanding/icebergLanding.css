@@ -768,6 +768,11 @@ button.ib-lk-ex:active { transform: translateY(1px); }
 button.dv-aw-btn { cursor: pointer; transition: background-color .15s ease-out; }
 button.dv-aw-btn:hover { background: #e9eff4; }
 .dv-aw-btn.ib-playing { background: #eafaf1; }
+/* the speaker is only in the other version of the tiles, AudioWordsTranslated.tsx */
+.dv-aw-say { position: absolute; top: 9px; right: 10px; width: 16px; height: 16px; color: var(--dim); }
+.dv-aw-btn.ib-playing .dv-aw-say { color: var(--green-ink); }
+/* a phone's tile is as wide as its word: no room for the speaker beside it */
+@media (max-width: 480px) { .dv-aw-say { display: none; } }
 @media (max-width: 720px) { .dv-aw { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .dv-aw-btn { height: 80px; border-radius: 14px; } }
 /* the closing block: everything else malako has, a carousel of real screens with a little scene looping over each */
 .fc { margin-top: 20px; }

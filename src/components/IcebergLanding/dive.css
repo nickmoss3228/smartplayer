@@ -4,24 +4,39 @@
  * the page's own blocks, and all of it hangs on .lay-dive on the page's root: without that
  * class the page is the one from before (LANDING_LAYOUT in config/features.ts).
  */
-/* the lit dot keeps a white rim: it has to show on the green band too */
+/* the lit dot keeps a white rim: it has to show on every band */
 .lay-dive .dr-stop.on .dr-dot { box-shadow: 0 0 0 1.5px #fff; }
 /* a band runs from edge to edge, its content stays in the page's column */
 .lay-dive { --edge: max(var(--gutter), calc((100vw - 1180px) / 2 + var(--gutter))); }
 .lay-dive .ib-hero { padding-bottom: 0; }
 .lay-dive .ib-hero .ib-berg-wrap { max-width: none; padding: 0; }
 .lay-dive .ib-hero .ib-berg { border-radius: 0; box-shadow: none; }
-.lay-dive .ib-hero .ib-berg-sea { padding-bottom: 150px; }
+/* the water ends in the player band's dark blue, so nothing between them is black */
+.lay-dive .ib-hero .ib-berg-sea { padding-bottom: 150px; background: linear-gradient(180deg, #bfe2f3 0%, #5fa8cf 14%, #1d5b86 44%, #0d2c47 84%); }
+.lay-dive #ib-deep stop { stop-color: #0d2c47; }
 /* the way on stands in the deep, over the berg's foot */
 .lay-dive .ib-hero-foot { position: relative; z-index: 2; margin-top: -104px; padding-bottom: 40px; }
 .lay-dive .ib-hero-foot .ib-down { color: #fff; }
-.lay-dive .pb { padding: clamp(56px, 7vw, 96px) 0; background: linear-gradient(120deg, #22c55e, #10b981 55%, #14b8a6); }
-.lay-dive .pb .sl-light { --dim: #0b2a1c; }
-/* green on green cannot be read: the step being played stays dark, the others step back */
-.lay-dive .pb .sl-light .sl-steps li.on h4 { color: var(--ink); }
+/* the player's band is dark blue, not black (picked 2026-12-27): the iceberg's deepest water goes on down into it */
+.lay-dive .pb { --plate: #1b3d5a; padding: clamp(56px, 7vw, 96px) 0; background: #0d2c47; color: #fff; }
+.lay-dive .pb .sl-light { --ink: #fff; --dim: #c6d2dc; }
+/* the step being played keeps its white, the others step back */
+.lay-dive .pb .sl-light .sl-steps li.on h4 { color: #fff; }
 .lay-dive .pb .tpl { background: none; box-shadow: none; overflow: visible; }
 .lay-dive .pb .tpl-in { background: none; padding: 0; min-height: 0; }
 @media (max-width: 639px) { .lay-dive .pb .tpl { margin: 0; } }
+/* the app's player is drawn on its level's colour, dark on light in places: on the dark band those turn white */
+.lay-dive .pb .tpl-in > header, .lay-dive .pb .tpl-tiles { --color-ink: #fff; }
+.lay-dive .pb .tpl-in > header button { color: #fff; }
+.lay-dive .pb .tpl-tiles .tpl-lit { background: #fff; color: #0f151c; }
+.lay-dive .pb .tpl-tiles .tpl-lit span { color: #3f5366; }
+.lay-dive .pb :is(.tpl-wave, .tpl-practice, .tpl-in :has(> [data-guide="mode-d"])) { background: var(--plate); }
+.lay-dive .pb .tpl-practice:hover:not(:disabled) { background: #244b6b; }
+.lay-dive .pb .tpl-wave button span { background: rgba(255, 255, 255, .45); }
+/* green is left for one thing: the sound is on */
+.lay-dive .pb .pl-play:not(.is-on) { background: #fff; }
+.lay-dive .pb .pl-play:not(.is-on) svg { color: #0f151c; }
+.lay-dive .pb [data-guide$="-m"]:not(.pointer-events-none) [aria-pressed="true"] { background: #fff; color: #0f151c; }
 .lay-dive .sv { padding: 0; }
 .lay-dive .sv > .ib-wrap { max-width: none; padding: 0; }
 .lay-dive .sv .pb-title { margin: 0; max-width: none; padding: clamp(56px, 7vw, 96px) var(--edge) 0; }
@@ -31,6 +46,8 @@
 .lay-dive .sv h3 { font-size: clamp(34px, 5.6vw, 66px); }
 .lay-dive .sv .sl-quiz { background: #0f151c; --ink: #fff; --dim: #c6d2dc; color: #fff; }
 .lay-dive .sl-quiz .qz { box-shadow: none; min-height: 0; }
+/* the panel is as black as its band: no edge, no shadow */
+.lay-dive .sl-quiz .qz > * { box-shadow: none; }
 .lay-dive .sv .sl-comics { background: #fff; }
 .lay-dive .sv .sl-voice { background: #cfe6f3; }
 .lay-dive .pb-why { max-width: none; padding: 0; }

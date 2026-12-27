@@ -80,6 +80,8 @@
 .sl-text b { font-weight: 700; color: #fff; }
 .sl-words { display: flex; align-items: center; gap: 14px; margin-top: 26px; }
 .sl-penguin { flex: none; width: clamp(84px, 22%, 150px); }
+.sl-words-tiles { flex: 1; min-width: 0; }
+.sl-words-tap { margin-top: 10px; font-size: 16px; font-weight: 500; color: var(--dim); }
 .sl-words .dv-aw { flex: 1; min-width: 0; margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sl-two { display: grid; gap: 28px; margin-top: clamp(72px, 10vw, 120px); }
 .sl-player { min-width: 0; }
@@ -176,7 +178,11 @@
 @media (min-width: 960px) { .ib-cs-hello { display: none; } }
 .ib-cs-more { position: absolute; z-index: 4; inset: auto 0 0; display: grid; justify-items: center; align-items: end; height: 260px; padding: 0 16px 24px; background: linear-gradient(180deg, rgba(255, 255, 255, 0), #fff 78%); pointer-events: none; }
 .ib-cs-more.is-off { display: none; }
-.ib-cs-more .ib-cta { pointer-events: auto; cursor: pointer; }
+/* the way into the rest is a comic's own shout, not a button like the page's: it is not the way into the app */
+.ib-cs-boom { position: relative; isolation: isolate; display: grid; place-items: center; width: min(100%, 330px); aspect-ratio: 330 / 176; padding: 0 58px 4px; pointer-events: auto; cursor: pointer; color: var(--cs-ink); font-size: 24px; font-weight: 800; font-style: italic; letter-spacing: -.02em; line-height: 1.02; text-align: center; text-transform: uppercase; transform: rotate(-4deg); transition: transform .2s ease-out; }
+.ib-cs-boom:is(:hover, :focus-visible) { transform: rotate(-2deg) scale(1.05); }
+.ib-cs-boom:active { transform: rotate(-4deg) scale(.97); }
+.ib-cs-boom svg { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .ib-cs-fold { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; font-size: 16px; font-weight: 700; color: var(--cs-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
 .ib-cs-fold svg { width: 18px; height: 18px; }
 
@@ -217,11 +223,10 @@
 .pb-why b { font-weight: inherit; color: var(--green); }
 @media (min-width: 900px) { .sl-light { margin-top: 48px; } }
 
-/* ── the audio quiz: the app's own, in the player's green ────────────── */
-.qz { display: flex; flex-direction: column; min-width: 0; min-height: 560px; padding: 12px; border-radius: 28px; box-shadow: 0 32px 60px -28px rgba(2, 10, 18, .8); }
+/* ── the audio quiz: the app's own dark panel, with nothing around it ── */
+.qz { display: flex; flex-direction: column; min-width: 0; min-height: 560px; border-radius: 12px; box-shadow: 0 32px 60px -28px rgba(2, 10, 18, .8); }
 @media (max-width: 639px) { .qz { margin: 0 calc(8px - var(--gutter)); } }
 @media (min-width: 640px) and (max-width: 899px) { .qz { width: 100%; max-width: 520px; margin: 0 auto; } }
-@media (min-width: 900px) { .qz { padding: 20px; border-radius: 20px; } }
 
 @media (prefers-reduced-motion: reduce) {
   .dr, .dr-now, .dr-name, .dr-dot { transition: none; }

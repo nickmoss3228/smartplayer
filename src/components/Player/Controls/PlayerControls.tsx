@@ -165,7 +165,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
               </button>
 
               <button
-                className={`border-none rounded-full cursor-pointer
+                className={`pl-play ${buttonIsGreen ? "is-on" : ""} border-none rounded-full cursor-pointer
         transition-all active:scale-95
         flex items-center justify-center shadow-lg
         p-[clamp(12px,4vw,24px)]
@@ -308,7 +308,7 @@ export const PlayerControls: React.FC<PlayerControlsProps> = React.memo(
               type="button"
               onClick={onPlayPause}
               aria-label={showPauseIcon ? t("controls.pause") : t("controls.play")}
-              className={`flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full border-none
+              className={`pl-play ${buttonIsGreen ? "is-on" : ""} flex h-[76px] w-[76px] cursor-pointer items-center justify-center rounded-full border-none
                 text-white transition-all duration-200 active:scale-95 ${
                   buttonIsGreen
                     ? "bg-green-500 hover:bg-green-400"
