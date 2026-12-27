@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRightIcon, ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
+import { ArrowRightIcon, ChevronUpIcon } from '@heroicons/react/24/outline';
 import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
 
 /**
@@ -17,7 +17,8 @@ import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
  * character-sheet portraits get a green frame and a name tag.
  *
  * Only its start shows at first (Leo, and the top of the next group fading out)
- * with a button that opens the rest; opened, it can be folded back.
+ * with a comic's «BOOM!» that opens the rest (not a button like the page's own: the
+ * way into the app stands right under it); opened, it can be folded back.
  *
  * Layout: each group is a 6-column grid; a row is [height in units, cells] and
  * its cells' column spans add up to 6, so there are no holes. One unit is 8% of
@@ -143,6 +144,30 @@ function Narrator({ active }: { active: Key | null }) {
   );
 }
 
+/** The burst behind the words of the button: spikes of uneven length, an ink shadow, printer's dots at the edge. */
+const SPIKES = Array.from({ length: 36 }, (_, k) => {
+  const a = (k / 36) * 2 * Math.PI;
+  const out = k % 2 ? 0.74 : [1, 0.9, 0.97, 0.87, 0.94, 0.89][(k / 2) % 6];
+  return `${(165 + 160 * out * Math.cos(a)).toFixed(1)},${(88 + 84 * out * Math.sin(a)).toFixed(1)}`;
+}).join(' ');
+const Boom = () => (
+  <svg viewBox="0 0 330 176" aria-hidden="true">
+    <defs>
+      <pattern id="boom-dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <circle cx="3.5" cy="3.5" r="1.7" fill="#12171d" />
+      </pattern>
+      <radialGradient id="boom-edge">
+        <stop offset=".66" stopColor="#000" />
+        <stop offset="1" stopColor="#fff" />
+      </radialGradient>
+      <mask id="boom-mask"><rect width="330" height="176" fill="url(#boom-edge)" /></mask>
+    </defs>
+    <polygon points={SPIKES} fill="#12171d" transform="translate(6 7)" />
+    <polygon points={SPIKES} fill="#fff" stroke="#12171d" strokeWidth="4" strokeLinejoin="round" />
+    <polygon points={SPIKES} fill="url(#boom-dots)" mask="url(#boom-mask)" opacity=".55" />
+  </svg>
+);
+
 export default function StoryCast() {
   const { t } = useTranslation();
   const collageRef = useRef<HTMLDivElement>(null);
@@ -227,9 +252,9 @@ export default function StoryCast() {
             ))}
             {/* always in the page (hidden once opened): the sticky button watches it and steps aside */}
             <div className={`ib-cs-more${open ? ' is-off' : ''}`}>
-              <button ref={moreRef} type="button" className="ib-cta" aria-expanded={false} onClick={() => setOpen(true)}>
+              <button ref={moreRef} type="button" className="ib-cs-boom" aria-expanded={false} onClick={() => setOpen(true)}>
+                <Boom />
                 {t('iceberg.two.cast.open')}
-                <ChevronDownIcon aria-hidden="true" />
               </button>
             </div>
             {/* the last frame of the page: Leo's goodbye and the way in */}

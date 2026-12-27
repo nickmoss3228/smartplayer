@@ -2376,8 +2376,8 @@
           "text": "You hear a word and write it in English. If you get stuck, there is a hint."
         },
         "voice": {
-          "title": "Voice recording",
-          "text": "Repeat the phrases aloud after the narrator, then hear yourself next to them."
+          "title": "Pronunciation recording",
+          "text": "You can repeat after every fragment, record your pronunciation and compare it with the original. We don’t grade your speech: you do this for yourself."
         },
         "pdf": {
           "title": "Text with a translation",
@@ -2455,7 +2455,7 @@
         "wordsCount": "{{n}} of {{total}} found"
       },
       "cast": {
-        "open": "Keep reading",
+        "open": "Open the spoiler!",
         "fold": "Fold the comic"
       }
     },

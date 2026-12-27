@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { playerThemes } from '../Player/playerThemes';
 import { useNear } from './FeatureCarousel';
 import { prefersStill } from './Lazy3D';
 import PartQuiz from './PartQuiz';
@@ -27,7 +26,7 @@ export default function QuizShow() {
   );
 }
 
-/** The quiz itself, in the player's green frame. */
+/** The quiz itself. */
 export function QuizBox({ onBack }: { onBack: () => void }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
@@ -44,7 +43,7 @@ export function QuizBox({ onBack }: { onBack: () => void }) {
   }, [stop]);
 
   return (
-    <div ref={ref} className={`qz bg-gradient-to-br ${playerThemes.easy.background}`}>
+    <div ref={ref} className="qz">
       {demo.failed ? (
         <p className="grid flex-1 place-items-center rounded-card bg-ink px-6 text-center text-[17px] font-semibold text-panel-text" role="status">{t('landingV.player.failed')}</p>
       ) : near && <PartQuiz leo={leo} autoPlay={false} onBack={onBack} />}

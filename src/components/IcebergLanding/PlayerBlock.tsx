@@ -10,7 +10,8 @@ import { PLAYER } from '../LandingVariants/usePhraseDemo';
  * Right after the iceberg, before the problems are taken apart: what malako was
  * made for, and the app's own player to try on two sentences of a real story
  * (TryPlayer), while the three steps beside it light up as it gets to them. It
- * stands in the light water at the top of the page, so its text is dark.
+ * goes on down from the iceberg, dark blue (dive.css); in the classic layout it stands
+ * in light water, so its text is dark.
  */
 export default function PlayerBlock() {
   const { t } = useTranslation();

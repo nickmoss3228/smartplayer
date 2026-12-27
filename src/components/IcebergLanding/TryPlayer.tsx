@@ -194,7 +194,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
           type="button"
           disabled={!leo}
           onClick={() => open('quiz')}
-          className={`flex w-full cursor-pointer items-center gap-3.5 rounded-card bg-ink px-4 py-3.5 text-left text-panel-text shadow-lg transition-colors hover:bg-ink/90 disabled:cursor-default ${heard ? 'tpl-lit' : ''}`}
+          className={`tpl-practice flex w-full cursor-pointer items-center gap-3.5 rounded-card bg-ink px-4 py-3.5 text-left text-panel-text shadow-lg transition-colors hover:bg-ink/90 disabled:cursor-default ${heard ? 'tpl-lit' : ''}`}
         >
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-[15px] font-bold">{t('practice.button')}</span>
@@ -208,7 +208,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
     body = (
       <div className="flex flex-1 flex-col gap-2 text-left">
         <div className="tpl-comic tpl-ahead" style={AHEAD}>{leo?.comicUrl && <ComicsDisplay src={leo.comicUrl} title={t('landingV.player.title')} />}</div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="tpl-tiles grid grid-cols-2 gap-2">
           <WordsButton compact total={leo?.words.length ?? 0} learned={0} onOpen={() => { demo.stop(); setWords(true); }} />
           <button
             type="button"

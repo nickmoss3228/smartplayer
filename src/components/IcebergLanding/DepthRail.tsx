@@ -24,7 +24,7 @@ export interface RailStop {
  */
 const READ_LINE = 240;
 /** Over these the line is white, down to so many px above their end: the way up ends in light water. */
-const DARK: [selector: string, light: number][] = [['.dv-dark', 0], ['.dv-ascent', 170], ['.dv-rise', 170], ['.lay-dive :is(.sl-quiz, .ib-claim)', 0]];
+const DARK: [selector: string, light: number][] = [['.dv-dark', 0], ['.dv-ascent', 170], ['.dv-rise', 170], ['.lay-dive :is(.pb, .sl-quiz, .ib-claim)', 0]];
 
 /** Whether the middle of the screen, where the line hangs, is over dark water. */
 function overDark() {

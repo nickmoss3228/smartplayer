@@ -65,3 +65,12 @@ export const PHONE_TOPBAR: boolean = false;
  * picked, open side by side at /?layout=classic, dive, lesson and showcase.
  */
 export const LANDING_LAYOUT: 'dive' | 'classic' = 'dive';
+
+/**
+ * The vocabulary tiles on the landing.
+ *
+ *   'english'     the English word breaks up into its waveform (AudioWords)
+ *   'translation' the Russian word, then the waveform of the English one, which is
+ *                 never spelled (AudioWordsTranslated); made and put away 2026-12-27
+ */
+export const LANDING_WORDS: 'english' | 'translation' = 'english';

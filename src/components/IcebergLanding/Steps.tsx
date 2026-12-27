@@ -1,18 +1,21 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LANDING_WORDS } from '../../config/features';
 import AudioWords from './AudioWords';
+import AudioWordsTranslated from './AudioWordsTranslated';
 import { ComicShowcase, useNear } from './FeatureCarousel';
 import { VoicePractice, WordPractice } from './Checks';
 import QuizShow from './QuizShow';
 import { useStoryDemo } from './StoryDemo';
 import Rich from './Rich';
+import { canSpeak } from './speech';
 import { AgainActor, ListenActor } from './StepActor';
 
 /**
  * «А ещё…»: what malako has besides the player, right after it (PlayerBlock) and in
- * the same light water, so its text is dark (.sl-light):
+ * light water, so its text is dark (.sl-light):
  * 1. an audio vocabulary instead of a written one: hard words turn into waveforms
- *    (AudioWords), and the word practice under them, to try;
+ *    (AudioWords, or its other version: LANDING_WORDS), and the word practice under them, to try;
  * 2. the audio quizzes (QuizShow);
  * 3. the comics;
  * 4. last, recording your own voice.
@@ -44,7 +47,12 @@ export default function Steps() {
               {/* hard words turning into what the ear gets */}
               <div className="sl-words">
                 <ListenActor className="sl-penguin" />
-                <AudioWords />
+                {LANDING_WORDS === 'english' ? <AudioWords /> : (
+                  <div className="sl-words-tiles">
+                    <AudioWordsTranslated />
+                    {canSpeak && <p className="sl-words-tap">{t('iceberg.letter.tap')}</p>}
+                  </div>
+                )}
               </div>
             </div>
             <WordPractice demo={demo} leo={leo} />
