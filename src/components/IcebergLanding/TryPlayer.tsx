@@ -14,6 +14,7 @@ import WordsButton from '../Player/Vocabulary/WordsButton';
 import Sheet from '../Sheet/Sheet';
 import { useWordLook, wordPageClass } from '../../modules/vocab/wordLook';
 import PartQuiz, { QUESTION } from './PartQuiz';
+import comicAhead from '../../assets/landing/player-comic.webp';
 
 const WordWindow = lazy(() => import('../Player/Vocabulary/WordWindow'));
 
@@ -44,6 +45,13 @@ export const TRY_PEAKS = [
   [1,1,1,1,2,1,1,69,28,40,99,78,87,52,4,60,43,17,68,45,18,9,1,1,1,36,69,47,32,54,58,10,52,47,37,30,46,45,52,25,44,40,33,32,17,9,2,1,1,2],
 ];
 const BARS = TRY_PEAKS.flat();
+
+/**
+ * The top of the part's comic, small and shipped with the page: it fills the frame while the
+ * story and then its full picture (400 KB, from the storage) are on their way. Cut from the
+ * part's comic.jpg; make it anew if that one is redrawn.
+ */
+const AHEAD = { backgroundImage: `url(${comicAhead})` };
 
 const NONE: Set<string> = new Set();
 const sayKey = (rate: number) => (rate <= 0.65 ? 'slow' : rate < 1 ? 'mid' : 'full');
@@ -172,7 +180,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
   } else if (wide) {
     body = (
       <div className="flex flex-1 flex-col gap-4 text-left">
-        <div className="h-[200px]">{leo?.comicUrl && <ComicsDisplay variant="banner" src={leo.comicUrl} title={t('landingV.player.title')} />}</div>
+        <div className="tpl-ahead h-[200px]" style={AHEAD}>{leo?.comicUrl && <ComicsDisplay variant="banner" src={leo.comicUrl} title={t('landingV.player.title')} />}</div>
         <div className="flex flex-col gap-1.5">
           <Waveform demo={demo} onPhrase={toPhrase} />
           <div className="flex items-center justify-between gap-4 text-[12px] tabular-nums text-white">
@@ -199,7 +207,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
   } else {
     body = (
       <div className="flex flex-1 flex-col gap-2 text-left">
-        <div className="tpl-comic pb-1">{leo?.comicUrl && <ComicsDisplay src={leo.comicUrl} title={t('landingV.player.title')} />}</div>
+        <div className="tpl-comic tpl-ahead" style={AHEAD}>{leo?.comicUrl && <ComicsDisplay src={leo.comicUrl} title={t('landingV.player.title')} />}</div>
         <div className="grid grid-cols-2 gap-2">
           <WordsButton compact total={leo?.words.length ?? 0} learned={0} onOpen={() => { demo.stop(); setWords(true); }} />
           <button
