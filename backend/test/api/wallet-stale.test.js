@@ -9,7 +9,8 @@ import { after, before, describe, it } from "node:test";
 // The harness MUST be the first project import — see its header.
 import "./harness.js";
 import { getQuizAnswerKey } from "../../src/config/quizData.js";
-import { CHURN_COST, CREAM_REWARDS, ICE_CREAM, QUIZ_PASS_BITAWARD, SHELF_LIFE_DAYS } from "../../src/config/currency.js";
+import { CHURN_COST, CREAM_REWARDS, ICE_CREAM, SHELF_LIFE_DAYS } from "../../src/config/currency.js";
+import { DEFAULT_ECONOMY } from "../../src/api/economyMath.js";
 import { wallet as walletRepo } from "../../src/db/index.js";
 import { dayBefore, moscowDay } from "../../src/helpers/moscowDay.js";
 import { adminToken, api, db, fundWallet, registerUser, schema, setUserColumns, startServer, stopServer, userRow } from "./harness.js";
@@ -71,7 +72,7 @@ describe("batches", () => {
     });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const rows = await lots(u.id, "bitAward");
-    assert.deepEqual(rows.map((r) => r.amount), [QUIZ_PASS_BITAWARD]);
+    assert.deepEqual(rows.map((r) => r.amount), [DEFAULT_ECONOMY.quizMilk.audio]);
   });
 
   it("stale milk is swept on the next wallet read", async () => {
@@ -339,28 +340,5 @@ describe("cream rewards on POST /progress/complete", () => {
     assert.equal(res.status, 200);
     assert.equal(res.body.cream, null);
     assert.equal((await userRow(u.id)).cream, 0);
-  });
-
-  it("pays 2 cream when the first pass completes every part of a story", async () => {
-    // news-roland-garros has two parts, both with a static quiz; part 2 is paid
-    const u = await registerUser();
-    const grant = await api("POST", "/api/admin/grant-entitlement", {
-      token: await adminToken(),
-      body: { userId: u.id, sku: "story-easy-news-roland-garros" },
-    });
-    assert.equal(grant.status, 200, JSON.stringify(grant.body));
-    const first = await pass(u, part("news-roland-garros", 1));
-    if (first.status !== 200) {
-      assert.fail(`could not pass part 1 of a short story: ${first.status} ${JSON.stringify(first.body)}`);
-    }
-    assert.equal(first.body.cream, null, "one part of two is not the story");
-    const last = await pass(u, part("news-roland-garros", 2));
-    assert.equal(last.status, 200, JSON.stringify(last.body));
-    assert.equal(last.body.cream.storyFinished, CREAM_REWARDS.storyFinished);
-    assert.equal((await userRow(u.id)).cream, CREAM_REWARDS.storyFinished + last.body.cream.streakWeek);
-
-    // passing it again pays nothing more
-    const again = await pass(u, part("news-roland-garros", 2));
-    assert.equal(again.body.cream, null);
   });
 });

@@ -584,7 +584,7 @@ const Kopilka: React.FC = () => {
                 words={practice.words}
                 onPlay={(_k, url) => playVocabWord(url)}
                 learnedWords={learnedWords}
-                onComplete={markLearned}
+                onComplete={(keys) => markLearned(keys)}
                 eyebrow={practice.eyebrow}
                 onClose={() => setPractice(null)}
               />

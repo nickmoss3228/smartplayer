@@ -12,7 +12,7 @@ import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import PenguinGuide, { type GuideStep } from './PenguinGuide';
 
-const PARTS = ['controls', 'mode', 'speed', 'repeat', 'sos', 'words', 'practice'] as const;
+const PARTS = ['controls', 'mode', 'speed', 'repeat', 'xp', 'sos', 'words', 'practice'] as const;
 
 /** The data-guide name of the layout that is actually drawn, if any. */
 const visibleTarget = (part: string): string | null => {

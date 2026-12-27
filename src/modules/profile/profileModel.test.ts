@@ -2,44 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   BADGE_TOTAL,
   earnedBadges,
-  levelFor,
-  levelStart,
   moscowDay,
   nextBadge,
   partsByDay,
   weekRow,
-  xpFrom,
 } from './profileModel';
 import type { DetailedProgressMap } from '../../types/Dashboard';
-
-describe('xpFrom', () => {
-  it('adds the four sources by their rules', () => {
-    const xp = xpFrom({ listeningSeconds: 3_659, questionsAnswered: 10, wordsLearned: 4, uniqueStoriesCount: 2 });
-    expect(xp).toEqual({ total: 60 + 20 + 20 + 40, listening: 60, answers: 20, words: 20, stories: 40 });
-  });
-
-  it('treats missing or negative numbers as zero', () => {
-    expect(xpFrom({ listeningSeconds: NaN, questionsAnswered: -3, wordsLearned: 0, uniqueStoriesCount: 1 }).total).toBe(20);
-  });
-});
-
-describe('levelFor', () => {
-  it('starts every level 100 XP further on than the last step', () => {
-    expect([1, 2, 3, 4].map(levelStart)).toEqual([0, 100, 300, 600]);
-  });
-
-  it('places XP inside a level', () => {
-    expect(levelFor(0)).toMatchObject({ level: 1, into: 0, span: 100, toNext: 100, percent: 0, titleKey: 'chick' });
-    expect(levelFor(99).level).toBe(1);
-    expect(levelFor(100).level).toBe(2);
-    expect(levelFor(450)).toMatchObject({ level: 3, into: 150, span: 300, toNext: 150, percent: 50, titleKey: 'listener' });
-  });
-
-  it('gives later titles at higher levels', () => {
-    expect(levelFor(levelStart(6)).titleKey).toBe('connoisseur');
-    expect(levelFor(levelStart(15)).titleKey).toBe('legend');
-  });
-});
 
 describe('days', () => {
   it('counts a late-evening UTC part on the next Moscow day', () => {

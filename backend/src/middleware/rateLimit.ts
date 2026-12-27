@@ -122,6 +122,14 @@ export const phraseRepeatLimiter = make("phrase-repeat", 60 * MINUTE, 200, {
   keyGenerator: byUser,
 });
 
+// A finished sentence, sent as it finishes. A sentence is at least a second or
+// two of real audio and most are repeated, so an hour of steady listening stays
+// well below this; the retry of a dropped request fits too.
+export const listeningLimiter = make("listening", 60 * MINUTE, 1800, { keyGenerator: byUser });
+
+// Words heard, sent in batches of a few seconds' taps.
+export const wordsHeardLimiter = make("words-heard", 60 * MINUTE, 400, { keyGenerator: byUser });
+
 // One submission carries a whole vocab round (capped at MAX_WORDS_PER_SUBMISSION
 // in the controller), so a legitimate student needs very few of these per hour.
 export const vocabCompleteLimiter = make("vocab-complete", 60 * MINUTE, 60, {

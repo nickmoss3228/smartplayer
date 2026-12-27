@@ -26,6 +26,7 @@ import { BACK_Z, CABIN_CAMERA, CAMERA_Z, WINDOW } from "./cabinLayout";
 import { lightNow, useDayLight } from "./useDayLight";
 import { TIME_LIGHT } from "./roomTime";
 import { surfaceMaterial } from "./surfaceMaterials";
+import { currentRoomLook } from "./roomLooks";
 import { pitchOf, type Floor } from "./roomGeometry";
 import PLACEMENT from "./placement.archicad.json";
 import { Beams, Curtains, Doormat, MantelThings, Trim, WallThings, WindowLight } from "./archicadDecor";
@@ -301,9 +302,15 @@ const SNOW_WINDOW = {
  * canvas. A little thickness, and a rolled edge.
  */
 const CARPET = { x: 5.2, z: B + 2.5, size: 2.4 };
-const RUG = { red: "#a8443c", deep: "#7f2f2c", cream: "#ead9bb", green: "#4c6f58" };
+const RUG_OWN = { red: "#a8443c", deep: "#7f2f2c", cream: "#ead9bb", green: "#4c6f58" };
+/** The rug's wools in the room's look now. */
+const rugColors = () => {
+  const rug = currentRoomLook().paint?.rug;
+  return rug ? { red: rug.field, deep: rug.edge, cream: RUG_OWN.cream, green: rug.ring } : RUG_OWN;
+};
 
 function rugTexture() {
+  const RUG = rugColors();
   const S = 1024;
   const c = document.createElement("canvas");
   c.width = c.height = S;
@@ -385,7 +392,7 @@ function Carpet() {
     () => ({
       // (held down a little: right under the fire, its cream and red burned out)
       body: new THREE.MeshLambertMaterial({ map: rugTexture(), color: "#c9bfb6" }),
-      rim: new THREE.MeshLambertMaterial({ color: RUG.deep }),
+      rim: new THREE.MeshLambertMaterial({ color: rugColors().deep }),
     }),
     [],
   );

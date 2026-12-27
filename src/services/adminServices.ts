@@ -2,6 +2,9 @@
 // Centralizes the admin panel's fetch calls. Uses the separate admin_token
 // (sessionStorage, code-word JWT) rather than the regular user JWT services.
 
+import type { AdminEconomyResponse, EconomyPart, EconomyPartsResponse } from "@api/economy";
+import type { Economy } from "../modules/experience/math";
+
 // Re-exported (rather than re-derived) so the admin panel and the player app
 // can never disagree about which backend they're talking to.
 export { API_BASE as API_URL } from "./apiClient";
@@ -312,4 +315,24 @@ export const fetchLearnerStats = async (token: string): Promise<LearnerStats> =>
     headers: authHeaders(token),
   });
   return parseOrThrow(res);
+};
+
+export const fetchAdminEconomy = async (token: string): Promise<AdminEconomyResponse> => {
+  const res = await fetch(`${API_URL}/api/admin/economy`, { headers: authHeaders(token) });
+  return parseOrThrow(res);
+};
+
+export const saveAdminEconomy = async (token: string, economy: Economy): Promise<AdminEconomyResponse> => {
+  const res = await fetch(`${API_URL}/api/admin/economy`, {
+    method: "PUT",
+    headers: { ...authHeaders(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ economy }),
+  });
+  return parseOrThrow(res);
+};
+
+export const fetchEconomyParts = async (token: string): Promise<EconomyPart[]> => {
+  const res = await fetch(`${API_URL}/api/admin/economy/parts`, { headers: authHeaders(token) });
+  const data: EconomyPartsResponse = await parseOrThrow(res);
+  return data.parts;
 };

@@ -7,8 +7,7 @@ import { segmentFor, usePhraseReplay } from "./usePhraseReplay";
 import QuizConfetti from "./QuizConfetti";
 import QuizPenguin from "./QuizPenguin";
 import { playFanfare } from "../../utils/soundEffects";
-import { useAuth } from "../../context/AuthContext";
-import { CURRENCIES, QUIZ_PASS_BITAWARD } from "../../config/currencies";
+import { CURRENCIES } from "../../config/currencies";
 import { checkQuizAnswer } from "../../services/quizServices";
 
 const BitAwardIcon = CURRENCIES[0].icon;
@@ -61,13 +60,12 @@ const Quiz: React.FC<QuizProps> = ({
   onClose,
   onNextPart,
   isSubmitting = false,
-  rewardAvailable = true,
+  rewards = null,
   autoPlay = true,
   checkAnswer,
   storyAudio = null,
 }) => {
   const { t } = useTranslation();
-  const { user } = useAuth();
 
   const [index, setIndex] = useState(0);
   /** Rounds started over with «Ещё раз»; a restart is a tap, so its first question may play by itself. */
@@ -248,7 +246,7 @@ const Quiz: React.FC<QuizProps> = ({
         <span className={micro}>{t("quiz.eyebrow", { n: partNumber })}</span>
 
         <QuizPenguin
-          mood={passed ? (user && rewardAvailable ? "passedMilk" : "passed") : "failed"}
+          mood={passed ? (rewards && rewards.milk > 0 && score === total ? "passedMilk" : "passed") : "failed"}
           className="pointer-events-none mx-auto -mb-2 mt-1 w-[104px]"
         />
 
@@ -271,11 +269,27 @@ const Quiz: React.FC<QuizProps> = ({
         <h2 className="mt-3 text-balance text-center text-[23px] font-extrabold leading-tight tracking-[-0.02em]">{head}</h2>
         <p className="mt-1 text-balance text-center text-sm text-panel-dim">{sub}</p>
 
-        {passed && user && rewardAvailable && (
-          <span className="mt-3 inline-flex h-8 items-center gap-1.5 self-center rounded-chip bg-amber-400/15 px-2.5 text-[13px] font-bold text-amber-300">
-            <BitAwardIcon size={15} />
-            {t("quiz.end.reward", { count: QUIZ_PASS_BITAWARD })}
-          </span>
+        {rewards && (
+          <div className="mt-3 flex flex-col items-center gap-2 text-[13px] font-bold text-amber-300">
+            {passed && (rewards.xp > 0 || (rewards.milk > 0 && score === total)) && (
+              <span className="flex gap-1.5">
+                {rewards.xp > 0 && (
+                  <span className="inline-flex h-8 items-center rounded-chip bg-amber-400/15 px-2.5">+{rewards.xp} XP</span>
+                )}
+                {rewards.milk > 0 && score === total && (
+                  <span className="inline-flex h-8 items-center gap-1.5 rounded-chip bg-amber-400/15 px-2.5">
+                    <BitAwardIcon size={15} />
+                    {t("quiz.end.reward", { count: rewards.milk })}
+                  </span>
+                )}
+              </span>
+            )}
+            {rewards.milk > 0 && score < total && (
+              <span className="text-balance text-center font-semibold">
+                {t("xp.quiz.perfect", { milk: t("xp.milk", { count: rewards.milk }) })}
+              </span>
+            )}
+          </div>
         )}
 
         <p className="mt-5 text-center text-[12.5px] text-panel-dim">{t("quiz.end.showText")}</p>

@@ -39,8 +39,8 @@ import {
   IoVolumeHighOutline,
 } from "react-icons/io5";
 import type { PracticeKind } from "./Practice/PracticeModal";
-import { submitPhraseRepeat } from "../../services/walletServices";
-import { useWallet } from "../../context/WalletContext";
+import { useExperienceActions } from "../../context/ExperienceContext";
+import XpBar from "../Experience/XpBar";
 import { usePlayerPreview } from "../../context/PlayerPreviewContext";
 import { reachGoalOnce } from "../../lib/metrika";
 
@@ -70,11 +70,12 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     learnedWords,
     repeatGate = null,
     onRepeatModeExit,
+    xp,
   }) => {
     const waveformRef = useRef<HTMLDivElement>(null);
     const userPlaybackRateRef = useRef<number>(1.0);
     const { t } = useTranslation();
-    const { setWalletDirect, announceBonus } = useWallet();
+    const { hearWord } = useExperienceActions();
     const isPreview = usePlayerPreview() !== null;
 
     const {
@@ -120,33 +121,41 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     };
 
     // ── Wrap onAudioComplete so completion resets the session ─────────────────
+    // «Подряд» may have its last sentence still to report (endFreeRun).
+    const endFreeRunRef = useRef<() => void>(() => {});
     const handleAudioComplete = useCallback(() => {
       setIsEnhancedSessionActive(false);
+      endFreeRunRef.current();
+      onlyRef.current = null;
       onAudioComplete?.();
     }, [onAudioComplete, setIsEnhancedSessionActive]);
 
 
-    // Milk per repeated phrase: fired by useSegmentEngine whenever a segment finishes its
-    // full auto-repeat cycle. Guests simply don't earn currency yet — no
-    // guest-side accrual/migration exists for the wallet (see currency plan).
-    // The endpoint returns the updated wallet directly, so push it into the
-    // shared cache instead of letting the display go stale until next fetch.
-    const handleSegmentRepeatComplete = useCallback((repeatCount: number, segmentIndex: number) => {
-      if (isPreview) return;
-      const token = localStorage.getItem("token");
-      if (!token) return;
-      // The segment context lets the server decide whether this one is golden.
-      const context =
-        storyId && level
-          ? { difficulty, storyId, partNumber: Number(level), segmentIndex }
-          : undefined;
-      submitPhraseRepeat(token, repeatCount, context)
-        .then(({ wallet, bonus }) => {
-          setWalletDirect(wallet);
-          announceBonus(bonus);
-        })
-        .catch(() => {});
-    }, [setWalletDirect, announceBonus, isPreview, storyId, level, difficulty]);
+    // ── Experience ──────────────────────────────────────────────────────────
+    // A sentence reports itself once its repeats are done. With «Повтори за
+    // мной» on, the page reports it instead, after the student has answered
+    // (or not): only then is it known whether they said it too.
+    const xpRef = useRef(xp);
+    xpRef.current = xp;
+    const durationRef = useRef(durationSeconds);
+    durationRef.current = durationSeconds;
+    /** Set while only the sentences missed in this listen are being played. */
+    const onlyRef = useRef<number[] | null>(null);
+    const handleSegmentRepeatComplete = useCallback(
+      (repeats: number, index: number) => {
+        if (repeatGate) return;
+        xpRef.current?.onSentence({ index, repeats, duration: durationRef.current });
+      },
+      [repeatGate],
+    );
+    const handleFreeSentence = useCallback((index: number) => {
+      xpRef.current?.onSentence({ index, repeats: 1, duration: durationRef.current });
+    }, []);
+    const nextSentence = useCallback((index: number): number | null => {
+      if (onlyRef.current) return onlyRef.current.find((i) => i > index) ?? null;
+      // The last sentence this listen was missing, wherever it is in the part.
+      return xpRef.current?.endsListen(index) ? null : index + 1;
+    }, []);
 
     // Reset marker/time/subtitle state (and the enhanced-mode session) on track change
     useTrackReset(audioUrl, setIsEnhancedSessionActive);
@@ -173,6 +182,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       repeatCountRef,
       timeMarkersRef,
       isEnhancedModeRef,
+      endFreeRun,
     } = useSegmentEngine({
       wavesurfer,
       isInitialized,
@@ -189,8 +199,11 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       userPlaybackRateRef,
       onSegmentRepeatComplete: handleSegmentRepeatComplete,
       repeatGate,
+      nextSentence,
+      onFreeSentence: handleFreeSentence,
       audible,
     });
+    endFreeRunRef.current = endFreeRun;
 
     const {
       handlePlayPause,
@@ -220,6 +233,23 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       userPlaybackRateRef,
       onEnhancedSessionChange: setIsEnhancedSessionActive,
     });
+
+    // «Послушать ещё раз» and «Дослушать пропущенное», from the windows over the player.
+    const order = xp?.order ?? null;
+    const doneOrder = useRef(order?.id ?? 0);
+    useEffect(() => {
+      if (!order || !isInitialized || order.id === doneOrder.current) return;
+      doneOrder.current = order.id;
+      const only = order.kind === "only" ? order.sentences : null;
+      const first = only?.[0] ?? 0;
+      onlyRef.current = only;
+      // Missed sentences are picked out one by one, which «Подряд» cannot do.
+      if (only && !isEnhancedMode) handleToggleEnhancedMode();
+      const marker = timeMarkers[first];
+      void handleMarkerClick(marker === undefined ? 0 : marker.time);
+      if (only || isEnhancedMode) setIsEnhancedSessionActive(true);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [order, isInitialized]);
 
     // Slow audio is any speed below 1x (the PSOLA copies play at 0.65x / 0.8x).
     const handleSpeedChange = useCallback(
@@ -269,6 +299,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
       add(phrasalVerbs, true);
       return out;
     }, [vocabulary, phrasalVerbs]);
+    const markerStarts = useMemo(() => timeMarkers.map((m) => m.time), [timeMarkers]);
     const learnedInPart = windowWords.filter((w) => learnedWords?.has(w.key)).length;
     const wordSeed = `${storySlug}-${trackId}`;
     const [wordsOpen, setWordsOpen] = useState(false);
@@ -277,8 +308,16 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
 
     const handleVolumeChange = useVolumeControl(wavesurfer);
 
+    // Moving about by hand ends a run through the missed sentences.
+    const goToMarker = useCallback(
+      (time: number) => {
+        onlyRef.current = null;
+        void handleMarkerClick(time);
+      },
+      [handleMarkerClick],
+    );
     const { canGoPrev, canGoNext, handlePrevMarker, handleNextMarker } =
-      useMarkerNavigation(currentMarkerIndex, timeMarkers, handleMarkerClick);
+      useMarkerNavigation(currentMarkerIndex, timeMarkers, goToMarker);
 
     // Seek WaveSurfer to a 0–1 progress value.
     // Works even though WaveSurfer is mounted on the hidden desktop div.
@@ -330,7 +369,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
         onClick={onOpenPractice}
         aria-haspopup="dialog"
         className={`flex min-h-16 w-full flex-col items-start justify-center rounded-tile px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
-          hasListenedFully ? "bg-ink text-panel-text shadow-lg" : "bg-white/[0.07] text-ink/50"
+          hasListenedFully ? "bg-ink text-panel-text shadow-lg" : "bg-white/[0.07] text-white/75"
         }`}
       >
         <b className="flex items-center gap-1.5 text-[15px] font-bold leading-snug">
@@ -350,8 +389,13 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
     // ── Desktop pieces ────────────────────────────────────────────────────
     // Stable, so the rail's memoised rows don't redraw on every time tick.
     const playWord = useCallback(
-      (_key: string, url: string) => playVocabWord(url),
-      [playVocabWord],
+      (_key: string, url: string) => {
+        const audio = playVocabWord(url);
+        // Paid once the word has been heard to its end; a new tap cuts it off.
+        if (!isPreview) audio?.addEventListener("ended", hearWord, { once: true });
+        return audio;
+      },
+      [playVocabWord, hearWord, isPreview],
     );
 
     const volumeControl = useMemo(
@@ -418,7 +462,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
               The comic takes whatever height is left, so no empty bands sit round it on a
               tall screen, and it is the first to shrink on a short one (its min-h
               overrides the flex default, which would pin it to its content). */}
-          <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 px-4 overflow-y-auto">
+          <div className="flex-1 min-h-0 flex flex-col justify-between gap-3 px-4 pb-4 overflow-x-hidden overflow-y-auto [scrollbar-width:none]">
             {/* As wide as the row of buttons under it and as tall as the screen can spare,
                 up to the whole page (they are 2:3 sheets). */}
             {comicUrl && <div
@@ -448,7 +492,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                 </div>
               )}
 
-              <div className="shrink-0">
+              <div className="shrink-0" data-milk-origin>
                 <WaveformDisplay
                   waveformRef={waveformRef}
                   isLoading={isLoading}
@@ -459,10 +503,11 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                   timeMarkers={timeMarkers}
                   subtitlesVisible={subtitlesVisible}
                   activeSubtitle={activeSubtitle}
-                  onMarkerClick={handleMarkerClick}
+                  onMarkerClick={goToMarker}
                   onSeek={handleSeek}
                   getAudioTime={getAudioTime}
                   isMobile
+                  sentences={xp?.sentences}
                 />
               </div>
             </div>
@@ -473,7 +518,6 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
             className="shrink-0
        px-4 pt-[clamp(0.25rem,1vh,0.75rem)]
        pb-[max(1.5rem,env(safe-area-inset-bottom))]
-       mt-4
        flex flex-col"
           >
             <PlayerControls
@@ -497,6 +541,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
               hasHelpAudio={hasHelpAudio}
               onOpenFeedback={feedback.open}
             />
+            {xp && <XpBar guide="xp-m" markers={markerStarts} duration={durationSeconds} className="mt-4" />}
           </div>
         </div>
 
@@ -525,7 +570,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                 </div>
               )}
 
-              <div className="shrink-0">
+              <div className="shrink-0" data-milk-origin>
                 <WaveformDisplay
                   waveformRef={waveformRef}
                   isLoading={isLoading}
@@ -536,8 +581,9 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                   timeMarkers={timeMarkers}
                   subtitlesVisible={subtitlesVisible}
                   activeSubtitle={activeSubtitle}
-                  onMarkerClick={handleMarkerClick}
+                  onMarkerClick={goToMarker}
                   activeMarkerIndex={isEnhancedMode ? currentMarkerIndex : null}
+                  sentences={xp?.sentences}
                 />
               </div>
 
@@ -563,6 +609,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                   hasHelpAudio={hasHelpAudio}
                   volumeControl={volumeControl}
                 />
+                {xp && <XpBar guide="xp-d" markers={markerStarts} duration={durationSeconds} className="mt-4" />}
               </div>
             </div>
 

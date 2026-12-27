@@ -159,9 +159,9 @@ function PreviewPlayer({ story, initialPart, onClose }: PreviewProps) {
         <div className="relative mx-auto flex h-full w-full max-w-[1100px] flex-col overflow-hidden rounded-[3px] bg-white/15 text-center md:h-[calc(100%-2rem)] md:w-[calc(100%-3rem)] md:gap-4 md:rounded-card md:px-8 md:pb-7 md:pt-5 lg:h-[min(760px,calc(100%-2rem))]">
           <header className="relative flex min-h-[52px] shrink-0 items-center justify-center gap-2 px-2 md:justify-start md:px-0">
             {stage !== "player" && <button type="button" onClick={closePractice} aria-label={t("player.back")}
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-black/60 hover:bg-black/5"><IoArrowBack size={20} /></button>}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white hover:bg-white/15"><IoArrowBack size={20} /></button>}
             <div className="min-w-0 flex-1 text-left">
-              <h1 id={titleId} className="truncate text-lg font-bold text-black md:text-[22px] md:font-extrabold md:leading-tight md:tracking-tight">{promptTitle}</h1>
+              <h1 id={titleId} className="truncate text-lg font-bold text-white md:text-[22px] md:font-extrabold md:leading-tight md:tracking-tight">{promptTitle}</h1>
             </div>
             <div className="flex shrink-0 items-center">
               {canRepeat && stage === "player" && <button type="button" onClick={repeat.toggle} aria-pressed={repeat.enabled}
@@ -171,15 +171,15 @@ function PreviewPlayer({ story, initialPart, onClose }: PreviewProps) {
                 {repeat.enabled && repeat.mic === "on" && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-signal ring-2 ring-ink" aria-hidden="true" />}
               </button>}
               <button type="button" onClick={() => selectPart(partIndex - 1)} disabled={partIndex <= 0} aria-label={t("contentStudio.previous")}
-                className="grid h-10 w-8 place-items-center rounded-full text-black/60 hover:bg-black/5 disabled:opacity-30"><IoChevronBack size={18} /></button>
+                className="grid h-10 w-8 place-items-center rounded-full text-white hover:bg-white/15 disabled:opacity-30"><IoChevronBack size={18} /></button>
               <button type="button" onClick={() => selectPart(partIndex + 1)} disabled={partIndex >= parts.length - 1} aria-label={t("contentStudio.next")}
-                className="grid h-10 w-8 place-items-center rounded-full text-black/60 hover:bg-black/5 disabled:opacity-30"><IoChevronForward size={18} /></button>
+                className="grid h-10 w-8 place-items-center rounded-full text-white hover:bg-white/15 disabled:opacity-30"><IoChevronForward size={18} /></button>
             </div>
           </header>
 
           {stage === "player" && <RepeatModeBar phase={repeat.phase} mic={repeat.mic} count={repeat.count} levelRef={repeat.levelRef} onSkip={repeat.skip} />}
 
-          {!part || !track?.audio ? <p className="m-auto p-5 text-sm text-ink">{t("contentStudio.noAudio")}</p> : stage === "voice" && hasTakes ? (
+          {!part || !track?.audio ? <p className="m-auto p-5 text-sm text-white">{t("contentStudio.noAudio")}</p> : stage === "voice" && hasTakes ? (
             <div className="flex min-h-0 flex-1 flex-col px-3 pb-3 md:px-0 md:pb-0">
               <RepeatReplay part={partNumber} count={repeat.takeCount} build={buildReplay} onClose={closePractice} />
             </div>

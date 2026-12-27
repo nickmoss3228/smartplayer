@@ -15,6 +15,10 @@ interface RepeatReplayProps {
   /** Uploads this version and resolves to the link that plays it; absent = no sharing. */
   share?: (kind: TrackKind) => Promise<{ url: string; expiresAt: string }>;
   onClose: () => void;
+  /** «Диктор и я» was heard to its end: what the recording is for. */
+  onHeard?: () => void;
+  /** What hearing it to the end still earns, in words; shown under the title. */
+  promise?: string;
   initialKind?: TrackKind;
 }
 
@@ -36,7 +40,7 @@ const panelButton = `inline-flex min-h-11 items-center justify-center gap-2 roun
  *
  * Same ink card as the word game, so it reads as one of the practice games.
  */
-export const RepeatReplay: React.FC<RepeatReplayProps> = ({ part, count, build, share, onClose, initialKind = "me" }) => {
+export const RepeatReplay: React.FC<RepeatReplayProps> = ({ part, count, build, share, onClose, onHeard, promise, initialKind = "me" }) => {
   const { t, i18n } = useTranslation();
   const titleId = useId();
   const [kind, setKind] = useState<TrackKind>(initialKind);
@@ -124,6 +128,7 @@ export const RepeatReplay: React.FC<RepeatReplayProps> = ({ part, count, build, 
         <p className="text-sm text-panel-dim">
           {t("practice.lines", { count })} · {t("repeatMode.replayNote")}
         </p>
+        {promise && <p className="text-sm font-semibold text-amber-300">{promise}</p>}
       </div>
 
       <div role="radiogroup" aria-label={t("practice.voiceTitle")} className="grid grid-cols-2 gap-1 rounded-tile bg-white/[0.06] p-1">
@@ -147,6 +152,7 @@ export const RepeatReplay: React.FC<RepeatReplayProps> = ({ part, count, build, 
         <AudioScrubber
           key={url ?? "pending"}
           url={url}
+          onHeard={kind === "dialogue" ? onHeard : undefined}
           pendingText={failed ? t("repeatMode.replayError") : t("repeatMode.preparing")}
         />
       </div>

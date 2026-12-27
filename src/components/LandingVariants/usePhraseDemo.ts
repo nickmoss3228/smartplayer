@@ -41,6 +41,8 @@ export interface PhraseDemo {
   /** Plays a short clip (a word, a quiz question). */
   playClip: (source: string, url: string) => void;
   onTime: (listener: (seconds: number) => void) => () => void;
+  /** The phrase the player has just played out, with all its repeats; a new `id` each time. */
+  done?: { id: number; index: number; repeats: number } | null;
 }
 
 export const PLAYER = 'player';
@@ -58,6 +60,8 @@ export function usePhraseDemo({ leo, audio, failed }: LandingData, until?: numbe
   const markers = leo?.markers.length ? leo.markers : PART_MARKERS;
   const [repeats, setRepeatsState] = useState(3);
   const [now, setNow] = useState<Now>({ phrase: 0, pass: 0, rate: SPEED_SEQUENCES[3][0], playing: false, source: null });
+
+  const [done, setDone] = useState<PhraseDemo['done']>(null);
 
   /** The speeds the player goes through on each phrase: a repeat count's own ladder, or one picked speed. */
   const ladder = useRef<number[]>(SPEED_SEQUENCES[3]);
@@ -96,6 +100,7 @@ export function usePhraseDemo({ leo, audio, failed }: LandingData, until?: numbe
         cancel.current = null;
         const again = pass + 1 < rates().length;
         const next = onward && phrase + 1 < markers.length;
+        if (why !== 'blocked' && onward && !again) setDone((d) => ({ id: (d?.id ?? 0) + 1, index: phrase, repeats: rates().length }));
         if (why === 'blocked' || (!again && !next)) {
           setNow((n) => ({ ...n, playing: false, source: null }));
           if (why !== 'blocked') done?.();
@@ -137,6 +142,7 @@ export function usePhraseDemo({ leo, audio, failed }: LandingData, until?: numbe
     markers,
     repeats,
     ...now,
+    done,
     bounds,
     stop,
     goTo,

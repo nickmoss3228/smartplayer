@@ -1,4 +1,7 @@
-import React  from "react";
+import React, { useMemo } from "react";
+import SentenceTrack from "../../Experience/SentenceTrack";
+import SentenceBurst from "../../Experience/SentenceBurst";
+import type { SentenceProgress } from "../WaveformDisplay";
 import { useTranslation } from "react-i18next";
 import { TimeMarker } from "../../../types";
 
@@ -8,6 +11,8 @@ interface TimeMarkersProps {
   onMarkerClick: (time: number) => void;
   /** Phrase being drilled (phrase-by-phrase mode); shaded on the waveform. */
   activeIndex?: number | null;
+  /** How well each sentence has been listened to, and the one just finished. */
+  sentences?: SentenceProgress;
 }
 
 /**
@@ -20,8 +25,9 @@ interface TimeMarkersProps {
  * padding, so a marker lines up with the bar it belongs to.
  */
 export const TimeMarkers: React.FC<TimeMarkersProps> = React.memo(
-  ({ timeMarkers, durationSeconds, onMarkerClick, activeIndex = null }) => {
+  ({ timeMarkers, durationSeconds, onMarkerClick, activeIndex = null, sentences }) => {
     const { t } = useTranslation();
+    const starts = useMemo(() => timeMarkers.map((m) => m.time), [timeMarkers]);
     if (durationSeconds === 0) return null;
 
     const pct = (time: number) => `${(time / durationSeconds) * 100}%`;
@@ -35,6 +41,28 @@ export const TimeMarkers: React.FC<TimeMarkersProps> = React.memo(
             className="pointer-events-none absolute inset-y-0 bg-white/15"
             style={{ left: pct(active.time), width: `${((activeEnd - active.time) / durationSeconds) * 100}%` }}
           />
+        )}
+        {sentences && (
+          // The whole stretch of the sentence, behind the waveform's bars.
+          <div className="absolute inset-0 -z-10">
+            <SentenceTrack
+              tall
+              markers={starts}
+              duration={durationSeconds}
+              best={sentences.best}
+              missed={sentences.missed}
+              last={sentences.last}
+            />
+          </div>
+        )}
+        {sentences?.last && (
+          <span
+            key={sentences.last.id}
+            className="pointer-events-none absolute inset-y-0 z-20 w-0"
+            style={{ left: pct(starts[sentences.last.index + 1] ?? durationSeconds) }}
+          >
+            <SentenceBurst gold={sentences.last.repeats > 1} />
+          </span>
         )}
         {timeMarkers.map((marker, index) => (
           <button

@@ -2,6 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
+import { currentRoomLook } from './roomLooks';
 
 /**
  * The armchair: a deep leather club chair in cognac brown. A buttoned (tufted)
@@ -67,6 +68,27 @@ const PALETTES: Record<ArmchairTone, Palette> = {
   },
 };
 
+/** Leather dyed any colour: the green one's patches, grain and creases, moved to that hue. */
+function dyed(base: string): Palette {
+  const at = (toward: string, k: number) => {
+    const c = new THREE.Color(base).lerp(new THREE.Color(toward), k);
+    return `${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}`;
+  };
+  const light = at('#ffffff', 0.22);
+  const dark = at('#000000', 0.72);
+  return {
+    base,
+    light: `rgba(${light},0.22)`,
+    dark: `rgba(${dark},0.22)`,
+    grainDark: `rgba(${dark},0.12)`,
+    grainLight: `rgba(${light},0.12)`,
+    puff: `rgba(${light},0.3)`,
+    crease: `rgba(${dark},0.6)`,
+    dimple: dark,
+    button: `rgb(${at('#000000', 0.45)})`,
+  };
+}
+
 /** Mottled leather: a base with soft darker and lighter patches, as worn leather has. */
 function paintLeather(g: CanvasRenderingContext2D, w: number, h: number, seed: number, P: Palette) {
   g.fillStyle = P.base;
@@ -107,11 +129,10 @@ interface Textures {
   plaid: THREE.CanvasTexture;
 }
 
-const cached = new Map<ArmchairTone, Textures>();
-function textures(tone: ArmchairTone): Textures {
-  const hit = cached.get(tone);
+const cached = new Map<string, Textures>();
+function textures(P: Palette): Textures {
+  const hit = cached.get(P.base);
   if (hit) return hit;
-  const P = PALETTES[tone];
   const make = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) => {
     const c = document.createElement('canvas');
     c.width = w;
@@ -201,7 +222,7 @@ function textures(tone: ArmchairTone): Textures {
   plaid.wrapS = plaid.wrapT = THREE.RepeatWrapping;
   plaid.repeat.set(1.5, 2.2);
   const made = { leather, tufted, plaid };
-  cached.set(tone, made);
+  cached.set(P.base, made);
   return made;
 }
 
@@ -282,8 +303,9 @@ function Buttons({ material }: { material: THREE.Material }) {
 }
 
 export default function Armchair({ tone = 'cognac' }: { tone?: ArmchairTone }) {
-  const T = textures(tone);
-  const P = PALETTES[tone];
+  const dye = currentRoomLook().paint?.chair;
+  const P = useMemo(() => (dye ? dyed(dye) : PALETTES[tone]), [dye, tone]);
+  const T = textures(P);
   const M = useMemo(
     () => ({
       leather: new THREE.MeshStandardMaterial({ map: T.leather, roughness: 0.42 }),

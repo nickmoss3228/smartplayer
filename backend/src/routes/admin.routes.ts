@@ -1,3 +1,4 @@
+import { getAdminEconomy, getEconomyParts, saveAdminEconomy } from "../controllers/experience.controller.js";
 import { Router } from "express";
 import {
   adminLogin,
@@ -39,5 +40,10 @@ router.post("/players/:userId/logout-all", adminAuth, logoutAllPlayerSessions);
 router.get("/players/:userId/progress", adminAuth, getPlayerProgress);
 router.post("/players/:userId/reset-onboarding", adminAuth, resetPlayerOnboarding);
 router.get("/audit", adminAuth, listAuditLog);
+
+// The Experience tab: XP, milk and levels.
+router.get("/economy", adminAuth, getAdminEconomy);
+router.put("/economy", adminAuth, saveAdminEconomy);
+router.get("/economy/parts", adminAuth, getEconomyParts);
 
 export default router;

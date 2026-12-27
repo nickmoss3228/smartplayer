@@ -33,7 +33,6 @@ export default function PartQuiz({ leo, autoPlay = true, onBack }: { leo: LeoPar
           difficulty="easy"
           storyId="leo"
           partNumber={1}
-          rewardAvailable={false}
           autoPlay={autoPlay}
           checkAnswer={checkAnswer}
           storyAudio={story}

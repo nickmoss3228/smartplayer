@@ -56,6 +56,7 @@ export type { UserDoc } from "./userDoc.js";
 
 export * as activity from "./repos/activity.repo.js";
 export * as audit from "./repos/audit.repo.js";
+export * as experience from "./repos/experience.repo.js";
 export * as fakePayments from "./repos/fakePayments.repo.js";
 export * as house from "./repos/house.repo.js";
 export * as penguin from "./repos/penguin.repo.js";

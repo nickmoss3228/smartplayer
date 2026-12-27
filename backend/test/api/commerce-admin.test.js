@@ -381,12 +381,12 @@ describe("Story Builder → playback", () => {
       body: { words: [`${id}-word`] },
     });
     assert.equal(learned.status, 200);
-    // The quiz pass paid its milk above; the word adds one glass on top.
-    assert.equal(
-      learned.body.wallet.bitAward,
-      right.body.wallet.bitAward + 1,
+    assert.ok(
+      learned.body.learnedWords.includes(`${id}-word`),
       "a word from a freshly published story was not credited",
     );
+    // The perfect quiz paid its milk above; a learned word adds none.
+    assert.equal(learned.body.wallet.bitAward, right.body.wallet.bitAward);
 
     const overview = await api("GET", "/api/progress/overview", { token: u.token });
     assert.ok(overview.body.easy.stories.some((s) => s.storyId === id));

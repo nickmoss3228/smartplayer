@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { IoBookmark, IoBookmarkOutline, IoClose, IoPlay, IoVolumeHigh } from "react-icons/io5";
-import { useAuth } from "../../../context/AuthContext";
 import { playChime } from "../../../utils/soundEffects";
 import type { WindowWord } from "../../../modules/vocab/textShape";
 import { useVocabBookmarks } from "../../../modules/vocab/vocabBookmarks";
@@ -15,8 +14,14 @@ interface WordBoardProps {
   onPlay: (audioKey: string, audioUrl: string) => HTMLAudioElement | null;
   /** Already in the копилка before this game — they fly in too, but earn nothing new. */
   learnedWords?: Set<string>;
-  /** Keys answered right in this game, once: when it ends, or when the board is left. */
-  onComplete?: (keys: string[]) => void;
+  /**
+   * Keys answered right in this game, once: when it ends, or when the board is
+   * left. `score` comes only with a finished game: words right at the first
+   * try, of all on the board.
+   */
+  onComplete?: (keys: string[], score?: { correct: number; total: number }) => void;
+  /** Milk for a board cleared without a miss, while it is still to be earned. */
+  perfectMilk?: number;
   /** The micro-label at the top: "Слова · часть 2", or "Закладки". */
   eyebrow: string;
   /** Leaving the game; the end screen's second way out. */
@@ -94,14 +99,13 @@ function flyToJar(from: DOMRect, jar: Element | null, text: string) {
  * until it is empty, or until «Хватит».
  *
  * The answers unlock once the word has played to the end, the same rule as the
- * quiz. Right answers reach the копилка (and milk) through onComplete, which
+ * quiz. Right answers reach the копилка (and XP) through onComplete, which
  * runs once: when the game ends, or when the board is left mid-game, so a
  * half-played board is never lost.
  */
-export const WordBoard: React.FC<WordBoardProps> = ({ words, onPlay, learnedWords, onComplete, eyebrow, onClose, autoStart = true }) => {
+export const WordBoard: React.FC<WordBoardProps> = ({ words, onPlay, learnedWords, onComplete, perfectMilk = 0, eyebrow, onClose, autoStart = true }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { user } = useAuth();
   const bookmarks = useVocabBookmarks();
   const byKey = useMemo(() => new Map(words.map((w) => [w.key, w])), [words]);
 
@@ -144,7 +148,8 @@ export const WordBoard: React.FC<WordBoardProps> = ({ words, onPlay, learnedWord
     report.current = () => {
       if (reported.current || right.length === 0) return;
       reported.current = true;
-      onComplete?.(right);
+      const score = { correct: right.filter((k) => !missed.includes(k)).length, total: words.length };
+      onComplete?.(right, done ? score : undefined);
     };
   });
   useEffect(() => () => report.current(), []);
@@ -310,11 +315,10 @@ export const WordBoard: React.FC<WordBoardProps> = ({ words, onPlay, learnedWord
           {added > 0 ? `${t("wordGame.newInJar", { count: added })} ` : ""}
           {t("wordGame.totalInJar", { count: jarTotal })}
         </p>
-        {user && added > 0 && (
-          <span className="mt-3 inline-flex h-8 items-center gap-1.5 self-center rounded-chip bg-sky-400/15 px-2.5 text-[13px] font-bold text-sky-300">
-            <JarIcon size={15} />
-            {t("wordGame.reward", { count: added })}
-          </span>
+        {perfectMilk > 0 && (missed.length > 0 || board.length > 0) && (
+          <p className="mt-3 text-balance text-center text-[13px] font-semibold text-amber-300">
+            {t("xp.quiz.perfectWords", { milk: t("xp.milk", { count: perfectMilk }) })}
+          </p>
         )}
 
         {missed.length > 0 && (

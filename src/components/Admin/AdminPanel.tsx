@@ -8,17 +8,19 @@ import StoryBuilderTab from "./StoryBuilder/StoryBuilderTab";
 import AuditTab from "./AuditTab";
 import StatsTab from "./StatsTab";
 import TestBankTab from "./TestBank/TestBankTab";
+import EconomyTab from "./Economy/EconomyTab";
 import { ADMIN_UNAUTHORIZED_EVENT } from "../../services/adminServices";
 import { API_BASE as API_URL } from "../../services/apiClient";
 
 const TOKEN_KEY = "admin_token";
 
-type Tab = "stats" | "feedback" | "players" | "story-builder" | "test-bank" | "audit";
+type Tab = "stats" | "feedback" | "players" | "experience" | "story-builder" | "test-bank" | "audit";
 
 const TABS: { id: Tab; labelKey: string }[] = [
   { id: "stats", labelKey: "admin.tabs.stats" },
   { id: "feedback", labelKey: "admin.tabs.feedback" },
   { id: "players", labelKey: "admin.tabs.players" },
+  { id: "experience", labelKey: "admin.tabs.experience" },
   { id: "story-builder", labelKey: "admin.tabs.storyBuilder" },
   { id: "test-bank", labelKey: "admin.tabs.testBank" },
   { id: "audit", labelKey: "admin.tabs.audit" },
@@ -180,6 +182,7 @@ const AdminPanel = ({ initialTab = "feedback" }: { initialTab?: Tab }) => {
         {activeTab === "stats" && <StatsTab token={token} />}
         {activeTab === "feedback" && <FeedbackTab token={token} />}
         {activeTab === "players" && <PlayersTab token={token} />}
+        {activeTab === "experience" && <EconomyTab token={token} />}
         {activeTab === "story-builder" && <StoryBuilderTab token={token} />}
         {activeTab === "test-bank" && <TestBankTab token={token} />}
         {activeTab === "audit" && <AuditTab token={token} />}

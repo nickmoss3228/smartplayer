@@ -9,6 +9,7 @@
 // controllers do not validate with them, they keep their own checks.
 
 import { z } from "zod";
+import { Reward } from "./economy.js";
 import { LocalizedText } from "./story.js";
 import { RewardBonus, Wallet } from "./wallet.js";
 
@@ -89,6 +90,10 @@ export const CompleteLevelResponse = z.object({
   wallet: Wallet.nullable(),
   bonus: RewardBonus.nullable(),
   cream: CreamAward.nullable(),
+  /** The XP and milk of this pass; null when it was not passed. */
+  reward: Reward.nullable().optional(),
+  /** This pass finished the whole story: every part heard and passed. */
+  setComplete: z.boolean().optional(),
 });
 export type CompleteLevelResponse = z.infer<typeof CompleteLevelResponse>;
 

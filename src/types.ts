@@ -1,3 +1,4 @@
+import type { SentenceProgress } from "./components/Player/WaveformDisplay";
 import WaveSurfer from "wavesurfer.js";
 import type { PanelQuiz, TextShape } from "./services/storyServices";
 import type { PracticeKind } from "./components/Player/Practice/PracticeModal";
@@ -32,6 +33,15 @@ export interface TimeMarker {
   time: number;
   label: string;
   color: string;
+}
+
+export interface PlayerXp {
+  sentences: SentenceProgress;
+  onSentence: (s: { index: number; repeats: number; duration: number }) => void;
+  /** Hearing this sentence makes the listen complete, so playback stops after it. */
+  endsListen: (index: number) => boolean;
+  /** An order from a window over the player; a new `id` is a new order. */
+  order: { id: number; kind: "restart" } | { id: number; kind: "only"; sentences: number[] } | null;
 }
 
 export interface WaveformPlayerProps {
@@ -81,8 +91,14 @@ export interface WaveformPlayerProps {
   learnedWords?: Set<string>;
   /** «Повтори за мной» is on: wait after each sentence until this resolves (useRepeatMode). */
   repeatGate?:
-    | ((segmentSeconds: number, sentence: { index: number; start: number; end: number }) => Promise<boolean>)
+    | ((segmentSeconds: number, sentence: { index: number; start: number; end: number; repeats: number }) => Promise<boolean>)
     | null;
+  /**
+   * Counts what is heard, for XP (usePartListening). The waveform reports each
+   * finished sentence and shows how well they have been listened to. Absent in
+   * a preview, where nothing is counted.
+   */
+  xp?: PlayerXp;
   /** The student picked «Подряд» while «Повтори за мной» was on: turn it off. */
   onRepeatModeExit?: () => void;
 }

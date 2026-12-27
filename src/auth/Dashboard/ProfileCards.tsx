@@ -14,14 +14,16 @@ import { WARDROBE_ITEMS } from '../../config/wardrobeCatalog';
 import {
   BADGE_TOTAL,
   type Badge,
-  type LevelInfo,
   type NextBadge,
   type WeekDay,
-  type XpBreakdown,
-  XP_RULES,
 } from '../../modules/profile/profileModel';
 import FeedbackModal from '../../components/Feedback/FeedbackModal';
 import Sheet from '../../components/Sheet/Sheet';
+import { useExperience } from '../../context/ExperienceContext';
+import { useLevelName } from '../../modules/experience/useLevelName';
+import { useUnlockNames } from '../../modules/experience/unlocks';
+import { levelThresholds, XP_SOURCES } from '../../modules/experience/math';
+import { levelPortraitUrl } from '../../components/Penguin/portraits';
 
 const inkPanel = 'relative overflow-hidden rounded-[22px] bg-ink text-white';
 const whiteCard = 'rounded-[22px] bg-white border-2 border-ink';
@@ -41,14 +43,14 @@ const dots = (
 interface HeroProps {
   name: string;
   look: PenguinLook;
-  xp: XpBreakdown;
-  level: LevelInfo;
-  loading: boolean;
   onOpenXp: () => void;
 }
 
-export const ProfileHero: React.FC<HeroProps> = ({ name, look, xp, level, loading, onOpenXp }) => {
-  const { t } = useTranslation();
+export const ProfileHero: React.FC<HeroProps> = ({ name, look, onOpenXp }) => {
+  const { t, i18n } = useTranslation();
+  const { xp, info } = useExperience();
+  const levelName = useLevelName();
+  const number = (n: number) => n.toLocaleString(i18n.language);
   return (
     <button
       type="button"
@@ -68,25 +70,33 @@ export const ProfileHero: React.FC<HeroProps> = ({ name, look, xp, level, loadin
             {t('profile.hero.level')}
           </span>
           <span className="block mt-0.5 text-[64px] leading-none font-black tabular-nums">
-            {loading ? '…' : level.level}
+            {xp === null ? '…' : info.level}
           </span>
-          <span className="block mt-1.5 text-[15px] font-semibold">{t(`profile.titles.${level.titleKey}`)}</span>
+          <span className="block mt-1.5 text-[15px] font-semibold">{levelName(info.level)}</span>
           <span className="block text-[13px] text-white/70 truncate">{name}</span>
         </span>
       </span>
       <span className="relative block mt-4">
         <span className="flex justify-between text-[13px] font-semibold tabular-nums">
-          <span>{t('profile.hero.xpOf', { xp: level.into, span: level.span })}</span>
-          <span className="text-white/75">{t('profile.hero.toNext', { xp: level.toNext, level: level.level + 1 })}</span>
+          {info.isMax ? (
+            <span>{t('profile.hero.last')}</span>
+          ) : (
+            <>
+              <span>{t('profile.hero.xpOf', { xp: number(info.into), span: number(info.needed) })}</span>
+              <span className="text-white/75">
+                {t('profile.hero.toNext', { xp: number(info.needed - info.into), level: info.level + 1 })}
+              </span>
+            </>
+          )}
         </span>
         <span className="block mt-1.5 h-3 rounded-full border-2 border-white bg-white/15 overflow-hidden">
           <span
             className="block h-full bg-white transition-[width] duration-700 ease-out"
-            style={{ width: `${level.percent}%` }}
+            style={{ width: `${info.progress * 100}%` }}
           />
         </span>
         <span className="block mt-2.5 text-[13px] text-white/80">
-          {t('profile.hero.total', { xp: xp.total })}
+          {t('profile.hero.total', { xp: number(xp ?? 0) })}
         </span>
       </span>
     </button>
@@ -95,33 +105,73 @@ export const ProfileHero: React.FC<HeroProps> = ({ name, look, xp, level, loadin
 
 // ── XP sheet: where XP comes from ───────────────────────────────────────────
 
-export const XpSheet: React.FC<{ xp: XpBreakdown; level: LevelInfo; onClose: () => void }> = ({ xp, level, onClose }) => {
-  const { t } = useTranslation();
-  const rows: { key: keyof typeof XP_RULES; got: number }[] = [
-    { key: 'listeningMinute', got: xp.listening },
-    { key: 'answer', got: xp.answers },
-    { key: 'word', got: xp.words },
-    { key: 'story', got: xp.stories },
-  ];
+export const XpSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { t, i18n } = useTranslation();
+  const { economy, xp, info, sources } = useExperience();
+  const levelName = useLevelName();
+  const unlockName = useUnlockNames();
+  const number = (n: number) => n.toLocaleString(i18n.language);
+  const steps = levelThresholds(economy);
+  const { short, long } = economy.sentenceXp;
+  const pays: Record<(typeof XP_SOURCES)[number], string> = {
+    listening: t('profile.xp.rules.listening', { short, long, seconds: economy.longSentenceSeconds }),
+    words: t('profile.xp.rules.words', { xp: economy.wordXp }),
+    quizzes: t('profile.xp.rules.quizzes', { xp: economy.quizXp.audio }),
+    recording: t('profile.xp.rules.recording', { times: number(economy.recording.xpMultiplier) }),
+  };
   return (
     <Sheet onClose={onClose} labelledBy="xp-sheet-title">
       <div className="p-5 overflow-y-auto">
         <h2 id="xp-sheet-title" className="m-0 text-[19px] font-black text-ink">{t('profile.xp.title')}</h2>
         <p className="m-0 mt-1 text-[14px] text-dim">
-          {t('profile.xp.levelLine', { level: level.level, xp: xp.total })}
+          {t('profile.xp.levelLine', { level: info.level, xp: number(xp ?? 0) })}
         </p>
         <ul className="m-0 mt-4 p-0 list-none flex flex-col gap-2">
-          {rows.map(({ key, got }) => (
+          {XP_SOURCES.map((key) => (
             <li key={key} className="flex items-center gap-3 rounded-[14px] border-2 border-ink px-3 py-2.5">
               <span className="flex-1 min-w-0">
-                <span className="block text-[15px] font-bold text-ink">{t(`profile.xp.rules.${key}`)}</span>
-                <span className="block text-[13px] text-dim">{t('profile.xp.earned', { xp: got })}</span>
+                <span className="block text-[15px] font-bold text-ink">{t(`profile.xp.source.${key}`)}</span>
+                <span className="block text-[13px] text-dim">{pays[key]}</span>
               </span>
-              <span className="text-[16px] font-black text-ink tabular-nums">+{XP_RULES[key]}</span>
+              <span className="shrink-0 text-[16px] font-black text-ink tabular-nums">{number(sources[key])} XP</span>
             </li>
           ))}
         </ul>
-        <p className="m-0 mt-4 text-[13px] text-dim">{t('profile.xp.neverDrops')}</p>
+        <p className="m-0 mt-3 text-[13px] text-dim">
+          {t('profile.xp.difficulty', {
+            medium: number(economy.multiplier.medium),
+            hard: number(economy.multiplier.hard),
+          })}
+        </p>
+
+        <h3 className="m-0 mt-6 text-[17px] font-black text-ink">{t('profile.xp.levels')}</h3>
+        <ol className="m-0 mt-3 p-0 list-none flex flex-col">
+          {economy.levels.map((level, i) => {
+            const reached = info.level >= i + 1;
+            return (
+              <li key={i} className="flex items-center gap-3 border-t border-ink/15 py-2.5">
+                <img
+                  src={levelPortraitUrl(i + 1)}
+                  alt=""
+                  loading="lazy"
+                  className={`h-11 w-11 shrink-0 rounded-full border-2 border-ink bg-[#d8ebf6] object-cover ${reached ? '' : 'opacity-45 grayscale'}`}
+                />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[15px] font-bold text-ink">
+                    {i + 1}. {levelName(i + 1)}
+                  </span>
+                  {level.unlocks.length > 0 && (
+                    <span className="block text-[13px] text-dim">{level.unlocks.map((id) => unlockName(id).name).join(', ')}</span>
+                  )}
+                </span>
+                <span className="shrink-0 text-right text-[13px] font-semibold tabular-nums text-ink">
+                  {reached ? t('profile.xp.reached') : `${number(steps[i])} XP`}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="m-0 mt-3 text-[13px] text-dim">{t('profile.xp.neverDrops')}</p>
       </div>
     </Sheet>
   );

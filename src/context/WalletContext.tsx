@@ -9,8 +9,7 @@ import React, {
 } from "react";
 import { useAuth } from "./AuthContext";
 import { fetchWallet } from "../services/walletServices";
-import { RewardBonus, Wallet } from "../types/Wallet";
-import BonusToast from "../components/Rewards/BonusToast";
+import { Wallet } from "../types/Wallet";
 
 interface WalletContextValue {
   wallet: Wallet | null;
@@ -19,8 +18,6 @@ interface WalletContextValue {
   /** Push a wallet we already have (e.g. from an award-endpoint response)
    *  straight into the cache, without a round-trip back to the server. */
   setWalletDirect: (w: Wallet) => void;
-  /** Show the celebratory toast for a server-rolled bonus; null is a no-op. */
-  announceBonus: (bonus: RewardBonus | null | undefined) => void;
 }
 
 const WalletContext = createContext<WalletContextValue>({
@@ -28,7 +25,6 @@ const WalletContext = createContext<WalletContextValue>({
   walletLoading: true,
   refreshWallet: async () => {},
   setWalletDirect: () => {},
-  announceBonus: () => {},
 });
 
 // Mounted once above the Router (see App.tsx), so it survives navigating in
@@ -36,7 +32,7 @@ const WalletContext = createContext<WalletContextValue>({
 // what let WalletChips show its cached value instantly instead of flashing
 // a loading state each time the navbar/dropdown remounts. Because it no
 // longer naturally remounts-and-refetches on navigation, every place that
-// awards currency (quiz pass, vocab quiz, phrase repeats) must push its
+// awards currency (ExperienceContext.applyReward, the house) must push its
 // award-response wallet into setWalletDirect so the display doesn't go stale.
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
@@ -75,14 +71,6 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({
     loadWallet();
   }, [loadWallet]);
 
-  // The latest surprise bonus; `id` re-keys the toast so a new one replaces
-  // the visible one (and replays its pop-in) instead of just updating it.
-  const [bonusShown, setBonusShown] = useState<{ id: number; bonus: RewardBonus } | null>(null);
-  const announceBonus = useCallback((bonus: RewardBonus | null | undefined) => {
-    if (!bonus) return;
-    setBonusShown((prev) => ({ id: (prev?.id ?? 0) + 1, bonus }));
-  }, []);
-
   return (
     <WalletContext.Provider
       value={{
@@ -90,11 +78,9 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({
         walletLoading,
         refreshWallet: loadWallet,
         setWalletDirect: setWallet,
-        announceBonus,
       }}
     >
       {children}
-      <BonusToast key={bonusShown?.id ?? 0} bonus={bonusShown?.bonus ?? null} />
     </WalletContext.Provider>
   );
 };

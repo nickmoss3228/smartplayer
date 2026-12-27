@@ -25,6 +25,7 @@
 // survives the move intact: a LEFT JOIN is still one round trip. What it does
 // not survive is the positional-`$` update — see repos/sessions.repo.ts.
 
+import type { Economy } from "../api/economyMath.js";
 import { sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
@@ -164,6 +165,14 @@ export const users = pgTable(
     bitAward: integer("bit_award").notNull().default(0),
     cream: integer("cream").notNull().default(0),
     iceCream: integer("ice_cream").notNull().default(0),
+
+    // ── experience ──
+    // The running total every level is worked out from (api/economyMath.ts);
+    // xp_day holds the same XP split by day and source. levels_note_seen is
+    // false only for accounts older than the 12 levels, who are told once that
+    // everyone starts them from zero.
+    xp: integer().notNull().default(0),
+    levelsNoteSeen: boolean("levels_note_seen").notNull().default(true),
 
     // ── streak ──
     streakCurrent: integer("streak_current").notNull().default(0),
@@ -422,7 +431,11 @@ export const userVocabBookmark = pgTable(
 
 // ── user_golden_phrase ──────────────────────────────────────────────────────
 //
-// Golden phrases a student has found (helpers/surpriseRewards.js). Which
+// NO LONGER USED: golden phrases were removed when XP replaced milk for
+// repeated sentences. The table stays until a later migration drops it, so a
+// deploy in progress never meets a missing one.
+//
+// Golden phrases a student has found. Which
 // segments are golden is decided by an HMAC, so nothing about them is stored
 // until one is caught. The primary key makes each one pay once, ever: the
 // INSERT ... ON CONFLICT DO NOTHING RETURNING is the check and the record in one
@@ -486,6 +499,90 @@ export const userActivityDay = pgTable(
   ],
 );
 
+// ── experience: listening, payouts, the economy's numbers ───────────────────
+//
+// One row per learner and part they have listened to. Sentences are the spaces
+// between the part's markers, counted from 0. `heard` is the listen going on
+// now; once it holds every sentence the listen is finished, full_listens goes
+// up and it is emptied. `best` keeps the most repetitions of each sentence,
+// ever: that is what colours it gold. No FK to story, like part_markers: a
+// reimported story keeps what was heard.
+export const partListening = pgTable(
+  "part_listening",
+  {
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    difficulty: text().notNull(),
+    storyId: text("story_id").notNull(),
+    partNumber: integer("part_number").notNull(),
+    fullListens: integer("full_listens").notNull().default(0),
+    heard: integer().array().notNull().default([]),
+    /** XP gathered in the listen going on now, for the finish window. */
+    listenXp: integer("listen_xp").notNull().default(0),
+    best: integer().array().notNull().default([]),
+    // The same for recording: sentences said in the recording going on now,
+    // and how many recordings were finished by listening back.
+    recorded: integer().array().notNull().default([]),
+    fullRecordings: integer("full_recordings").notNull().default(0),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "part_listening_pkey", columns: [t.userId, t.difficulty, t.storyId, t.partNumber] }),
+  ],
+);
+
+// What has been paid once and must never be paid again: the INSERT ... ON
+// CONFLICT DO NOTHING RETURNING is the check and the record in one statement.
+// `kind` is RewardKind in repos/experience.repo.ts; part_number is 0 for a
+// reward that belongs to the whole story, and story_id "" for the account.
+export const rewardPaid = pgTable(
+  "reward_paid",
+  {
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text().notNull(),
+    difficulty: text().notNull(),
+    storyId: text("story_id").notNull(),
+    partNumber: integer("part_number").notNull(),
+    paidAt: ts("paid_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "reward_paid_pkey", columns: [t.userId, t.kind, t.difficulty, t.storyId, t.partNumber] }),
+  ],
+);
+
+// XP by Moscow day and source: the profile's breakdown.
+export const xpDay = pgTable(
+  "xp_day",
+  {
+    userId: fk("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    day: date().notNull(),
+    source: text().notNull(),
+    xp: integer().notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ name: "xp_day_pkey", columns: [t.userId, t.day, t.source] }),
+    check("xp_day_source", sql`${t.source} in ('listening', 'words', 'quizzes', 'recording')`),
+  ],
+);
+
+// The numbers the admin panel's Experience tab saved: one row, or none while
+// everything is at the defaults (api/economyMath.ts DEFAULT_ECONOMY).
+export const economySettings = pgTable(
+  "economy_settings",
+  {
+    id: integer().primaryKey().default(1),
+    economy: jsonb().$type<Economy>().notNull(),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+    updatedBy: text("updated_by"),
+  },
+  (t) => [check("economy_settings_one_row", sql`${t.id} = 1`)],
+);
+
 // ── wallet batches: milk and cream go stale ─────────────────────────────────
 //
 // Every amount of milk (currency "bitAward") or cream credited to a learner is
@@ -545,6 +642,8 @@ export const userHouse = pgTable("user_house", {
   // by the new room (migration 0016_furniture_refund), so the house can say
   // once where that milk came from. 0: nothing was refunded.
   furnitureRefund: integer("furniture_refund").notNull().default(0),
+  // The colours of the room (config/unlocks.ts ROOM_LOOKS); levels open them.
+  roomLook: text("room_look").notNull().default("classic"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });
@@ -1446,6 +1545,7 @@ export type PaymentItem = typeof paymentItem.$inferSelect;
 export type AdminAuditLog = typeof adminAuditLog.$inferSelect;
 export type Feedback = typeof feedback.$inferSelect;
 export type UserActivityDay = typeof userActivityDay.$inferSelect;
+export type PartListeningRow = typeof partListening.$inferSelect;
 export type UserHouse = typeof userHouse.$inferSelect;
 export type UserPenguin = typeof userPenguin.$inferSelect;
 export type FakePayment = typeof fakePayment.$inferSelect;

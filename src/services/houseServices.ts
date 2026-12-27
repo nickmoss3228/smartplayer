@@ -62,3 +62,9 @@ export const stokeFire = async (token: string): Promise<HouseResponse> => {
   const res = await axios.post(`${API_BASE}/api/progress/house/fire`, {}, auth(token));
   return res.data;
 };
+
+/** Change the colours of the room (components/Room/roomLooks.ts). 403 while a level still holds them. */
+export const saveHouseLook = async (token: string, look: string): Promise<HouseResponse> => {
+  const res = await axios.put(`${API_BASE}/api/progress/house/look`, { look }, auth(token));
+  return res.data;
+};

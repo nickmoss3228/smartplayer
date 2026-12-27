@@ -19,6 +19,7 @@ import {
   clearGuestProgress,
 } from '../services/guestProgress';
 import { migrateGuestProgress } from '../services/guestProgressServices';
+import { clearGuestExperience } from '../modules/experience/guestExperience';
 import {
   User,
   AuthError,
@@ -196,6 +197,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       await migrateGuestProgress(token, buildGuestMigrationPayload());
       clearGuestProgress();
+      clearGuestExperience();
       // Avoid the fire-and-forget progress prefetch below caching stale
       // pre-migration data under the same keys Dashboard/List read from.
       localStorage.removeItem('progressData');

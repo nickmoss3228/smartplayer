@@ -14,6 +14,7 @@ import { SPEED_SEQUENCES, formatTime } from "./constants";
 import { computeSegmentBounds } from "../../../lib/segmentBounds";
 import { Subtitle, TimeMarker } from "../../../types";
 import type { AudibleOutput } from "./useSlowCopies";
+import { advanceRun, startRun, type FreeRun } from "../../../modules/experience/freeRun";
 
 /** A segment ends this far (on the audio's timeline) before its marker. */
 const END_EARLY_SECONDS = 0.05;
@@ -46,8 +47,12 @@ interface UseSegmentEngineOptions {
   /** «Повтори за мной»: when set, each sentence ends parked on the next one,
    *  paused, until this resolves — true to play on, false to stay put. */
   repeatGate?:
-    | ((segmentSeconds: number, sentence: { index: number; start: number; end: number }) => Promise<boolean>)
+    | ((segmentSeconds: number, sentence: { index: number; start: number; end: number; repeats: number }) => Promise<boolean>)
     | null;
+  /** Which sentence plays after this one; null ends the part. Without it, the next one along. */
+  nextSentence?: (index: number) => number | null;
+  /** «Подряд»: playback has run through the whole of this sentence. */
+  onFreeSentence?: (index: number) => void;
   /** What is heard while a slowed copy plays (useSlowCopies); the clock alone otherwise. */
   audible?: React.MutableRefObject<AudibleOutput>;
 }
@@ -68,6 +73,8 @@ export const useSegmentEngine = ({
   userPlaybackRateRef,
   onSegmentRepeatComplete,
   repeatGate = null,
+  nextSentence,
+  onFreeSentence,
   audible,
 }: UseSegmentEngineOptions) => {
   const dispatch = useAppDispatch();
@@ -82,6 +89,11 @@ export const useSegmentEngine = ({
   const onAudioCompleteRef = useRef(onAudioComplete);
   const onSegmentRepeatCompleteRef = useRef(onSegmentRepeatComplete);
   const repeatGateRef = useRef(repeatGate);
+  const nextSentenceRef = useRef(nextSentence);
+  nextSentenceRef.current = nextSentence;
+  const onFreeSentenceRef = useRef(onFreeSentence);
+  onFreeSentenceRef.current = onFreeSentence;
+  const freeRunRef = useRef<FreeRun | null>(null);
   const currentRepeatRef = useRef(0);
   const isSegmentTransitioningRef = useRef(false);
   const pausedByVisibilityRef = useRef(false);
@@ -130,6 +142,45 @@ export const useSegmentEngine = ({
     [],
   );
 
+  /**
+   * «Подряд»: note how far playback has got, and report the sentences it has
+   * run through. Also called as the audio ends, when the frame loop may be a
+   * moment short of the last one.
+   */
+  const followFreeRun = useCallback(
+    (at: number, rate: number) => {
+      const markers = timeMarkersRef.current ?? [];
+      const duration = durationSecondsRef.current;
+      if (!(duration > 0)) return;
+      const bounds = markers.length
+        ? markers.map((_, i) => ({ ...getSegmentBounds(i) }))
+        : [{ start: 0, end: duration }];
+      const clock = performance.now();
+      const last = freeRunRef.current;
+      if (!last) {
+        freeRunRef.current = startRun(at, clock);
+        return;
+      }
+      const { run, heard } = advanceRun(last, at, clock, rate, bounds);
+      freeRunRef.current = run;
+      heard.forEach((i) => onFreeSentenceRef.current?.(i));
+    },
+    [getSegmentBounds],
+  );
+  const endFreeRun = useCallback(() => {
+    // Without markers there are no sentences to step through, whatever the switch says.
+    if (isEnhancedModeRef.current && timeMarkersRef.current?.length) return;
+    if (freeRunRef.current) followFreeRun(durationSecondsRef.current, playbackRateRef.current || 1);
+    freeRunRef.current = null;
+  }, [followFreeRun, playbackRateRef]);
+
+  // A pause ends the clock's hold on the position: the next stretch goes on
+  // from where this one stopped, unless the learner has moved it.
+  useEffect(() => {
+    const run = freeRunRef.current;
+    if (isPlaying && run) freeRunRef.current = { ...run, clock: performance.now() };
+  }, [isPlaying]);
+
   useEffect(() => {
     // Guard against the case where the component is mounted but the WaveSurfer instance isn't ready yet. The RAF loop will start once the player is initialized.
     if (!isInitialized) return;
@@ -175,6 +226,8 @@ export const useSegmentEngine = ({
           dispatch(setCurrentTime(label));
         }
         // updateActiveSubtitle(now);
+        if (isEnhancedModeRef.current && timeMarkersRef.current?.length) freeRunRef.current = null;
+        else followFreeRun(now, instance.getPlaybackRate() || 1);
 
         // Check if the current segment has finished playing
         if (
@@ -264,8 +317,10 @@ export const useSegmentEngine = ({
               playbackRateRef.current = restoreRate;
 
               // After a short delay, set the playback rate in WaveSurfer to the user's preferred playback rate.
-              const nextIdx = idx + 1;
               const markers = timeMarkersRef.current;
+              const chosen = nextSentenceRef.current ? nextSentenceRef.current(idx) : idx + 1;
+              const hasNext = chosen !== null && chosen < markers.length;
+              const nextIdx = chosen ?? markers.length;
 
               const repeatGate = repeatGateRef.current;
 
@@ -275,7 +330,6 @@ export const useSegmentEngine = ({
               // mode don't apply while it is on.
               if (repeatGate) {
                 const { start, end } = getSegmentBounds(idx);
-                const hasNext = nextIdx < markers.length;
                 if (hasNext) {
                   const nextMarker = markers[nextIdx];
                   dispatch(setCurrentMarkerIndex(nextIdx));
@@ -285,7 +339,7 @@ export const useSegmentEngine = ({
                 isPlayingRef.current = false;
                 const sentenceEnd = Math.min(end, durationSecondsRef.current || end);
 
-                repeatGate(sentenceEnd - start, { index: idx, start, end: sentenceEnd }).then((go) => {
+                repeatGate(sentenceEnd - start, { index: idx, start, end: sentenceEnd, repeats: repeatCountRef.current }).then((go) => {
                   if (!go || isCancelled || !wavesurfer.current) return;
                   if (!hasNext) {
                     onAudioCompleteRef.current?.();
@@ -302,7 +356,7 @@ export const useSegmentEngine = ({
               }
               // If there are more segments to play, move to the next segment.
               // Otherwise, stop playback and fire the onAudioComplete callback.
-              else if (nextIdx < markers.length) {
+              else if (hasNext) {
                 // If we're in controlled mode, seek to the start of the next segment and update the current marker index in the store.
                 if (isControlledModeRef.current) {
                   const nextMarker = markers[nextIdx];
@@ -401,7 +455,7 @@ export const useSegmentEngine = ({
         rafRef.current = null;
       }
     };
-  }, [isInitialized, getSegmentBounds, dispatch, store, audible, playbackRateRef]);
+  }, [isInitialized, getSegmentBounds, followFreeRun, dispatch, store, audible, playbackRateRef]);
 
   // Reset the playback rate to the user's preferred rate when the enhanced mode is disabled.
   // This ensures that the playback rate is consistent with the user's preference when switching between enhanced and free play modes.
@@ -481,6 +535,7 @@ export const useSegmentEngine = ({
     timeMarkersRef,
     durationSecondsRef,
     isEnhancedModeRef,
+    endFreeRun,
   };
 };
 

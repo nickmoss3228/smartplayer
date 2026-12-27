@@ -13,14 +13,17 @@
 import { randomBytes } from "node:crypto";
 import type { Response } from "express";
 import type { AuthedRequest } from "../types/express.js";
-import { db, house, wallet as walletRepo } from "../db/index.js";
+import { db, house, users as usersRepo, wallet as walletRepo } from "../db/index.js";
 import type { Tx } from "../db/index.js";
 import type { HouseEntry, UserHouse } from "../db/schema.js";
 import { FIRE, getHouseItem, layoutProblem, starterLayout } from "../config/houseCatalog.js";
 import { addDays, daysBetween, daysOfMilk, drinkPlan, fedAfterFeeding } from "../helpers/penguinDrink.js";
 import { moscowDay } from "../helpers/moscowDay.js";
 import { CHURN_COST, FEED_DAYS, ICE_CREAM } from "../config/currency.js";
-import type { HouseResponse, HouseState } from "../api/house.js";
+import { ROOM_LOOKS, roomLookOpen } from "../config/unlocks.js";
+import { getEconomy } from "../helpers/economyStore.js";
+import { levelInfo } from "../api/economyMath.js";
+import { RoomLookBody, type HouseResponse, type HouseState } from "../api/house.js";
 import type { StaleSoon, Wallet } from "../api/wallet.js";
 
 function serializeHouse(row: UserHouse, wallet: Wallet, hungry: boolean, stale: Partial<Record<"bitAward" | "cream", StaleSoon | null>> | null | undefined) {
@@ -43,6 +46,7 @@ function serializeHouse(row: UserHouse, wallet: Wallet, hungry: boolean, stale: 
     warmThrough: row.warmThrough ?? null,
     // milk given back for the old house's furniture (migration 0016), 0 if none
     furnitureRefund: row.furnitureRefund ?? 0,
+    roomLook: row.roomLook,
   } satisfies HouseState;
 }
 
@@ -274,6 +278,34 @@ export async function stokeFire(req: AuthedRequest, res: Response) {
     res.status(out.status).json(out.body);
   } catch (error) {
     console.error("stokeFire error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+
+// PUT /progress/house/look  { look }
+// The colours of the room. The first look is everyone's; the others open with
+// levels (config/unlocks.ts), so a closed one is a 403.
+export async function setRoomLook(req: AuthedRequest, res: Response) {
+  try {
+    const userId = req.user._id;
+    const parsed = RoomLookBody.safeParse(req.body);
+    if (!parsed.success || !ROOM_LOOKS.includes(parsed.data.look)) return res.status(400).json({ message: "Unknown look" });
+    const { look } = parsed.data;
+    const economy = await getEconomy();
+    const out = await db().transaction(async (tx) => {
+      const open = await openHouse(userId, tx);
+      const user = await usersRepo.findById(userId, tx);
+      if (!open || !user) return { status: 404, body: { message: "User not found" } };
+      if (!roomLookOpen(economy, levelInfo(economy, user.xp).level, look)) {
+        return { status: 403, body: { message: "This look opens with a level", code: "LEVEL_LOCKED" } };
+      }
+      await house.save(userId, { roomLook: look }, tx);
+      open.row.roomLook = look;
+      return { status: 200, body: await houseBody(userId, open.row, open.wallet, open.hungry, tx) };
+    });
+    res.status(out.status).json(out.body);
+  } catch (error) {
+    console.error("setRoomLook error:", error);
     res.status(500).json({ message: "Server error" });
   }
 }

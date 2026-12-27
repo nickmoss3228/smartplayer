@@ -1,6 +1,5 @@
 // Shared source of truth for the 2 in-app currencies, milk and cream
-// (Dashboard wallet, Navbar chips, StoryPreviewModal "earn" blurb,
-// Quiz/VocabQuiz reward badges) so the icon/color per currency never drifts
+// (Dashboard wallet, Navbar chips, quiz reward badges) so the icon/color per currency never drifts
 // between surfaces.
 import { LuBeaker, LuIceCreamCone } from "react-icons/lu";
 // Milk (key bitAward) shows as a glass of milk: the learner earns it to feed the penguin
@@ -47,12 +46,6 @@ export const ICE_CREAM_META = {
   textClasses: "text-pink-600",
 } as const;
 
-// Must stay in sync with backend/src/config/currency.js — the server is the
-// source of truth for actual awards, this is only for the pre-earn UI blurb
-// and the post-quiz reward badge.
-export const QUIZ_PASS_BITAWARD = 5;
-export const PHRASE_REPEAT_MILK: Record<number, number> = { 1: 0, 2: 1, 3: 2 };
-
 // Mirror of the house costs/rations on the server (progress house churn/feed).
 // Churning pays these out of the wallet; feeding gives the penguin this many days.
 export const CHURN_COST = {
@@ -61,7 +54,5 @@ export const CHURN_COST = {
 export const FEED_DAYS = { bitAward: 1, cream: 3 } as const;
 /** One ice cream: made from this much cream and eaten at once, feeding him feedDays. */
 export const ICE_CREAM = { cost: { cream: 5 }, feedDays: 7 } as const;
-/** Cream paid straight for bigger achievements (server: config/currency.js CREAM_REWARDS). */
-export const CREAM_REWARDS = { masteredWords: 3, storyFinished: 2, streakWeek: 1 } as const;
 /** Days before a batch goes stale. */
 export const SHELF_LIFE_DAYS = { bitAward: 7, cream: 30 } as const;

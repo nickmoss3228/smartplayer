@@ -272,6 +272,34 @@ describe("the public story", () => {
     assert.deepEqual(three.vocabulary, []);
   });
 
+  it("pays the comic quiz XP for a pass, its milk for no mistakes, each once", async () => {
+    const admin = await adminToken();
+    const id = await publishedStory(admin, { freeParts: 1, previewSeconds: null });
+    const u = await registerUser({ prefix: "pics" });
+    const finish = (correct, partNumber = 1) =>
+      api("POST", "/api/progress/comic-quiz", {
+        token: u.token,
+        body: { difficulty: "easy", storyId: id, partNumber, correct, total: 3 },
+      });
+    const reward = async (correct) => {
+      const res = await finish(correct);
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return res.body.reward;
+    };
+
+    const failed = await reward(1);
+    assert.equal(failed.xp, 0);
+    assert.deepEqual(failed.milk, []);
+    const perfect = await reward(3);
+    assert.equal(perfect.xp, 250);
+    assert.deepEqual(perfect.milk, [{ reason: "comicQuiz", amount: 1 }]);
+    const again = await reward(3);
+    assert.equal(again.xp, 0);
+    assert.deepEqual(again.milk, []);
+    assert.equal((await finish(4)).status, 400, "more right than there are");
+    assert.equal((await finish(3, 2)).status, 403, "a locked part");
+  });
+
   it("keeps the comic quiz off a timed preview, like the quiz", async () => {
     const admin = await adminToken();
     const id = await publishedStory(admin, { freeParts: 0, previewSeconds: 30 });
