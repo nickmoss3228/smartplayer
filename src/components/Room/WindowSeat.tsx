@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
+import { currentRoomLook } from './roomLooks';
 
 /**
  * The window seat built in under the ArchiCAD house's big window, after the user's reference: a
@@ -71,7 +72,7 @@ export default function WindowSeat() {
       plinth: new THREE.MeshStandardMaterial({ color: '#2b2522', roughness: 0.9 }),
       pull: new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.5, metalness: 0.3 }),
       cushion: new THREE.MeshStandardMaterial({ color: '#ffffff', map: trellis, roughness: 1 }),
-      plain: new THREE.MeshStandardMaterial({ color: '#c8c6d8', roughness: 0.9 }),
+      plain: new THREE.MeshStandardMaterial({ color: currentRoomLook().paint?.cushion ?? '#c8c6d8', roughness: 0.9 }),
       leafy: new THREE.MeshStandardMaterial({ color: '#ffffff', map: leaves, roughness: 1 }),
     };
   }, []);

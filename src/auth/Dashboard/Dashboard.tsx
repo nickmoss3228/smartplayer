@@ -5,11 +5,11 @@
 // wardrobe and the way out to settings. What the home hub already shows
 // (Kopilka, the wallet, story levels, weeks) is not repeated here.
 //
-// XP, the level and the badges are worked out from the achievement stats and
-// the per-part progress the app already loads (modules/profile/profileModel),
-// so nothing here needs a table of its own.
+// XP and the level come from ExperienceContext; the badges and the week are
+// worked out from the achievement stats and the per-part progress the app
+// already loads (modules/profile/profileModel).
 import React, { useEffect, useMemo, useState } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
 import { usePenguin } from "../../context/PenguinContext";
@@ -21,11 +21,9 @@ import { useListeningTimeSync } from "../../hooks/useListeningTimeSync";
 import type { DetailedProgressMap } from "../../types/Dashboard";
 import {
   earnedBadges,
-  levelFor,
   nextBadge,
   partsByDay,
   weekRow,
-  xpFrom,
 } from "../../modules/profile/profileModel";
 import { usePrefs } from "../../modules/settings/preferences";
 import Sheet from "../../components/Sheet/Sheet";
@@ -61,6 +59,7 @@ const Dashboard: React.FC = () => {
   const { profile } = useProfile();
   const { dailyGoalParts } = usePrefs();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [progress, setProgress] = useState<DetailedProgressMap | null>(readCached);
   const [achievements, setAchievements] = useState<AchievementsResponse | null>(null);
@@ -69,8 +68,17 @@ const Dashboard: React.FC = () => {
   const [badgesOpen, setBadgesOpen] = useState(false);
   // /dashboard#character (old links) and #wardrobe open the wardrobe at once.
   const [wardrobeOpen, setWardrobeOpen] = useState(
-    () => location.hash === "#wardrobe" || location.hash === "#character",
+    () =>
+      location.hash === "#wardrobe" ||
+      location.hash === "#character" ||
+      Boolean((location.state as { openWardrobe?: boolean } | null)?.openWardrobe),
   );
+
+  // Asked for once: the browser keeps the state, and a reload would open the wardrobe again.
+  const askedForWardrobe = Boolean((location.state as { openWardrobe?: boolean } | null)?.openWardrobe);
+  useEffect(() => {
+    if (askedForWardrobe) navigate(location.pathname, { replace: true, state: null });
+  }, [askedForWardrobe, location.pathname, navigate]);
 
   useListeningTimeSync(true);
 
@@ -105,18 +113,6 @@ const Dashboard: React.FC = () => {
   const stats = achievements?.stats;
   // Listening time: whichever is further on, this device's timer or the server.
   const listeningSeconds = Math.max(getTotalListeningSeconds(), stats?.listeningSeconds ?? 0);
-
-  const xp = useMemo(
-    () =>
-      xpFrom({
-        listeningSeconds,
-        questionsAnswered: stats?.questionsAnswered ?? 0,
-        wordsLearned: stats?.wordsLearned ?? 0,
-        uniqueStoriesCount: stats?.uniqueStoriesCount ?? 0,
-      }),
-    [listeningSeconds, stats],
-  );
-  const level = levelFor(xp.total);
 
   const badgeValues = {
     listeningTime: listeningSeconds,
@@ -171,9 +167,6 @@ const Dashboard: React.FC = () => {
             <ProfileHero
               name={name}
               look={look}
-              xp={xp}
-              level={level}
-              loading={statsLoading && !achievements}
               onOpenXp={() => setXpOpen(true)}
             />
             <StreakCard
@@ -197,7 +190,7 @@ const Dashboard: React.FC = () => {
         </div>
       </div>
 
-      {xpOpen && <XpSheet xp={xp} level={level} onClose={() => setXpOpen(false)} />}
+      {xpOpen && <XpSheet onClose={() => setXpOpen(false)} />}
       {badgesOpen && (
         <Sheet onClose={() => setBadgesOpen(false)} labelledBy="badges-sheet-title" widthClass="sm:max-w-3xl">
           <div className="p-5 overflow-y-auto">

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { QUALITY } from './roomQuality';
 import { SCUFF_SET, SURFACES, TEXTURE_SETS, type MapName, type SurfaceId, type SurfaceSpec } from './surfaces.config';
+import { currentRoomLook } from './roomLooks';
 
 /**
  * Materials made from the texture sets named in surfaces.config.ts (the one place that says
@@ -53,6 +54,49 @@ function mapIfPresent(_material: THREE.Material, set: string, name: MapName, app
 
 const made = new Map<string, THREE.Material>();
 
+/** The surface a room look paints. */
+const PAINTED: SurfaceId = 'houseLogWall';
+
+/**
+ * A set's colour image without its colour: the grain and the joints in light greys, for paint to
+ * tint (a dark wood swallows any tint). White until the image has loaded.
+ */
+const grains = new Map<string, { canvas: HTMLCanvasElement; copies: THREE.Texture[] }>();
+function grainTexture(set: string, rx: number, ry: number): THREE.Texture {
+  let grain = grains.get(set);
+  if (!grain) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1024;
+    const g = canvas.getContext('2d', { willReadFrequently: true })!;
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 1024, 1024);
+    const made = { canvas, copies: [] as THREE.Texture[] };
+    grain = made;
+    grains.set(set, made);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      g.drawImage(img, 0, 0, 1024, 1024);
+      const data = g.getImageData(0, 0, 1024, 1024);
+      const px = data.data;
+      let sum = 0;
+      for (let k = 0; k < px.length; k += 4) sum += px[k] = 0.3 * px[k] + 0.59 * px[k + 1] + 0.11 * px[k + 2];
+      const mean = sum / (px.length / 4) || 1;
+      for (let k = 0; k < px.length; k += 4) px[k] = px[k + 1] = px[k + 2] = Math.min(255, 215 * (px[k] / mean) ** 0.7);
+      g.putImageData(data, 0, 0);
+      for (const t of made.copies) t.needsUpdate = true;
+    };
+    img.src = `${BASE}/${set}/${MAP_FILES.color}`;
+  }
+  const t = new THREE.CanvasTexture(grain.canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  t.repeat.set(rx, ry);
+  grain.copies.push(t);
+  return t;
+}
+
 /**
  * The material for a surface. `size`: the surface's width and height in room units, for UVs
  * that run 0-1 across it. Materials are shared: the same surface at the same size is one
@@ -60,7 +104,8 @@ const made = new Map<string, THREE.Material>();
  * (a tint, a glow), so the shared one is left alone.
  */
 export function surfaceMaterial(id: SurfaceId, size?: readonly [number, number], own?: string): THREE.Material {
-  const key = `${id}|${size ? `${size[0].toFixed(3)}x${size[1].toFixed(3)}` : 'world'}|${own ?? ''}`;
+  const look = id === PAINTED ? currentRoomLook().id : '';
+  const key = `${id}|${look}|${size ? `${size[0].toFixed(3)}x${size[1].toFixed(3)}` : 'world'}|${own ?? ''}`;
   const hit = made.get(key);
   if (hit) return hit;
   const m = makeSurface(id, size);
@@ -70,18 +115,21 @@ export function surfaceMaterial(id: SurfaceId, size?: readonly [number, number],
 
 function makeSurface(id: SurfaceId, size?: readonly [number, number]): THREE.Material {
   const spec: SurfaceSpec = SURFACES[id];
+  const paint = id === PAINTED ? currentRoomLook().paint?.wall : undefined;
   const [tx, ty] = tileOf(spec);
   const rx = (size ? size[0] : 1) / tx;
   const ry = (size ? size[1] : 1) / ty;
-  const tint = new THREE.Color(spec.tint ?? '#ffffff').multiplyScalar(spec.gain ?? 1);
+  const tint = paint ? new THREE.Color(paint) : new THREE.Color(spec.tint ?? '#ffffff').multiplyScalar(spec.gain ?? 1);
+  const colour = (m: THREE.MeshLambertMaterial | THREE.MeshStandardMaterial) =>
+    paint ? (m.map = grainTexture(spec.set, rx, ry)) : mapIfPresent(m, spec.set, 'color', (t) => (m.map = t), rx, ry);
 
   if (QUALITY !== 'high') {
     const m = new THREE.MeshLambertMaterial({ color: tint });
-    mapIfPresent(m, spec.set, 'color', (t) => (m.map = t), rx, ry);
+    colour(m);
     return m;
   }
   const m = new THREE.MeshStandardMaterial({ color: tint, roughness: spec.roughness ?? 1, metalness: spec.metalness ?? 0 });
-  mapIfPresent(m, spec.set, 'color', (t) => (m.map = t), rx, ry);
+  colour(m);
   mapIfPresent(m, spec.set, 'normal', (t) => {
     m.normalMap = t;
     const n = spec.normalScale ?? 1;

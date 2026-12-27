@@ -27,6 +27,7 @@ import { EntitlementsProvider } from './context/EntitlementsContext';
 import { CartProvider } from './context/CartContext';
 import { CharacterProvider } from './context/CharacterContext';
 import { PenguinProvider } from './context/PenguinContext';
+import { ExperienceProvider } from './context/ExperienceContext';
 import { Layout } from "./Layout"
 import PageLoader from "./components/PageLoader/PageLoader";
 import HouseLoading from "./components/Room/HouseLoading";
@@ -126,6 +127,7 @@ function App() {
     <AuthProvider>
       <ProfileProvider>
         <WalletProvider>
+        <ExperienceProvider>
         <CatalogProvider>
         <EntitlementsProvider>
         <CartProvider>
@@ -299,6 +301,7 @@ function App() {
         </CartProvider>
         </EntitlementsProvider>
         </CatalogProvider>
+        </ExperienceProvider>
         </WalletProvider>
       </ProfileProvider>
     </AuthProvider>

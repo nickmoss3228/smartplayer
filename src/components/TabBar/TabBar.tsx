@@ -25,6 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useBackMoves } from '../../hooks/useBackNav';
 import { useViewportLift } from '../../hooks/useViewportLift';
 import { usePenguin } from '../../context/PenguinContext';
+import { useExperience } from '../../context/ExperienceContext';
 import PenguinPortrait from '../Penguin/PenguinPortrait';
 import { PHONE_TOPBAR } from '../../config/features';
 import { PHONE_TABS } from './hubTabs';
@@ -36,6 +37,7 @@ const TabBar = () => {
   const keyboard = useViewportLift();
   const { openTab } = useBackMoves();
   const { look } = usePenguin();
+  const { xp, info } = useExperience();
 
   useEffect(() => {
     document.documentElement.classList.add('has-tabbar');
@@ -73,7 +75,7 @@ const TabBar = () => {
               >
                 {tab.portrait ? (
                   <PenguinPortrait
-                    look={look}
+                    look={look} level={xp === null ? undefined : info.level}
                     alt=""
                     className={`-my-0.5 h-[25px] w-[25px] ring-2 ${active ? 'ring-signal' : 'ring-line-strong'}`}
                   />

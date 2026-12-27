@@ -134,23 +134,23 @@ describe("contract: penguin wardrobe", () => {
 
   it("POST /api/progress/penguin/items buys and wears, GET then shows it owned", async () => {
     const u = await funded({ bitAward: 500, cream: 50 });
-    const res = await penguin(u, "POST", "/items", { itemId: "beanie" });
+    const res = await penguin(u, "POST", "/items", { itemId: "beret" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const body = matches(PenguinResponse, res.body);
-    assert.equal(body.penguin.look.hat, "beanie");
-    assert.deepEqual(body.penguin.ownedItemIds, ["beanie"]);
+    assert.equal(body.penguin.look.hat, "beret");
+    assert.deepEqual(body.penguin.ownedItemIds, ["beret"]);
 
     const again = await penguin(u, "GET", "");
-    assert.deepEqual(matches(PenguinResponse, again.body).penguin.ownedItemIds, ["beanie"]);
+    assert.deepEqual(matches(PenguinResponse, again.body).penguin.ownedItemIds, ["beret"]);
   });
 
   it("PUT /api/progress/penguin/look takes the hat off again", async () => {
     const u = await funded({ bitAward: 500, cream: 50 });
-    await penguin(u, "POST", "/items", { itemId: "beanie" });
+    await penguin(u, "POST", "/items", { itemId: "beret" });
     const res = await penguin(u, "PUT", "/look", { look: { color: "blue", hat: null, shoes: null, outfit: null } });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const body = matches(PenguinResponse, res.body);
     assert.equal(body.penguin.look.hat, null);
-    assert.deepEqual(body.penguin.ownedItemIds, ["beanie"]);
+    assert.deepEqual(body.penguin.ownedItemIds, ["beret"]);
   });
 });

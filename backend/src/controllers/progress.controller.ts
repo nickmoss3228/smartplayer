@@ -3,6 +3,7 @@ import type { Request, Response } from "express";
 import type { AuthedRequest } from "../types/express.js";
 import {
   db,
+  experience,
   penguin,
   progress as progressRepo,
   stories as storiesRepo,
@@ -12,6 +13,7 @@ import {
 } from "../db/index.js";
 import type { Difficulty, Tx, UserDoc } from "../db/index.js";
 import type { SafeUser } from "../db/repos/users.repo.js";
+import type { PartKey } from "../db/repos/experience.repo.js";
 import type { VocabPlace } from "../db/repos/stories.repo.js";
 import { updateAchievements } from "../helpers/updateAchievements.js";
 import { publicLook } from "./penguin.controller.js";
@@ -24,25 +26,12 @@ import {
   scoreQuizSubmissionAsync,
 } from "../helpers/storyLookup.js";
 import { awardCurrency } from "../helpers/awardCurrency.js";
-import { storyFinishedCream, streakWeekCream } from "../helpers/creamRewards.js";
+import { streakWeekCream } from "../helpers/creamRewards.js";
+import { getEconomy } from "../helpers/economyStore.js";
+import { emptyPot, partShape, payListens, payQuiz, paySet, settle } from "../helpers/experience.js";
 import { partitionVocabKeys } from "../helpers/vocabKeyCatalog.js";
 import { LEGACY_VOCAB_KEYS } from "../config/vocabKeys.js";
 import { spendCurrency } from "../helpers/spendCurrency.js";
-import {
-  QUIZ_PASS_BITAWARD,
-  PHRASE_REPEAT_MILK,
-  GOLDEN_PHRASE_MILK,
-  GOLDEN_PHRASE_DAILY_CAP,
-  GOLDEN_WORD_MILK,
-} from "../config/currency.js";
-import {
-  isGoldenSegment,
-  isGoldenWord,
-  isHardWord,
-  rollSurpriseBonus,
-  startOfMoscowDay,
-} from "../helpers/surpriseRewards.js";
-import { grantPhraseRepeat } from "../helpers/phraseRepeatCap.js";
 import { recordActivity } from "../helpers/activityDay.js";
 import { getShopItem } from "../config/shopCatalog.js";
 import { getCharacterItem } from "../config/characterCatalog.js";
@@ -62,7 +51,9 @@ import type { Access } from "../config/entitlements.js";
 import { getCatalog } from "../helpers/catalogStore.js";
 import { config } from "../config/env.js";
 import { advanceStreak, liveStreak } from "../helpers/moscowDay.js";
-import { PhraseRepeatBody, type PhraseRepeatResponse, type RewardBonus, type WalletResponse } from "../api/wallet.js";
+import { PhraseRepeatBody, type PhraseRepeatResponse, type WalletResponse } from "../api/wallet.js";
+import { XP_SOURCES, partMaths, type Economy } from "../api/economyMath.js";
+import { GuestExperience, VocabRound, type Reward } from "../api/economy.js";
 import type { LearnedWordsResponse, VocabBookmarksResponse, VocabCompleteResponse, VocabLookupResponse } from "../api/vocab.js";
 import type {
   AchievementsResponse,
@@ -197,7 +188,7 @@ function withLockedUser(
  *
  * Returns null when the caller may proceed, or a {status, body} to send.
  */
-async function refuseIfLocked(req: Request, difficulty: Difficulty, storyId: string, partNumber: number | string) {
+export async function refuseIfLocked(req: Request, difficulty: Difficulty, storyId: string, partNumber: number | string) {
   const access = accessFor(req.user?.entitlements, difficulty, storyId, {
     authenticated: Boolean(req.user),
     catalog: await getCatalog(),
@@ -323,6 +314,8 @@ export async function completeLevel(req: AuthedRequest, res: Response) {
 
     // The streak and the reward are written inside the completion's own
     // transaction: a crash can no longer record a pass without its payout.
+    const economy = await getEconomy();
+    const perfect = correctAnswers === totalQuestions;
     const { isCompleted, storyProgress, extra } = await applyLevelCompletion({
       userId,
       difficulty,
@@ -331,8 +324,9 @@ export async function completeLevel(req: AuthedRequest, res: Response) {
       correctAnswers,
       totalQuestions,
       storyMeta,
-      inTransaction: async (tx, { isCompleted: passed, firstPass, storyProgress: story }) => {
-        if (!passed) return { wallet: null, user: null, streak: null, bonus: null, cream: null };
+      inTransaction: async (tx, { isCompleted: passed }) => {
+        if (!passed) return { wallet: null, user: null, streak: null, cream: null, reward: null, setComplete: false };
+        const xp = (await experience.lockXp(userId, tx)) ?? 0;
 
         // ── Streak (Moscow day, see helpers/moscowDay.js) ─────────────────
         const user = await usersRepo.findById(userId, tx);
@@ -351,29 +345,23 @@ export async function completeLevel(req: AuthedRequest, res: Response) {
           tx,
         );
 
-        // ── BitAward: paid for the FIRST pass of a part only ──────────────
-        // It used to be paid on every passing submission. check-answer tells
-        // a student the right option once they have answered, so a script
-        // could learn a quiz and resubmit it in a loop, minting coins without
-        // limit. A part is learned once; it pays once.
-        // A surprise sometimes doubles it, paid in the same UPDATE as the base.
-        const extraAward = firstPass ? rollSurpriseBonus(QUIZ_PASS_BITAWARD) : 0;
-        // ── Cream: the story finished, a week of streak (config/currency.js CREAM_REWARDS)
-        const cream = {
-          storyFinished: storyFinishedCream({
-            firstPass,
-            completedParts: story?.completedParts,
-            totalParts: storyMeta.totalParts,
-          }),
-          streakWeek: streakWeekCream(user?.streakCurrent ?? 0, streak.current),
-        };
-        const creamTotal = cream.storyFinished + cream.streakWeek;
-        const milk = firstPass ? QUIZ_PASS_BITAWARD + extraAward : 0;
-        const wallet = milk || creamTotal ? await awardCurrency(userId, { bitAward: milk, cream: creamTotal }, tx) : null;
-        const bonus = extraAward
-          ? { kind: "surprise" as const, currency: "bitAward" as const, amount: extraAward }
-          : null;
-        return { wallet, user, streak, bonus, cream: creamTotal ? cream : null };
+        // ── XP and milk, each once per part (helpers/experience.ts) ───────
+        // Paid from a ledger, not on every passing submission: check-answer
+        // tells a student the right option, so a script could learn a quiz and
+        // resubmit it in a loop. XP is for passing, milk for no mistakes; a
+        // perfect attempt after an ordinary pass still earns its milk.
+        const key = { difficulty, storyId, partNumber };
+        const pot = emptyPot();
+        await payQuiz(pot, economy, { userId, key, quiz: "audio", passed, perfect }, tx);
+        const setComplete = await paySet(pot, economy, { userId, difficulty, storyId, totalParts: storyMeta.totalParts }, tx);
+        const reward = await settle(userId, xp, pot, economy, tx);
+
+        // ── Cream: a week of streak (config/currency.js CREAM_REWARDS) ────
+        const cream = { storyFinished: 0, streakWeek: streakWeekCream(user?.streakCurrent ?? 0, streak.current) };
+        const wallet = cream.streakWeek
+          ? await awardCurrency(userId, { cream: cream.streakWeek }, tx)
+          : reward.wallet;
+        return { wallet, user, streak, cream: cream.streakWeek ? cream : null, reward, setComplete };
       },
     });
 
@@ -382,11 +370,9 @@ export async function completeLevel(req: AuthedRequest, res: Response) {
     await recordActivity(userId, { quizSubmissions: 1, partsPassed: isCompleted ? 1 : 0 });
 
     let wallet = null;
-    let bonus = null;
     let cream = null;
     if (isCompleted) {
       wallet = extra!.wallet;
-      bonus = extra!.bonus ?? null;
       cream = extra!.cream ?? null;
 
       // ── Achievement check (a recompute, safe outside the transaction) ───
@@ -413,9 +399,11 @@ export async function completeLevel(req: AuthedRequest, res: Response) {
         currentPart: storyProgress.currentPart,
       },
       wallet,
-      bonus,
+      bonus: null,
       // cream paid by this pass: { storyFinished, streakWeek }, or null
       cream,
+      reward: extra?.reward ?? null,
+      setComplete: extra?.setComplete ?? false,
     } satisfies CompleteLevelResponse);
   } catch (error) {
     console.error("Complete level error:", error);
@@ -444,6 +432,7 @@ export async function migrateGuestProgress(req: AuthedRequest, res: Response) {
     )
       return res.status(400).json({ message: "learnedWords must be an array of strings" });
 
+    const economy = await getEconomy();
     for (const entry of stories ?? []) {
       const { difficulty, storyId, results } = entry ?? {};
       if (!difficulties.includes(difficulty)) continue;
@@ -473,12 +462,10 @@ export async function migrateGuestProgress(req: AuthedRequest, res: Response) {
 
         if (!isValid) continue; // skip anything out of trial bounds or malformed
 
-        // A quiz passed as a guest pays the same milk as one passed signed in,
-        // once per part (firstPass), so a new account doesn't start at zero
-        // with a hungry penguin after the guest already earned it. The score
-        // is the browser's claim, which is why there is no surprise bonus
-        // here and why it is bounded to the parts a guest can open in full:
-        // at most a few quizzes' worth per story, paid once.
+        // A quiz passed as a guest pays what one passed signed in does, once
+        // per part, so a new account doesn't start at zero after the guest
+        // already earned it. The score is the browser's claim, which is why it
+        // is bounded to the parts a guest can open in full.
         await applyLevelCompletion({
           userId,
           difficulty,
@@ -487,14 +474,20 @@ export async function migrateGuestProgress(req: AuthedRequest, res: Response) {
           correctAnswers,
           totalQuestions,
           storyMeta,
-          inTransaction: async (tx, { isCompleted: passed, firstPass }) => {
-            if (!passed || !firstPass) return {};
-            await awardCurrency(userId, { bitAward: QUIZ_PASS_BITAWARD }, tx);
-            return {};
+          inTransaction: async (tx, { isCompleted: passed }) => {
+            const xp = await experience.lockXp(userId, tx);
+            if (!passed || xp === null) return;
+            const pot = emptyPot();
+            const key = { difficulty, storyId, partNumber };
+            await payQuiz(pot, economy, { userId, key, quiz: "audio", passed, perfect: correctAnswers === totalQuestions }, tx);
+            await settle(userId, xp, pot, economy, tx);
           },
         });
       }
     }
+
+    const guestXp = GuestExperience.safeParse(req.body.experience);
+    if (guestXp.success) await migrateGuestExperience(userId, guestXp.data, economy);
 
     // Held to the same rule as a live vocab round: only real catalogue words
     // from parts a guest could open, and a sane number of them. This used to
@@ -717,6 +710,69 @@ const MAX_LOOKUP_KEYS = 1500;
 // every free part, far less than a dictionary.
 const MAX_GUEST_WORDS = 500;
 
+/**
+ * What a guest heard, and the XP they gathered, carried into the account. Only
+ * parts a guest can open in full count. The XP is the browser's claim, so it is
+ * capped by what those parts can pay, and taken once per account.
+ */
+async function migrateGuestExperience(userId: string, guest: GuestExperience, economy: Economy) {
+  const catalog = await getCatalog();
+  const shapes: { key: PartKey; part: GuestExperience["parts"][number]; count: number; totalParts: number }[] = [];
+  let cap = 0;
+  for (const part of guest.parts) {
+    const { difficulty, storyId, partNumber } = part;
+    const meta = await getStoryMeta(difficulty, storyId);
+    if (!meta || partNumber > meta.totalParts) continue;
+    const access = accessFor(null, difficulty, storyId, { authenticated: false, catalog });
+    if (!isPartVisible(access, partNumber) || isPreviewPart(access, partNumber)) continue;
+    const key = { difficulty, storyId, partNumber };
+    const { markers } = await partShape(key);
+    const count = Math.max(1, markers.length);
+    const quizzes = { audio: false, vocab: true, comic: true };
+    cap += 2 * partMaths(economy, { difficulty, short: 0, long: count, quizzes }).mostXp;
+    shapes.push({ key, part, count, totalParts: meta.totalParts });
+  }
+
+  await db().transaction(async (tx) => {
+    const xp = await experience.lockXp(userId, tx);
+    if (xp === null) return;
+    const pot = emptyPot();
+    for (const { key, part, count } of shapes) {
+      const mine = await experience.findListening(userId, key, tx);
+      const within = (list: number[]) => list.filter((i) => i < count);
+      await experience.saveListening(
+        userId,
+        key,
+        {
+          fullListens: Math.max(mine?.fullListens ?? 0, part.fullListens),
+          heard: [...new Set([...(mine?.heard ?? []), ...within(part.heard)])],
+          listenXp: mine?.listenXp ?? 0,
+          best: Array.from({ length: count }, (_, i) => Math.max(mine?.best[i] ?? 0, part.best[i] ?? 0)),
+          recorded: mine?.recorded ?? [],
+          fullRecordings: mine?.fullRecordings ?? 0,
+        },
+        tx,
+      );
+      await payListens(pot, economy, { userId, key, fullListens: part.fullListens }, tx);
+    }
+    // A short free story may have been finished whole before signing up; its
+    // quizzes were folded in above. Paid once per story, like any other reward.
+    for (const { key, totalParts } of shapes) {
+      await paySet(pot, economy, { userId, difficulty: key.difficulty, storyId: key.storyId, totalParts }, tx);
+    }
+    const once = { difficulty: "easy" as const, storyId: "", partNumber: 0 };
+    if (shapes.length > 0 && (await experience.claim(userId, "guest", once, tx))) {
+      let left = cap;
+      for (const source of XP_SOURCES) {
+        const take = Math.min(left, guest.xp[source]);
+        left -= take;
+        if (take > 0) pot.xp[source] = (pot.xp[source] ?? 0) + take;
+      }
+    }
+    await settle(userId, xp, pot, economy, tx);
+  });
+}
+
 /** The places among `places` that `user` (null for a guest) may open. */
 async function placesOpenTo(places: VocabPlace[], user: UserDoc | null | undefined) {
   const catalog = await getCatalog();
@@ -786,6 +842,9 @@ export async function completeVocabQuiz(req: AuthedRequest, res: Response) {
   try {
     const { words } = req.body;
     const userId = req.user._id;
+    // Which part's word quiz this was and how it went; absent for a round of
+    // bookmarked words, which teaches words but is not a part's quiz.
+    const round = VocabRound.nullish().safeParse(req.body.round).data ?? null;
 
     if (
       !Array.isArray(words) ||
@@ -834,49 +893,29 @@ export async function completeVocabQuiz(req: AuthedRequest, res: Response) {
         progressRepo.learnedWords(userId),
         walletRepo.get(userId),
       ]);
-      return res.json({ learnedWords, wallet, bonus: null } satisfies VocabCompleteResponse);
+      return res.json({ learnedWords, wallet, bonus: null, reward: null } satisfies VocabCompleteResponse);
     }
 
-    // The merge and the payout are one transaction, and the payout is sized by
-    // what the INSERT actually added — not by a snapshot diffed in JavaScript.
-    // The Mongo version read the set, counted "new" words, then $addToSet-ed,
-    // so two racing submissions both counted the same word as new and it was
-    // paid for twice. ON CONFLICT DO NOTHING RETURNING cannot be fooled that way.
-    const { wallet, bonus } = await db().transaction(async (tx) => {
-      const added = await progressRepo.addLearnedWords(userId, known, tx);
-      // A surprise sometimes doubles the round. Rolled only when the round
-      // paid something, so resending learned words cannot fish for it.
-      const extraWords = rollSurpriseBonus(added.length);
-      // Golden words among the words learned just now: each pays once, ever,
-      // because a word is only ever added once.
-      const golden = await goldenWordsAmong(userId, added, tx);
-      const goldenPay = golden.length * GOLDEN_WORD_MILK;
-      // awardCurrency returns null for a zero award, which is what a re-sent
-      // round of already-learned words produces. The response still owes the
-      // client its balance, as the known.length === 0 branch above gives it.
-      const paid =
-        (await awardCurrency(userId, { bitAward: added.length + extraWords + goldenPay }, tx)) ??
-        (await walletRepo.get(userId, tx));
-      // One toast: a golden word is the bigger news, and carries any surprise
-      // doubling in its amount.
-      const bonus = golden.length
-        ? {
-            kind: "goldenWord",
-            currency: "bitAward",
-            amount: goldenPay + extraWords,
-            word: golden[0],
-            count: golden.length,
-          }
-        : extraWords
-          ? { kind: "surprise", currency: "bitAward", amount: extraWords }
-          : null;
-      return { wallet: paid, bonus };
+    // Words are learned either way; the quiz pays only when the round was a
+    // part's whole board (helpers/experience.ts payQuiz: once per part).
+    const quiz = round && (await vocabRoundCounts(req, round, submitted)) ? round : null;
+    const economy = await getEconomy();
+    const { wallet, reward } = await db().transaction(async (tx) => {
+      const xp = (await experience.lockXp(userId, tx)) ?? 0;
+      await progressRepo.addLearnedWords(userId, known, tx);
+      if (!quiz) return { wallet: await walletRepo.get(userId, tx), reward: null };
+      const { correct, total, ...key } = quiz;
+      const pot = emptyPot();
+      const passed = correct >= Math.ceil(total * 0.7);
+      await payQuiz(pot, economy, { userId, key, quiz: "vocab", passed, perfect: correct === total }, tx);
+      const paid: Reward = await settle(userId, xp, pot, economy, tx);
+      return { wallet: paid.wallet ?? (await walletRepo.get(userId, tx)), reward: paid };
     });
 
     const learnedWords = await progressRepo.learnedWords(userId);
     await updateAchievements(userId, { wordsLearned: learnedWords.length });
 
-    res.json({ learnedWords, wallet, bonus: bonus as RewardBonus | null } satisfies VocabCompleteResponse);
+    res.json({ learnedWords, wallet, bonus: null, reward } satisfies VocabCompleteResponse);
   } catch (error) {
     console.error("Complete vocab quiz error:", error);
     res.status(500).json({ message: "Server error" });
@@ -884,95 +923,39 @@ export async function completeVocabQuiz(req: AuthedRequest, res: Response) {
 }
 
 /**
- * The golden words among `keys` (words this student has just learned). Each is
- * shown as its key, the English word the student guessed: a place's `word` is
- * the Russian prompt, not what they found.
+ * Whether a finished word quiz may pay: the part is open to this learner, and
+ * every word of the board was answered in the end. The first-try score is the
+ * browser's claim, so the board is held to the part's own vocabulary: at least
+ * half of it must have been on the board, or a one-word "quiz" would pay.
  */
-async function goldenWordsAmong(userId: string, keys: string[], tx: Tx) {
-  if (keys.length === 0) return [];
-  const places = await storiesRepo.vocabPlaces(keys, tx);
-  const byKey = new Map<string, VocabPlace[]>();
-  for (const place of places) {
-    if (!byKey.has(place.key)) byKey.set(place.key, []);
-    byKey.get(place.key)!.push(place);
-  }
-  return keys
-    .filter((key) => isGoldenWord(userId, key, isHardWord(key, byKey.get(key))));
+async function vocabRoundCounts(req: AuthedRequest, round: VocabRound, submitted: string[]): Promise<boolean> {
+  const { difficulty, storyId, partNumber, correct, total } = round;
+  if (correct > total || submitted.length !== total) return false;
+  if (!(await getStoryMeta(difficulty, storyId))) return false;
+  if (await refuseIfLocked(req, difficulty, storyId, partNumber)) return false;
+  const ofPart = new Set((await storiesRepo.partVocabWords(difficulty, storyId, partNumber)).map((w) => w.key.toLowerCase().trim()));
+  // A built-in story keeps its words in the frontend: nothing to compare with.
+  if (ofPart.size === 0) return true;
+  return submitted.filter((w) => ofPart.has(w)).length >= Math.ceil(ofPart.size / 2);
 }
 
 // ── POST /progress/phrase-repeat ────────────────────────────────────────────
-// Called when a marker-to-marker segment finishes its full auto-repeat cycle
-// in Enhanced mode. Coins are keyed by which repeat-count setting (1x/2x/3x)
-// was active for that cycle — 1x mints nothing since nothing was repeated,
-// and staying in Free (non-enhanced) mode never fires this at all.
+// Used to pay milk for a repeated sentence. Sentences pay XP now
+// (POST /progress/listening), so this pays nothing; it still answers, for a
+// page or an app version that was open before the change.
 
 export async function recordPhraseRepeat(req: AuthedRequest, res: Response) {
   try {
-    const parsed = PhraseRepeatBody.safeParse(req.body);
-    if (!parsed.success) {
+    if (!PhraseRepeatBody.safeParse(req.body).success) {
       return res.status(400).json({ message: "repeatCount must be 1, 2, or 3" });
     }
-    const { repeatCount } = parsed.data;
-    const userId = req.user._id;
-
-    // Capped per Moscow day, so a script posting repeats cannot mint without limit.
-    const milk = grantPhraseRepeat(userId, PHRASE_REPEAT_MILK[repeatCount as keyof typeof PHRASE_REPEAT_MILK] ?? 0);
-    let wallet = milk > 0
-      ? await awardCurrency(userId, { bitAward: milk })
-      : await walletRepo.get(userId);
-
-    const bonus = await findGoldenPhrase(req, repeatCount);
-    if (bonus) wallet = bonus.wallet;
-
-    res.json({
-      wallet: wallet!,
-      milkAwarded: milk,
-      bonus: bonus ? { kind: "golden", currency: "bitAward", amount: bonus.amount } : null,
-    } satisfies PhraseRepeatResponse);
+    const wallet = await walletRepo.get(req.user._id);
+    if (!wallet) return res.status(404).json({ message: "User not found" });
+    res.json({ wallet, milkAwarded: 0, bonus: null } satisfies PhraseRepeatResponse);
   } catch (error) {
     console.error("Record phrase repeat error:", error);
     res.status(500).json({ message: "Server error" });
   }
-}
-
-// A golden phrase: a segment that is secretly worth GOLDEN_PHRASE_MILK to
-// this student when they repeat it (2x or 3x — a 1x cycle repeated nothing).
-// The segment context is optional so an older client still earns its ordinary
-// milk. Returns { amount, wallet } when one was found now, else null.
-// Every refusal is a silent null: the client must not learn which segments are
-// golden from error messages.
-const MAX_SEGMENT_INDEX = 999;
-
-async function findGoldenPhrase(req: AuthedRequest, repeatCount: number) {
-  const { difficulty, storyId, partNumber, segmentIndex } = req.body;
-  const userId = req.user._id;
-
-  if (repeatCount < 2) return null;
-  if (!difficulties.includes(difficulty) || typeof storyId !== "string" || !storyId) return null;
-  if (!Number.isInteger(partNumber) || partNumber < 1) return null;
-  if (!Number.isInteger(segmentIndex) || segmentIndex < 0 || segmentIndex > MAX_SEGMENT_INDEX) return null;
-
-  // The cheap, pure check first, so most repeats never touch the database.
-  if (!isGoldenSegment(userId, difficulty, storyId, partNumber, segmentIndex)) return null;
-
-  // A real, open part — a locked one must not pay, as completeLevel refuses.
-  if (!(await getStoryMeta(difficulty, storyId))) return null;
-  if (await refuseIfLocked(req, difficulty, storyId, partNumber)) return null;
-
-  return db().transaction(async (tx) => {
-    const foundToday = await progressRepo.goldenPhrasesFoundSince(userId, startOfMoscowDay(), tx);
-    if (foundToday >= GOLDEN_PHRASE_DAILY_CAP) return null;
-
-    const isNew = await progressRepo.recordGoldenPhrase(
-      userId,
-      { difficulty, storyId, partNumber, segmentIndex },
-      tx,
-    );
-    if (!isNew) return null;
-
-    const wallet = await awardCurrency(userId, { bitAward: GOLDEN_PHRASE_MILK }, tx);
-    return { amount: GOLDEN_PHRASE_MILK, wallet };
-  });
 }
 
 // ── GET /progress/wallet ─────────────────────────────────────────────────────

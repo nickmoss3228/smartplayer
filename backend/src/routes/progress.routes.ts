@@ -1,6 +1,6 @@
 // routes/progress.routes.ts
 import { Router } from "express";
-import { buyHouseItem, churn, drinkGlass, eatIceCream, feed, getHouse, saveHouseLayout, stokeFire } from "../controllers/house.controller.js";
+import { buyHouseItem, churn, drinkGlass, eatIceCream, feed, getHouse, saveHouseLayout, setRoomLook, stokeFire } from "../controllers/house.controller.js";
 import { buyWardrobeItem, getPenguin, setPenguinLook } from "../controllers/penguin.controller.js";
 import { authed } from "../helpers/authed.js";
 import { authenticateToken, optionalAuth } from "../middleware/auth.js";
@@ -12,6 +12,8 @@ import {
   vocabBookmarkLimiter,
   quizCompleteLimiter,
   migrateGuestLimiter,
+  listeningLimiter,
+  wordsHeardLimiter,
 } from "../middleware/rateLimit.js";
 import {
   getProgress,
@@ -42,6 +44,15 @@ import {
   setSkinTone,
   setCharacterLook,
 } from "../controllers/progress.controller.js";
+import {
+  completeComicQuiz,
+  getExperience,
+  getPartListening,
+  markLevelsNoteSeen,
+  recordListening,
+  recordRecordingHeard,
+  recordWordsHeard,
+} from "../controllers/experience.controller.js";
 import { getVocabReview, getVocabStages, submitVocabReview } from "../controllers/vocabReview.controller.js";
 import { getGapFill } from "../controllers/gapFill.controller.js";
 
@@ -78,6 +89,14 @@ router.post("/progress/migrate-guest",             authenticateToken, migrateGue
 router.patch("/progress/listening-time",           authenticateToken, authed(syncListeningTime));
 router.get("/progress/wallet",                     authenticateToken, authed(getWallet));
 router.post("/progress/phrase-repeat",             authenticateToken, phraseRepeatLimiter, authed(recordPhraseRepeat));
+// Experience (controllers/experience.controller.ts).
+router.get("/progress/experience",                 authenticateToken, authed(getExperience));
+router.post("/progress/experience/note-seen",      authenticateToken, authed(markLevelsNoteSeen));
+router.get("/progress/listening/:difficulty/:storyId/:partNumber", authenticateToken, authed(getPartListening));
+router.post("/progress/listening",                 authenticateToken, listeningLimiter, authed(recordListening));
+router.post("/progress/listening/words",           authenticateToken, wordsHeardLimiter, authed(recordWordsHeard));
+router.post("/progress/listening/replay",          authenticateToken, quizCompleteLimiter, authed(recordRecordingHeard));
+router.post("/progress/comic-quiz",                authenticateToken, quizCompleteLimiter, authed(completeComicQuiz));
 router.get("/progress/room",                       authenticateToken, authed(getRoom));
 router.get("/progress/room/:userId",               authenticateToken, authed(getPlayerRoom));
 router.post("/progress/room/purchase",             authenticateToken, authed(purchaseItem));
@@ -89,6 +108,7 @@ router.patch("/progress/room/placement",             authenticateToken, authed(u
 router.get("/progress/house",                      authenticateToken, authed(getHouse));
 router.post("/progress/house/items",               authenticateToken, authed(buyHouseItem));
 router.put("/progress/house/layout",               authenticateToken, authed(saveHouseLayout));
+router.put("/progress/house/look",                 authenticateToken, authed(setRoomLook));
 router.post("/progress/house/churn",               authenticateToken, authed(churn));
 router.post("/progress/house/feed",                authenticateToken, authed(feed));
 router.post("/progress/house/ice-cream",           authenticateToken, authed(eatIceCream));

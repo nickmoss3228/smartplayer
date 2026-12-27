@@ -7,7 +7,8 @@ import { after, before, describe, it } from "node:test";
 // The harness MUST be the first project import — see its header.
 import "./harness.js";
 import { DEFAULT_PENGUIN_LOOK, getWardrobeItem } from "../../src/config/wardrobeCatalog.js";
-import { api, fundWallet, registerUser, startServer, stopServer, userRow } from "./harness.js";
+import { DEFAULT_ECONOMY, levelThresholds } from "../../src/api/economyMath.js";
+import { api, fundWallet, registerUser, setUserColumns, startServer, stopServer, userRow } from "./harness.js";
 
 before(startServer);
 after(stopServer);
@@ -26,6 +27,9 @@ async function wallet(u) {
   const { bitAward, cream } = await userRow(u.id);
   return { bitAward, cream };
 }
+
+// Enough XP for level 4, which gives the black colour.
+const LEVEL_4_XP = levelThresholds(DEFAULT_ECONOMY)[3];
 
 const price = (id) => getWardrobeItem(id).price;
 
@@ -49,59 +53,66 @@ describe("first read", () => {
 describe("buying", () => {
   it("a milk item charges only milk and is worn", async () => {
     const u = await richUser();
-    const res = await buy(u, { itemId: "beanie" });
+    const res = await buy(u, { itemId: "beret" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(await wallet(u), { bitAward: 500 - price("beanie"), cream: 50 });
-    assert.equal(res.body.wallet.bitAward, 500 - price("beanie"));
-    assert.deepEqual(res.body.penguin.ownedItemIds, ["beanie"]);
-    assert.equal(res.body.penguin.look.hat, "beanie");
+    assert.deepEqual(await wallet(u), { bitAward: 500 - price("beret"), cream: 50 });
+    assert.equal(res.body.wallet.bitAward, 500 - price("beret"));
+    assert.deepEqual(res.body.penguin.ownedItemIds, ["beret"]);
+    assert.equal(res.body.penguin.look.hat, "beret");
   });
 
   it("a cream item charges only cream and is worn", async () => {
     const u = await richUser();
-    const res = await buy(u, { itemId: "sneakers" });
+    const res = await buy(u, { itemId: "skates" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 - price("sneakers") });
-    assert.deepEqual(res.body.penguin.ownedItemIds, ["sneakers"]);
-    assert.equal(res.body.penguin.look.shoes, "sneakers");
+    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 - price("skates") });
+    assert.deepEqual(res.body.penguin.ownedItemIds, ["skates"]);
+    assert.equal(res.body.penguin.look.shoes, "skates");
   });
 
   it("a rare cream item charges only cream and is worn", async () => {
     const u = await richUser();
-    const res = await buy(u, { itemId: "crown" });
+    const res = await buy(u, { itemId: "viking" });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 - price("crown") });
-    assert.deepEqual(res.body.penguin.ownedItemIds, ["crown"]);
-    assert.equal(res.body.penguin.look.hat, "crown");
+    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 - price("viking") });
+    assert.deepEqual(res.body.penguin.ownedItemIds, ["viking"]);
+    assert.equal(res.body.penguin.look.hat, "viking");
   });
 
-  it("a colour is bought and worn like the rest", async () => {
+  it("a colour is a level gift: not for sale, and worn free once the level is reached", async () => {
     const u = await richUser();
-    const res = await buy(u, { itemId: "pink" });
+    const black = { ...DEFAULT_PENGUIN_LOOK, color: "black" };
+    assert.equal((await wear(u, black)).status, 400, "worn before the level");
+    assert.equal((await buy(u, { itemId: "black" })).status, 409);
+
+    await setUserColumns(u.id, { xp: LEVEL_4_XP });
+    const res = await wear(u, black);
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.penguin.look.color, "pink");
-    assert.equal((await wallet(u)).cream, 50 - price("pink"));
+    assert.equal(res.body.penguin.look.color, "black");
+    assert.ok(res.body.penguin.ownedItemIds.includes("black"));
+    assert.equal((await buy(u, { itemId: "black" })).status, 409);
+    assert.deepEqual(await wallet(u), { bitAward: 500, cream: 50 });
   });
 
   it("wear:false buys without wearing", async () => {
     const u = await richUser();
-    const res = await buy(u, { itemId: "scarf", wear: false });
+    const res = await buy(u, { itemId: "medal", wear: false });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.deepEqual(res.body.penguin.ownedItemIds, ["scarf"]);
+    assert.deepEqual(res.body.penguin.ownedItemIds, ["medal"]);
     assert.equal(res.body.penguin.look.outfit, null);
-    assert.equal((await wallet(u)).bitAward, 500 - price("scarf"));
+    assert.equal((await wallet(u)).bitAward, 500 - price("medal"));
     const again = await get(u);
     assert.equal(again.body.penguin.look.outfit, null);
-    assert.deepEqual(again.body.penguin.ownedItemIds, ["scarf"]);
+    assert.deepEqual(again.body.penguin.ownedItemIds, ["medal"]);
   });
 
   it("buying twice is a 409 and charges once", async () => {
     const u = await richUser();
-    assert.equal((await buy(u, { itemId: "cap" })).status, 200);
-    const second = await buy(u, { itemId: "cap" });
+    assert.equal((await buy(u, { itemId: "beret" })).status, 200);
+    const second = await buy(u, { itemId: "beret" });
     assert.equal(second.status, 409, JSON.stringify(second.body));
-    assert.equal((await wallet(u)).bitAward, 500 - price("cap"));
-    assert.deepEqual((await get(u)).body.penguin.ownedItemIds, ["cap"]);
+    assert.equal((await wallet(u)).bitAward, 500 - price("beret"));
+    assert.deepEqual((await get(u)).body.penguin.ownedItemIds, ["beret"]);
   });
 
   it("an unknown item and the starter colour are a 400", async () => {
@@ -115,9 +126,9 @@ describe("buying", () => {
   });
 
   it("a short balance is a 402 and nothing is charged", async () => {
-    const u = await richUser({ bitAward: price("beanie") - 1, cream: price("crown") - 1 });
+    const u = await richUser({ bitAward: price("beret") - 1, cream: price("viking") - 1 });
     const before = await wallet(u);
-    for (const itemId of ["beanie", "crown"]) {
+    for (const itemId of ["beret", "viking"]) {
       const res = await buy(u, { itemId });
       assert.equal(res.status, 402, `${itemId}: ${JSON.stringify(res.body)}`);
     }
@@ -136,18 +147,19 @@ describe("buying", () => {
 
   it("two purchases at once of the same item charge once", async () => {
     const u = await richUser();
-    const results = await Promise.all([buy(u, { itemId: "tophat" }), buy(u, { itemId: "tophat" })]);
+    const results = await Promise.all([buy(u, { itemId: "viking" }), buy(u, { itemId: "viking" })]);
     const statuses = results.map((r) => r.status).sort();
     assert.deepEqual(statuses, [200, 409], JSON.stringify(results.map((r) => r.body)));
-    assert.equal((await wallet(u)).cream, 50 - price("tophat"));
-    assert.deepEqual((await get(u)).body.penguin.ownedItemIds, ["tophat"]);
+    assert.equal((await wallet(u)).cream, 50 - price("viking"));
+    assert.deepEqual((await get(u)).body.penguin.ownedItemIds, ["viking"]);
   });
 });
 
 describe("wearing", () => {
   async function dressedUser() {
     const u = await richUser();
-    for (const itemId of ["beanie", "rainboots", "scarf", "black"]) {
+    await setUserColumns(u.id, { xp: LEVEL_4_XP }); // black is given
+    for (const itemId of ["beret", "skates", "medal"]) {
       assert.equal((await buy(u, { itemId, wear: false })).status, 200);
     }
     return u;
@@ -155,7 +167,7 @@ describe("wearing", () => {
 
   it("owned things can be worn and the next read returns them", async () => {
     const u = await dressedUser();
-    const look = { color: "black", hat: "beanie", shoes: "rainboots", outfit: "scarf" };
+    const look = { color: "black", hat: "beret", shoes: "skates", outfit: "medal" };
     const res = await wear(u, look);
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.deepEqual(res.body.penguin.look, look);
@@ -171,7 +183,7 @@ describe("wearing", () => {
 
   it("a slot other than colour can be emptied with null", async () => {
     const u = await dressedUser();
-    const full = { color: "black", hat: "beanie", shoes: "rainboots", outfit: "scarf" };
+    const full = { color: "black", hat: "beret", shoes: "skates", outfit: "medal" };
     assert.equal((await wear(u, full)).status, 200);
     const emptied = { color: "black", hat: null, shoes: null, outfit: null };
     const res = await wear(u, emptied);
@@ -181,16 +193,16 @@ describe("wearing", () => {
 
   it("is a 400 and changes nothing for a bad look", async () => {
     const u = await dressedUser();
-    const good = { color: "black", hat: "beanie", shoes: "rainboots", outfit: "scarf" };
+    const good = { color: "black", hat: "beret", shoes: "skates", outfit: "medal" };
     assert.equal((await wear(u, good)).status, 200);
 
     const bad = {
       "an unowned item": { ...good, hat: "crown" },
       "an unowned colour": { ...good, color: "pink" },
       "an unknown id": { ...good, hat: "nope" },
-      "an item of the wrong slot": { ...good, hat: "scarf" },
+      "an item of the wrong slot": { ...good, hat: "medal" },
       "a null colour": { ...good, color: null },
-      "a missing slot": { color: "black", hat: "beanie", shoes: "rainboots" },
+      "a missing slot": { color: "black", hat: "beret", shoes: "skates" },
       "an extra field": { ...good, cape: "cape" },
       "a number": { ...good, hat: 3 },
     };

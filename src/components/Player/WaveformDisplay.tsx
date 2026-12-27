@@ -4,6 +4,15 @@ import { useTranslation } from "react-i18next";
 import { TimeMarkers } from "./Controls/TimeMarkers";
 import { MobileProgressBar } from "./Controls/MobileProgressBar";
 import { TimeMarker } from "../../types";
+import type { FinishedSentence } from "../../modules/experience/usePartListening";
+
+/** What the progress bar shows about the part's sentences (usePartListening). */
+export interface SentenceProgress {
+  best: number[];
+  /** Sentences left out of a listen that has reached the end. */
+  missed: number[];
+  last: FinishedSentence | null;
+}
 
 interface MobilePrevNext {
   onPrev: () => void;
@@ -30,6 +39,8 @@ interface WaveformDisplayProps {
   getAudioTime?: () => number;
   /** Desktop: the phrase being drilled, shaded and counted. null in free play. */
   activeMarkerIndex?: number | null;
+  /** How well each sentence has been listened to; absent where nothing is counted (a preview). */
+  sentences?: SentenceProgress;
 }
 
 export const WaveformDisplay: React.FC<WaveformDisplayProps> = React.memo(
@@ -46,6 +57,7 @@ export const WaveformDisplay: React.FC<WaveformDisplayProps> = React.memo(
     onSeek,
     getAudioTime,
     activeMarkerIndex = null,
+    sentences,
   }) => {
     const { t } = useTranslation();
 
@@ -79,7 +91,7 @@ export const WaveformDisplay: React.FC<WaveformDisplayProps> = React.memo(
               {/* ── Waveform canvas ── (px-2 here must match TimeMarkers' inset) */}
               <div
                 ref={waveformRef}
-                className="w-full overflow-hidden relative group rounded-tile bg-black/15 px-2 py-1"
+                className="w-full overflow-hidden relative isolate group rounded-tile bg-black/15 px-2 py-1"
               >
                 <div
                   id="hover"
@@ -94,6 +106,7 @@ export const WaveformDisplay: React.FC<WaveformDisplayProps> = React.memo(
                     durationSeconds={durationSeconds}
                     onMarkerClick={onMarkerClick}
                     activeIndex={activeMarkerIndex}
+                    sentences={sentences}
                   />
                 )}
               </div>
@@ -142,6 +155,7 @@ export const WaveformDisplay: React.FC<WaveformDisplayProps> = React.memo(
                 currentTime={currentTime}
                 duration={duration}
                 isLoading={isLoading}
+                sentences={sentences}
               />
             )}
 

@@ -5,7 +5,9 @@ import { HandoutLockedError } from "../handout/handoutApi";
 import { Theme } from "../../types/LevelProgress.ts";
 import type { StoryPreview } from "./partPreview";
 import { useTranslation } from "react-i18next";
-import { CREAM_REWARDS, CURRENCIES, QUIZ_PASS_BITAWARD } from "../../config/currencies";
+import { useExperience } from "../../context/ExperienceContext";
+import { scaled } from "../experience/math";
+import { MilkIcon } from "../../components/ui/MilkIcon";
 import { imageCors } from '../../services/preload';
 import { useBackLayer } from '../../hooks/useBackNav';
 
@@ -36,6 +38,7 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
   preview, theme, isOpen, onClose, onStart, startLabel, onDownloadPdf, pdfNote,
 }) => {
   const { t } = useTranslation();  // ← use hook, not standalone t import
+  const { economy } = useExperience();
   const [showDetails, setShowDetails] = useState(false);
   const [pdfState, setPdfState] = useState<PdfState>("idle");
   useBackLayer(isOpen && preview !== null, onClose);
@@ -56,6 +59,7 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
   };
 
   if (!isOpen || !preview) return null;
+  const level = (["easy", "medium", "hard"] as const).find((d) => d === preview.difficulty.toLowerCase()) ?? "easy";
 
   // Every card is built by partPreview.ts and is already in the reader's language.
   const { title, description, tip, difficulty, duration } = preview;
@@ -135,16 +139,15 @@ export const StoryPreviewModal: React.FC<StoryPreviewModalProps> = ({
                 {duration ? `${difficulty} · ${duration}` : difficulty}
               </p>
               <div className="flex items-center gap-3 shrink-0">
-                {[
-                  // milk for each part's quiz, cream for finishing the whole story
-                  { meta: CURRENCIES[0], amount: `+${QUIZ_PASS_BITAWARD}` },
-                  { meta: CURRENCIES[1], amount: `+${CREAM_REWARDS.storyFinished}` },
-                ].map(({ meta, amount }) => (
-                  <div key={meta.key} className="flex items-center gap-1 text-xs">
-                    <meta.icon size={14} className={meta.textClasses} />
-                    <span className={`font-semibold ${meta.textClasses}`}>{amount}</span>
-                  </div>
-                ))}
+                <span className="text-xs font-semibold tabular-nums text-amber-300">
+                  {t("xp.quizPays", { xp: scaled(economy, economy.quizXp.audio, level) })}
+                </span>
+                <span className="flex items-center gap-1 text-xs font-semibold text-amber-300">
+                  <MilkIcon size={14} />+{scaled(economy, economy.listenMilk.first, level)}
+                  <span className="sr-only">
+                    {t("xp.glasses", { count: scaled(economy, economy.listenMilk.first, level) })}
+                  </span>
+                </span>
               </div>
             </div>
             <h2 className="text-2xl font-bold text-white leading-snug">

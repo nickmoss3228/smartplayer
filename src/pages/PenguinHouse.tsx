@@ -26,11 +26,13 @@ import { CHURN_COST, CURRENCIES, ICE_CREAM, ICE_CREAM_META, SHELF_LIFE_DAYS } fr
 import type { StaleSoon } from '../types/Wallet';
 import { useWallet } from '../context/WalletContext';
 import { usePenguin } from '../context/PenguinContext';
-import { churnMilk, drinkMilk, eatIceCream, fetchHouse, type HouseResponse, type HouseState } from '../services/houseServices';
+import { churnMilk, drinkMilk, eatIceCream, fetchHouse, saveHouseLook, type HouseResponse, type HouseState } from '../services/houseServices';
 import { useAuth } from '../context/AuthContext';
 import type { MascotAction, MascotExpression } from '../components/Mascot/mascotClips';
 import RoomScene from '../components/Room/RoomScene';
 import { ARCHICAD_LIVING } from '../components/Room/archicadLiving';
+import RoomLookPicker from '../components/Room/RoomLookPicker';
+import { roomLook, savedRoomLook, saveRoomLook, setRoomLook } from '../components/Room/roomLooks';
 import { usePageTint } from '../hooks/usePageTint';
 import { useViewportLift } from '../hooks/useViewportLift';
 
@@ -154,6 +156,33 @@ const PenguinHouse = () => {
     }
   };
 
+  // The room's colours: the last known ones until the server answers. The scene is
+  // built again when they change, because its materials are made once.
+  const [colours, setColours] = useState(savedRoomLook);
+  setRoomLook(colours);
+  const serverLook = house?.roomLook;
+  useEffect(() => {
+    if (!serverLook) return;
+    const id = roomLook(serverLook).id;
+    setColours(id);
+    saveRoomLook(id);
+  }, [serverLook]);
+  const [lookBusy, setLookBusy] = useState(false);
+  const [lookFailed, setLookFailed] = useState(false);
+  const pickLook = async (id: string) => {
+    if (id === colours) return;
+    setLookBusy(true);
+    setLookFailed(false);
+    try {
+      const res = await saveHouseLook(token(), id);
+      setHouse(res.house);
+    } catch {
+      setLookFailed(true);
+    } finally {
+      setLookBusy(false);
+    }
+  };
+
   const hungry = Boolean(house?.hungry);
   const penguin = useMemo<{ action: MascotAction; expression: MascotExpression; replay: number }>(() => {
     if (cheering) return hungry ? { action: 'cheer', expression: 'surprised', replay: cheer } : { action: 'jump', expression: 'happy', replay: cheer };
@@ -180,7 +209,7 @@ const PenguinHouse = () => {
   return (
     // the whole screen: Layout draws no navbar and no tab bar here, the arrow leads out
     <div className="fixed inset-0 overflow-hidden bg-[#140c08]">
-      <RoomScene penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls controlsClassName="house-controls" living={ARCHICAD_LIVING} />
+      <RoomScene key={colours} penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls controlsClassName="house-controls" living={ARCHICAD_LIVING} />
 
       {/* over the room's top edge: back, title, the balances */}
       <div className="pointer-events-none house-top absolute inset-x-3 z-20 flex items-center gap-2 [&>*]:pointer-events-auto">
@@ -195,6 +224,7 @@ const PenguinHouse = () => {
         <h1 className="m-0 hidden rounded-full bg-white/90 px-4 py-2 text-[16px] font-extrabold leading-tight tracking-[-0.02em] text-ink shadow-sm backdrop-blur sm:block">
           {t('house.card.title')}
         </h1>
+        {house && <RoomLookPicker current={colours} busy={lookBusy} failed={lookFailed} onPick={pickLook} />}
         {house && (
           <div className="ml-auto flex flex-col items-end gap-1.5">
           <button

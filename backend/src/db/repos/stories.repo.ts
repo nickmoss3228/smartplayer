@@ -279,6 +279,28 @@ export async function loadPublishedPartQuiz(
   }));
 }
 
+/** What the experience rules need of one published part: null as loadPublishedPartQuiz. */
+export async function loadPublishedPartShape(
+  difficulty: Difficulty,
+  storyId: string,
+  partNumber: number,
+  tx: Tx = db(),
+): Promise<{ markers: number[]; hasComicQuiz: boolean } | null> {
+  const head = await findPublishedByIdentity(difficulty, storyId, tx);
+  if (!head || head.contentSource !== "db") return null;
+  const [part] = await tx
+    .select({ id: storyPart.id, panelQuiz: storyPart.panelQuiz })
+    .from(storyPart)
+    .where(and(eq(storyPart.storyPk, head.id), eq(storyPart.partNumber, partNumber)));
+  if (!part) return { markers: [], hasComicQuiz: false };
+  const rows = await tx
+    .select({ time: storyPartMarker.time })
+    .from(storyPartMarker)
+    .where(eq(storyPartMarker.partPk, part.id))
+    .orderBy(asc(storyPartMarker.ordinal));
+  return { markers: rows.map((r) => r.time), hasComicQuiz: (part.panelQuiz?.clips.length ?? 0) > 0 };
+}
+
 export async function findByPk(id: string, tx: Tx = db()): Promise<Story | null> {
   const [row] = await tx.select().from(story).where(eq(story.id, id));
   return row ?? null;

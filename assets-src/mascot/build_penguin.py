@@ -60,6 +60,8 @@ def parse_args():
     ap.add_argument("--still", default="", help="render a transparent still of the penguin to this file")
     ap.add_argument("--still-sit", default="", help="and one sitting (the landing's perch), to this file")
     ap.add_argument("--portraits", default="", help="render head portraits for every colour and hat into this folder")
+    ap.add_argument("--level-portraits", default="", help="render the avatar of every level into this folder")
+    ap.add_argument("--item-thumbs", default="", help="render a small picture of every wardrobe piece into this folder")
     return ap.parse_args(argv)
 
 
@@ -1350,6 +1352,10 @@ def main():
         penguin_rig.still(arm, os.path.abspath(args.still_sit), body="sit")
     if args.portraits:
         penguin_wardrobe.portraits(arm, os.path.abspath(args.portraits))
+    if args.item_thumbs:
+        penguin_wardrobe.item_thumbs(arm, os.path.abspath(args.item_thumbs))
+    if args.level_portraits:
+        penguin_wardrobe.level_portraits(arm, os.path.abspath(args.level_portraits))
     if "turnaround" in views:
         turnaround(coll, out, args.scale)
     if "wardrobe" in views:

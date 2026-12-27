@@ -1,22 +1,24 @@
 // components/Penguin/PenguinPortrait.tsx
 //
-// The penguin as a learner's picture: his head (and hat) in the colour he was
-// dressed in, cropped round on a soft background. Replaces the voxel portrait.
+// The penguin as a learner's picture, cropped round on a soft background: the
+// avatar of the learner's level where it is known, the plain penguin elsewhere.
 import React from "react";
 import type { PenguinLook } from "../../config/wardrobeCatalog";
-import { portraitUrl } from "./portraits";
+import { levelPortraitUrl, portraitUrl } from "./portraits";
 
 interface PenguinPortraitProps {
   look?: PenguinLook | null;
+  /** The learner's level: each has an avatar of its own. */
+  level?: number;
   /** Side in px. Without it the size comes from `className`. */
   size?: number;
   alt?: string;
   className?: string;
 }
 
-const PenguinPortrait: React.FC<PenguinPortraitProps> = ({ look, size, alt = "", className = "" }) => (
+const PenguinPortrait: React.FC<PenguinPortraitProps> = ({ look, level, size, alt = "", className = "" }) => (
   <img
-    src={portraitUrl(look)}
+    src={level === undefined ? portraitUrl(look) : levelPortraitUrl(level)}
     alt={alt}
     width={size}
     height={size}

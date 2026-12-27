@@ -1,15 +1,8 @@
 // modules/profile/profileModel.ts
 //
-// The numbers behind the Profile page (/dashboard): XP and the penguin's
-// level, the streak week, today's parts against the daily goal, and the badge
-// shelf. Everything is worked out from data the app already loads (the
-// achievement stats and the per-part progress), so there is no XP column in
-// the database and nothing to keep in sync.
-//
-// XP only ever grows: every source is a lifetime total (minutes listened,
-// answers given, words mastered, different stories heard), so the level can
-// never drop, not even when new stories come out. That is the whole point of
-// replacing the old rank, which was a share of the catalogue.
+// The numbers behind the Profile page (/dashboard) that are worked out from data
+// the app already loads: the streak week, today's parts against the daily goal,
+// and the badge shelf. XP and the level come from ExperienceContext.
 
 import {
   ACHIEVEMENT_CATEGORIES,
@@ -21,73 +14,7 @@ import {
 } from '../../config/achievementsConfig';
 import type { DetailedProgressMap } from '../../types/Dashboard';
 
-/** What one unit of each activity is worth. The XP sheet lists these. */
-export const XP_RULES = {
-  listeningMinute: 1,
-  answer: 2,
-  word: 5,
-  story: 20,
-} as const;
-
-export interface XpStats {
-  listeningSeconds: number;
-  questionsAnswered: number;
-  wordsLearned: number;
-  uniqueStoriesCount: number;
-}
-
-export interface XpBreakdown {
-  total: number;
-  listening: number;
-  answers: number;
-  words: number;
-  stories: number;
-}
-
 const n = (v: number | null | undefined) => (Number.isFinite(v) && (v as number) > 0 ? Math.floor(v as number) : 0);
-
-export function xpFrom(stats: XpStats): XpBreakdown {
-  const listening = Math.floor(n(stats.listeningSeconds) / 60) * XP_RULES.listeningMinute;
-  const answers = n(stats.questionsAnswered) * XP_RULES.answer;
-  const words = n(stats.wordsLearned) * XP_RULES.word;
-  const stories = n(stats.uniqueStoriesCount) * XP_RULES.story;
-  return { total: listening + answers + words + stories, listening, answers, words, stories };
-}
-
-/** XP needed to reach a level: 0, 100, 300, 600, 1000… (each step 100 more). */
-export const levelStart = (level: number): number => 50 * level * (level - 1);
-
-/** Penguin titles by the level they start at, lowest first (profile.titles.<key>). */
-export const LEVEL_TITLES: { from: number; key: string }[] = [
-  { from: 1, key: 'chick' },
-  { from: 3, key: 'listener' },
-  { from: 6, key: 'connoisseur' },
-  { from: 10, key: 'master' },
-  { from: 15, key: 'legend' },
-];
-
-export interface LevelInfo {
-  level: number;
-  titleKey: string;
-  /** XP into this level, and the size of the step to the next one. */
-  into: number;
-  span: number;
-  /** XP still missing for the next level. */
-  toNext: number;
-  /** 0–100 along the bar. */
-  percent: number;
-}
-
-export function levelFor(xp: number): LevelInfo {
-  const total = n(xp);
-  let level = 1;
-  while (levelStart(level + 1) <= total) level++;
-  const start = levelStart(level);
-  const span = levelStart(level + 1) - start;
-  const into = total - start;
-  const titleKey = [...LEVEL_TITLES].reverse().find((t) => level >= t.from)?.key ?? 'chick';
-  return { level, titleKey, into, span, toNext: span - into, percent: Math.round((into / span) * 100) };
-}
 
 // ── Days ────────────────────────────────────────────────────────────────────
 // The streak is counted in Moscow days on the server (helpers/moscowDay), so

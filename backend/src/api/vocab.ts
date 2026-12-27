@@ -5,6 +5,7 @@
 // this folder is and the rules for files in it.
 
 import { z } from "zod";
+import { Reward, VocabRound } from "./economy.js";
 import { RewardBonus, Wallet } from "./wallet.js";
 
 // ── The learned set ─────────────────────────────────────────────────────────
@@ -18,6 +19,7 @@ export type LearnedWordsResponse = z.infer<typeof LearnedWordsResponse>;
 /** POST /api/progress/vocab-complete: the keys of a finished round (1..60, each up to 80 characters). */
 export const VocabCompleteBody = z.object({
   words: z.array(z.string()),
+  round: VocabRound.nullish(),
 });
 export type VocabCompleteBody = z.infer<typeof VocabCompleteBody>;
 
@@ -27,6 +29,8 @@ export const VocabCompleteResponse = z.object({
   /** The balance after the payout; null if the account has none to read. */
   wallet: Wallet.nullable(),
   bonus: RewardBonus.nullable(),
+  /** What the part's word quiz paid; null for a round that was not one. */
+  reward: Reward.nullable().optional(),
 });
 export type VocabCompleteResponse = z.infer<typeof VocabCompleteResponse>;
 

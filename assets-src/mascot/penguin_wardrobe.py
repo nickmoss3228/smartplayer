@@ -1,4 +1,4 @@
-"""The penguin's wardrobe: hats, shoes and clothes (config/wardrobeCatalog.js).
+"""The penguin's wardrobe: hats, shoes and clothes (config/wardrobeCatalog.ts).
 
 Every piece is a rigid object named wear_<id>_<part>, hidden in every render;
 the rig hangs it on a bone (hats on the head, an outfit on the chest, each shoe
@@ -17,9 +17,10 @@ from mathutils import Euler, Matrix, Vector
 M = None  # the build_penguin module, injected by it
 
 # ids of the 3D items, by slot (the colours have no geometry)
-HATS = ("beanie", "cap", "santa", "tophat", "crown", "beret", "party", "viking")
+HATS = ("beanie", "cap", "santa", "tophat", "crown", "beret", "party", "viking",
+        "headphones", "goggles", "graduate", "captain")
 SHOES = ("rainboots", "sneakers", "valenki", "skates")
-OUTFITS = ("scarf", "bowtie", "sweater", "cape", "medal")
+OUTFITS = ("scarf", "bowtie", "sweater", "cape", "medal", "backpack")
 
 _mats = {}
 
@@ -68,13 +69,49 @@ def cone(name, r0, r1, depth, loc, mat, coll, rot=(0, 0, 0), verts=24):
 def ring(name, center, rx, ry, radius, mat, coll, z_of=None, n=32):
     """A closed tube along an ellipse round `center` (a brim, a cuff, a scarf)."""
     pts = []
-    for k in range(n + 1):
+    for k in range(n):
         a = 2 * math.pi * k / n
         p = Vector((center.x + rx * math.cos(a), center.y + ry * math.sin(a), center.z))
         if z_of:
             p.z = z_of(a)
         pts.append(p)
-    return M.tube(name, pts, radius, mat, coll, ring=10, subsurf=1)
+    return loop(name, pts, radius, mat, coll)
+
+
+def loop(name, points, radius, mat, coll, sides=10):
+    """A round tube along a closed path (M.tube caps its ends, which pinched where a ring met itself)."""
+    bm = bmesh.new()
+    n = len(points)
+    rows = []
+    for i, p in enumerate(points):
+        t = (points[(i + 1) % n] - points[i - 1]).normalized()
+        u = t.cross(Vector((0, 0, 1)))
+        if u.length < 1e-3:
+            u = t.cross(Vector((0, 1, 0)))
+        u.normalize()
+        v = t.cross(u).normalized()
+        rows.append([bm.verts.new(p + (u * math.cos(2 * math.pi * k / sides) + v * math.sin(2 * math.pi * k / sides)) * radius)
+                     for k in range(sides)])
+    for i in range(n):
+        r0, r1 = rows[i], rows[(i + 1) % n]
+        for k in range(sides):
+            bm.faces.new((r0[k], r0[(k + 1) % sides], r1[(k + 1) % sides], r1[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return M.mesh_object(name, bm, mat, coll, subsurf=1)
+
+
+def loft(name, sections, mat, coll, n=28):
+    """A closed skin over level circles: (centre, radius) from the bottom up."""
+    bm = bmesh.new()
+    rows = [[bm.verts.new(c + Vector((r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), 0)))
+             for k in range(n)] for c, r in sections]
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(n):
+            bm.faces.new((r0[k], r0[(k + 1) % n], r1[(k + 1) % n], r1[k]))
+    bm.faces.new(list(reversed(rows[0])))
+    bm.faces.new(rows[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return M.mesh_object(name, bm, mat, coll, subsurf=1)
 
 
 def ball(name, r, loc, mat, coll):
@@ -133,13 +170,12 @@ def build_hats(coll, cast):
     out.append(visor)
     out.append(ball("wear_cap_button", 0.045, base + Vector((0, 0, 0.29)), yellow, coll))
 
-    # santa: a red cone leaning back, a fur rim, a pompom at its tip
-    lean = math.radians(28)
-    h = 0.62
-    tip = base + Vector((0, math.sin(lean) * h, math.cos(lean) * h))
-    out.append(cone("wear_santa_cone", 0.42, 0.06, h, base + (tip - base) * 0.5 + Vector((0, 0, 0.02)), red, coll,
-                    rot=(-lean, 0, 0)))
-    out.append(ring("wear_santa_fur", base + Vector((0, 0, 0.02)), 0.46, 0.44, 0.085, white, coll))
+    # santa: a red cone that bends back and to his left, a fur rim, a pompom at its tip
+    bend = [(base + Vector((0.2 * f * f, 0.3 * f * f, 0.62 * f - 0.2 * f ** 3)), 0.46 * (1 - f) ** 0.8 + 0.05)
+            for f in [k / 9 for k in range(10)]]
+    tip = bend[-1][0]
+    out.append(loft("wear_santa_cone", bend, red, coll))
+    out.append(ring("wear_santa_fur", base + Vector((0, 0, 0.02)), 0.47, 0.45, 0.085, white, coll))
     out.append(ball("wear_santa_pom", 0.11, tip + Vector((0, 0.02, 0.02)), white, coll))
 
     # top hat: a tall cylinder, a brim, a band
@@ -188,7 +224,67 @@ def build_hats(coll, cast):
         axis = Vector((side * math.sin(a), 0, math.cos(a)))
         out.append(cone(f"wear_viking_horn_{tag}", 0.085, 0.015, 0.36, root + axis * 0.18, horn, coll,
                         rot=(0, side * a, 0), verts=16))
-    return seat_hat(out, base, cast)
+
+    # graduate: a black skull cap, a square board and a gold tassel over its edge
+    ink = wmat("#23252f", 0.75)
+    out.append(dome("wear_graduate_cap", (0.44, 0.42, 0.25), base, ink, coll))
+    out.append(M.rounded_box("wear_graduate_board", (0.92, 0.92, 0.05), base + Vector((0, 0, 0.27)), ink, coll,
+                             bevel=0.018, rotation=(0, 0, math.radians(45))))
+    out.append(ball("wear_graduate_button", 0.045, base + Vector((0, 0, 0.31)), sun, coll))
+    cord = [base + Vector(v) for v in ((0, 0, 0.31), (-0.2, -0.1, 0.315), (-0.42, -0.2, 0.31), (-0.47, -0.23, 0.2))]
+    out.append(M.tube("wear_graduate_cord", cord, 0.018, sun, coll, ring=8, subsurf=1))
+    out.append(cone("wear_graduate_tassel", 0.055, 0.025, 0.17, cord[-1] + Vector((0, 0, -0.08)), sun, coll, verts=16))
+
+    # captain: a white top wider than its black band, a shiny peak and a gold badge
+    snow, navy = wmat("#f6f8fb"), wmat("#1f2b4d", 0.6)
+    out.append(loft("wear_captain_band", [(base + Vector((0, 0, z)), r) for z, r in ((0, 0.45), (0.05, 0.455), (0.15, 0.455))],
+                    navy, coll))
+    out.append(M.ellipsoid("wear_captain_top", (0.56, 0.54, 0.13), snow, coll, base + Vector((0, 0.02, 0.24)),
+                           rotation=(math.radians(-7), 0, 0), cuts=8))
+    out.append(M.ellipsoid("wear_captain_peak", (0.34, 0.27, 0.035), navy, coll, base + Vector((0, -0.46, 0.01)),
+                           rotation=(math.radians(14), 0, 0), cuts=6))
+    out.append(ring("wear_captain_cord", base + Vector((0, 0, 0.05)), 0.463, 0.463, 0.02, gold, coll))
+    out.append(cone("wear_captain_badge", 0.085, 0.085, 0.035, base + Vector((0, -0.47, 0.17)), gold, coll,
+                    rot=(math.radians(78), 0, 0), verts=24))
+    seat_hat(out, base, cast)
+    return out + build_headphones(coll, cast) + build_goggles(coll)
+
+
+def build_headphones(coll, cast):
+    """Big soft headphones over his ears, the band standing over his eyes."""
+    coral, cream = wmat("#ef5b4c", 0.6), wmat("#fbf3e6", 0.8)
+    out = []
+    z, y = M.zt(M.PHONES_T), 0.09
+    a = 0.0
+    for side in (1, -1):
+        tag = "L" if side > 0 else "R"
+        hit, _n = cast((side * 5.0, y, z), (-side, 0, 0))
+        c = hit + Vector((side * 0.085, 0, 0))
+        a = abs(c.x) + 0.02
+        out.append(M.ellipsoid(f"wear_headphones_pad_{tag}", (0.1, 0.24, 0.24), cream, coll, c, cuts=8))
+        out.append(M.ellipsoid(f"wear_headphones_cup_{tag}", (0.1, 0.205, 0.205), coral, coll, c + Vector((side * 0.075, 0, 0)), cuts=8))
+    top = M.EYE_Z + M.EYE_R[2] + 0.13
+    arc = [Vector((a * math.cos(th), y, z + (top - z) * math.sin(th))) for th in [math.pi * k / 20 for k in range(21)]]
+    out.append(M.tube("wear_headphones_band", arc, 0.06, coral, coll))
+    return out
+
+
+def build_goggles(coll):
+    """Swimming goggles round his eyes, on a strap that passes behind them."""
+    rim, strap = wmat("#ff8a1f", 0.45), wmat("#23252f", 0.7)
+    out = []
+    y = M.EYE_Y - 0.075
+    for side in (1, -1):
+        tag = "L" if side > 0 else "R"
+        c = Vector((side * M.EYE_X, y, M.EYE_Z))
+        pts = [c + Vector((0.196 * math.cos(2 * math.pi * k / 32), 0, 0.262 * math.sin(2 * math.pi * k / 32)))
+               for k in range(32)]
+        out.append(loop(f"wear_goggles_rim_{tag}", pts, 0.042, rim, coll))
+    # squarer than an ellipse, so it clears the backs of the eyes
+    arc = [Vector((math.copysign(0.46 * abs(math.cos(th)) ** 0.45, math.cos(th)), y + 0.02 + 0.25 * math.sin(th) ** 0.45, M.EYE_Z))
+           for th in [math.pi * k / 24 for k in range(25)]]
+    out.append(M.tube("wear_goggles_strap", arc, 0.045, strap, coll))
+    return out
 
 
 # ── shoes: built round each foot, in the foot's own frame ─────────────────
@@ -402,50 +498,47 @@ def neck_ring_z(t):
 
 def build_outfits(coll, cast):
     out = []
-    t_neck = 0.655
+    t_neck = 0.69
     # scarf: a thick red ring round the neck and a tail hanging down the front-right
     red, stripe = wmat("#d9433f"), wmat("#f6f2ec")
-    pts = shell_rows(t_neck, t_neck, 0.05, rows=1, n=36)[0]
-    out.append(M.tube("wear_scarf_ring", pts, 0.075, red, coll, ring=10, subsurf=1))
+    # two turns, the lower one wider
+    out.append(neck_loop("wear_scarf_ring", t_neck, 0.045, 0.085, red, coll))
+    out.append(neck_loop("wear_scarf_under", t_neck - 0.05, 0.045, 0.075, red, coll))
     front, _n = cast((0.16, -5.0, M.zt(t_neck - 0.01)), (0, 1, 0))
-    tail = [front + Vector((0, -0.07, 0)), front + Vector((0.04, -0.13, -0.18)), front + Vector((0.07, -0.15, -0.38))]
-    out.append(M.tube("wear_scarf_tail", tail, 0.065, red, coll, ring=10, subsurf=1))
-    out.append(M.rounded_box("wear_scarf_band", (0.13, 0.03, 0.04), tail[-1] + Vector((0, -0.01, 0.06)), stripe, coll,
+    tail = [front + Vector((0, -0.08, 0)), front + Vector((0.03, -0.16, -0.18)), front + Vector((0.06, -0.21, -0.4))]
+    out.append(M.tube("wear_scarf_tail", tail, 0.085, red, coll, ring=10, subsurf=1))
+    out.append(M.rounded_box("wear_scarf_band", (0.18, 0.175, 0.05), tail[-1] + Vector((-0.01, 0.01, 0.07)), stripe, coll,
                              bevel=0.012))
 
     # bow tie: two wings and a knot under the beak
     bow, knot = wmat("#e0457b"), wmat("#b8335f")
-    c, _n = cast((0.0, -5.0, M.zt(0.6)), (0, 1, 0))
-    c = c + Vector((0, -0.04, 0))
+    c, _n = cast((0.0, -5.0, M.zt(0.7)), (0, 1, 0))
+    c = c + Vector((0, -0.06, 0))
     for side in (1, -1):
         tag = "L" if side > 0 else "R"
         # each wing a flattened egg, tilted up and out from the knot
-        out.append(M.ellipsoid(f"wear_bowtie_wing_{tag}", (0.105, 0.035, 0.07), bow, coll,
-                               c + Vector((side * 0.1, 0.0, 0.0)), rotation=(0, side * math.radians(-12), 0), cuts=6))
-    out.append(ball("wear_bowtie_knot", 0.055, c + Vector((0, -0.01, 0)), knot, coll))
+        out.append(M.ellipsoid(f"wear_bowtie_wing_{tag}", (0.165, 0.055, 0.115), bow, coll,
+                               c + Vector((side * 0.155, 0.01, 0.0)), rotation=(0, side * math.radians(-14), 0), cuts=6))
+    out.append(ball("wear_bowtie_knot", 0.075, c + Vector((0, -0.01, 0)), knot, coll))
 
     # sweater: a knitted shell over the chest and belly, cuffs top and bottom
     green, cuff = wmat("#4c9a6a", 0.95), wmat("#f6f2ec", 0.95)
-    t_lo, t_hi = 0.15, 0.62
+    t_lo, t_hi = 0.15, 0.67
     out.append(grid_mesh("wear_sweater_body", shell_rows(t_lo, t_hi, 0.03, rows=12, n=40), green, coll, closed=True))
-    out.append(M.tube("wear_sweater_collar", shell_rows(t_hi, t_hi, 0.05, rows=1, n=36)[0], 0.045, cuff, coll,
-                      ring=8, subsurf=1))
-    out.append(M.tube("wear_sweater_hem", shell_rows(t_lo, t_lo, 0.05, rows=1, n=36)[0], 0.045, cuff, coll,
-                      ring=8, subsurf=1))
+    out.append(neck_loop("wear_sweater_collar", t_hi, 0.05, 0.05, cuff, coll))
+    out.append(neck_loop("wear_sweater_hem", t_lo, 0.05, 0.045, cuff, coll))
 
     # cape: hangs from the shoulders down his back, wider at the hem
     cape, clasp = wmat("#c0392b"), wmat("#f2b630", 0.45)
     back = shell_rows(0.18, t_neck, 0.05, rows=12, n=24, a0=math.radians(20), a1=math.radians(160), flare=0.14)
     out.append(grid_mesh("wear_cape_cloth", back[::-1], cape, coll, closed=False, thickness=0.025))
-    out.append(M.tube("wear_cape_collar", shell_rows(t_neck, t_neck, 0.06, rows=1, n=36)[0], 0.04, cape, coll,
-                      ring=8, subsurf=1))
+    out.append(neck_loop("wear_cape_collar", t_neck, 0.05, 0.055, cape, coll))
     cfront, _n = cast((0.0, -5.0, M.zt(t_neck)), (0, 1, 0))
-    out.append(ball("wear_cape_clasp", 0.05, cfront + Vector((0, -0.07, 0)), clasp, coll))
+    out.append(ball("wear_cape_clasp", 0.075, cfront + Vector((0, -0.1, 0)), clasp, coll))
 
     # medal: a ribbon round the neck, two straps down the chest to a gold disc
     ribbon, gold, gold_dk = wmat("#3f7fd0"), wmat("#f2b630", 0.45), wmat("#d99a1e", 0.45)
-    out.append(M.tube("wear_medal_ribbon", shell_rows(t_neck - 0.015, t_neck - 0.015, 0.015, rows=1, n=36)[0], 0.026, ribbon, coll,
-                      ring=8, subsurf=1))
+    out.append(neck_loop("wear_medal_ribbon", t_neck - 0.015, 0.015, 0.03, ribbon, coll))
     mc, _n = cast((0.0, -5.0, M.zt(0.5)), (0, 1, 0))
     disc = mc + Vector((0, -0.06, 0))
     for side in (1, -1):
@@ -456,6 +549,43 @@ def build_outfits(coll, cast):
     out.append(cone("wear_medal_disc", 0.12, 0.12, 0.035, disc, gold, coll, rot=(math.radians(90), 0, 0), verts=32))
     out.append(cone("wear_medal_boss", 0.07, 0.07, 0.02, disc + Vector((0, -0.022, 0)), gold_dk, coll,
                     rot=(math.radians(90), 0, 0), verts=24))
+    return out + build_backpack(coll, cast)
+
+
+def neck_loop(name, t, offset, radius, mat, coll):
+    """A tube round the body at height t, `offset` clear of it."""
+    return loop(name, shell_rows(t, t, offset, rows=1, n=36)[0][:-1], radius, mat, coll)
+
+
+def build_backpack(coll, cast):
+    """An explorer's pack on his back, a strap round the root of each flipper, a rolled mat on top."""
+    orange, dark, sand = wmat("#e8792b", 0.85), wmat("#8a4a1e", 0.85), wmat("#f0dfb8", 0.9)
+    out = []
+    back, _n = cast((0.0, 5.0, M.zt(0.47)), (0, -1, 0))
+    c = back + Vector((0, 0.1, 0.0))
+    out.append(M.rounded_box("wear_backpack_bag", (0.7, 0.34, 0.74), c, orange, coll, bevel=0.1))
+    out.append(M.rounded_box("wear_backpack_pocket", (0.46, 0.14, 0.32), c + Vector((0, 0.2, -0.15)), orange, coll, bevel=0.055))
+    out.append(M.rounded_box("wear_backpack_flap", (0.74, 0.38, 0.17), c + Vector((0, 0.01, 0.3)), dark, coll, bevel=0.07))
+    out.append(M.rounded_box("wear_backpack_buckle", (0.1, 0.05, 0.12), c + Vector((0, 0.2, 0.2)), sand, coll, bevel=0.018))
+    out.append(cone("wear_backpack_roll", 0.12, 0.12, 0.86, c + Vector((0, 0.0, 0.48)), sand, coll, rot=(0, math.radians(90), 0)))
+    for side in (1, -1):
+        tag = "L" if side > 0 else "R"
+        path = []
+        # (degrees round from his side towards his back, height): over the flipper, down his chest, back under it
+        for deg, t in ((58, 0.64), (35, 0.7), (0, 0.715), (-30, 0.69), (-46, 0.6), (-48, 0.48), (-34, 0.36),
+                       (0, 0.29), (35, 0.28), (58, 0.3)):
+            a = math.radians(deg)
+            p = shell_rows(t, t, 0.03, rows=1, n=1, a0=a, a1=a)[0][0]
+            path.append(Vector((side * p.x, p.y, p.z)))
+        smooth = []
+        for i in range(len(path) - 1):
+            p0, p1, p2, p3 = path[max(i - 1, 0)], path[i], path[i + 1], path[min(i + 2, len(path) - 1)]
+            for k in range(4):
+                u = k / 4
+                smooth.append(0.5 * ((2 * p1) + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u ** 2
+                                     + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3))
+        smooth.append(path[-1])
+        out.append(M.tube(f"wear_backpack_strap_{tag}", smooth, 0.045, dark, coll, ring=8, subsurf=1))
     return out
 
 
@@ -470,11 +600,11 @@ def build_wardrobe(coll, cast, info):
 #    small pictures (navbar, profile, players), so they need no 3D ────────────
 
 def catalog_colors():
-    """(id, hex) of every colour in backend/src/config/wardrobeCatalog.js, the one source of truth."""
+    """(id, hex) of every colour in backend/src/config/wardrobeCatalog.ts, the one source of truth."""
     import os
     import re
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "backend", "src", "config",
-                        "wardrobeCatalog.js")
+                        "wardrobeCatalog.ts")
     text = open(path, encoding="utf-8").read()
     return re.findall(r'\{ id: "([a-z]+)", slot: "color", hex: "(#[0-9a-f]{6})"', text)
 
@@ -535,3 +665,74 @@ def portraits(arm, out_dir, size=256):
             ob.hide_render = True
         elif ob.name.startswith("Hair_"):
             ob.hide_render = False
+
+
+# ── the avatar of each level (backend api/economyMath.ts, levels[].unlocks) ─────
+
+LEVEL_LOOKS = (
+    ("blue",), ("blue", "scarf"), ("blue", "beanie"), ("blue", "headphones"), ("black", "scarf"), ("blue", "goggles"),
+    ("pink", "bowtie"), ("blue", "graduate"), ("blue", "cap", "medal"), ("blue", "captain"), ("blue", "beanie", "backpack"),
+    ("white", "tophat", "bowtie"), ("blue", "crown", "cape"),
+)
+
+
+def level_portraits(arm, out_dir, size=256):
+    """level_<n>.webp for the newcomer (0) and every level: head and chest, on a clear ground."""
+    import os
+    import bpy
+    rig = M.penguin_rig
+    os.makedirs(out_dir, exist_ok=True)
+    scene = bpy.context.scene
+    rig.pose_at(arm, bpy.data.actions["face_smiling"], 0)
+    cam = rig.camera("LevelCam", (-1.5, -6.4, 2.5), (0, -0.05, 1.84), 50)
+    cam.data.sensor_fit = "VERTICAL"
+    cam.data.angle = math.radians(17.5)
+    floor = bpy.data.objects.get("Floor")
+    if floor:
+        floor.hide_render = True
+    scene.render.film_transparent = True
+    fmt = scene.render.image_settings
+    fmt.file_format, fmt.color_mode, fmt.quality = "WEBP", "RGBA", 88
+    colors = dict(catalog_colors())
+    for n, (color, *items) in enumerate(LEVEL_LOOKS):
+        set_body_color(colors[color])
+        M.show_look(items)
+        hat = any(i in HATS for i in items)
+        for ob in bpy.data.objects:
+            if ob.name.startswith("Hair_"):
+                ob.hide_render = hat
+        M.render(os.path.join(out_dir, f"level_{n}.webp"), (size, size), 1.0)
+
+
+# ── a small picture of each piece, for the wardrobe's tiles ───────────────────
+
+def item_thumbs(arm, out_dir, size=144):
+    """<id>.webp for every hat, pair of shoes and outfit, on him, framed on the piece."""
+    import os
+    import bpy
+    rig = M.penguin_rig
+    os.makedirs(out_dir, exist_ok=True)
+    scene = bpy.context.scene
+    rig.pose_at(arm, bpy.data.actions["face_neutral"], 0)
+    floor = bpy.data.objects.get("Floor")
+    if floor:
+        floor.hide_render = True
+    scene.render.film_transparent = True
+    fmt = scene.render.image_settings
+    fmt.file_format, fmt.color_mode, fmt.quality = "WEBP", "RGBA", 84
+    views = {
+        HATS: ((-1.5, -6.4, 2.6), (0, -0.05, 2.15), 13.5),
+        OUTFITS: ((-1.9, -6.4, 1.7), (0, -0.05, 1.12), 17.0),
+        SHOES: ((-2.2, -6.0, 1.9), (0, -0.25, 0.16), 14.0),
+    }
+    for items, (eye, target, angle) in views.items():
+        for item in items:
+            spot = (-2.6, 6.0, 1.9) if item in ("cape", "backpack") else eye   # worn on the back
+            cam = rig.camera("ThumbCam", spot, target, 50)
+            cam.data.sensor_fit = "VERTICAL"
+            cam.data.angle = math.radians(angle)
+            M.show_look((item,))
+            for ob in bpy.data.objects:
+                if ob.name.startswith("Hair_"):
+                    ob.hide_render = item in HATS
+            M.render(os.path.join(out_dir, f"{item}.webp"), (size, size), 1.0)

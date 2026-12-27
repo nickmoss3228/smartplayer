@@ -10,7 +10,13 @@ import { readLastLevel } from "./services/lastLevel";
 import { pausePreload } from "./services/preload";
 import { warmUp } from "./services/warmup";
 import { forwardedState } from "./auth/returnTo";
+import Celebrations from "./components/Experience/Celebrations";
+import RewardToast from "./components/Experience/RewardToast";
+import PenguinVisits from "./components/Experience/PenguinVisits";
 import { WELCOME_PATH, shouldRedirectToOnboarding } from "./modules/onboarding/gate";
+
+/** Where the penguin may drop by with a kind word: calm pages he does not already stand on. */
+const VISIT_PAGES = ["/levels", "/kopilka"];
 
 /** Long enough for the page's own requests to go first. */
 const WARM_UP_AFTER_MS = 1200;
@@ -90,11 +96,22 @@ export function Layout({ children }: { children: ReactNode }) {
   const showTabBar =
     HUB_ENABLED && !!user && !isPlayerRoute && !isAuthRoute && !isHouseRoute && !location.pathname.startsWith("/admin");
 
+  // XP windows belong to someone learning: not the landing, the sign-in screens
+  // or the admin panel.
+  const showExperience = !isAuthRoute && location.pathname !== "/" && !location.pathname.startsWith("/admin");
+
   return (
     <>
       {!isPlayerRoute && !isAuthRoute && !isHouseRoute && <Navbar desktopOnly={noPhoneBar && !location.pathname.startsWith("/admin")} />}
       {children}
       {showTabBar && <TabBar />}
+      {showExperience && (
+        <>
+          <RewardToast />
+          <Celebrations onPlayer={onPlayer} />
+        </>
+      )}
+      {VISIT_PAGES.includes(location.pathname) && !!user && <PenguinVisits place="page" />}
     </>
   );
 }

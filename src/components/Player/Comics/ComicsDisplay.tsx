@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IoExpandOutline } from "react-icons/io5";
 import { ComicsModal } from "./ComicsModal";
@@ -10,7 +10,7 @@ interface ComicsDisplayProps {
   storyIndex?: number;
   difficulty?: string;
   title?: string;
-  /** card: the phone's preview, from the top of the page. banner: the desktop column's wide crop. */
+  /** card: the phone's frame. banner: the desktop column's, left out when there is no page. */
   variant?: "card" | "banner";
   /**
    * The page to show, already resolved by modules/story/resolveStory.ts.
@@ -30,6 +30,26 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
   variant = "card",
 }) => {
   const [open, setOpen] = useState(false);
+  // More of the page below the frame's edge: a shade there says so.
+  const frameRef = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  // Our own thin mark of the place in the page: the browser's bar covered a strip of the drawing.
+  const thumbRef = useRef<HTMLSpanElement>(null);
+  const look = useCallback(() => {
+    const el = frameRef.current;
+    if (!el) return;
+    setMore(el.scrollHeight - el.scrollTop - el.clientHeight > 8);
+    const thumb = thumbRef.current;
+    if (!thumb) return;
+    const share = el.scrollHeight > 0 ? el.clientHeight / el.scrollHeight : 1;
+    thumb.style.display = share < 0.98 ? "block" : "none";
+    thumb.style.height = `${share * 100}%`;
+    thumb.style.transform = `translateY(${el.clientHeight > 0 ? (el.scrollTop / el.clientHeight) * 100 : 0}%)`;
+  }, []);
+  useEffect(() => {
+    // Another part's page starts from its top.
+    frameRef.current?.scrollTo({ top: 0 });
+  }, [src]);
   const { t } = useTranslation();
 
   const handleOpen = useCallback(() => setOpen(true), []);
@@ -53,61 +73,45 @@ export const ComicsDisplay: React.FC<ComicsDisplayProps> = ({
     );
   }
 
-  // ── BANNER variant (desktop player column) ────────────────────
-  // The top of the page, as wide as the column and as tall as the column can
-  // spare; the whole page opens in ComicsModal.
-  if (variant === "banner") {
-    return (
-      <>
-        <button
-          onClick={handleOpen}
-          aria-label={t("player.wholeComic")}
-          className="group relative block h-full w-full cursor-pointer overflow-hidden rounded-[24px] bg-white/10
-            focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+  // The page is as wide as its frame and scrolls inside it, so the whole comic
+  // can be read here; the button opens it full screen, where it zooms.
+  return (
+    <>
+      <div className="relative h-full w-full overflow-hidden rounded-[24px] border border-white/15 bg-white/10">
+        <div
+          ref={frameRef}
+          onScroll={look}
+          tabIndex={0}
+          role="group"
+          aria-label={title ? `${t("player.aria.comic")}: ${title}` : t("player.aria.comic")}
+          className="h-full w-full overflow-y-auto overscroll-y-contain [scrollbar-width:none] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-signal"
         >
           <img
             crossOrigin={imageCors(src)}
             src={src}
             alt={title ?? ""}
             draggable={false}
-            className="h-full w-full select-none object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+            onLoad={look}
+            className="block h-auto min-h-full w-full select-none object-cover object-top"
           />
-          <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1.5 rounded-[3px] bg-black/70 px-3 py-1.5 text-[12.5px] font-semibold text-white">
-            <IoExpandOutline size={15} aria-hidden="true" />
-            {t("player.wholeComic")}
-          </span>
-        </button>
-
-        {open && <ComicsModal src={src} title={title} onClose={handleClose} />}
-      </>
-    );
-  }
-
-  // ── CARD variant (original) ────────────────────────────────────
-  return (
-    <>
-      <button
-        onClick={handleOpen}
-        aria-label={t("player.aria.openComic")}
-        className="
-        h-full w-full rounded-[24px] overflow-hidden
-        bg-white/10 border border-white/15 cursor-pointer group relative block
-        focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60
-      "
-      >
-        <img
-          crossOrigin={imageCors(src)}
-          src={src}
-          alt={title ?? "Comics preview"}
-          draggable={false}
-          className="
-          w-full h-full object-cover object-top
-          group-hover:scale-[1.03]
-          transition-transform duration-500 ease-out
-        "
+        </div>
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent transition-opacity duration-300 ${more ? "opacity-100" : "opacity-0"}`}
         />
-        {/* rest unchanged */}
-      </button>
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-5 right-1.5 top-5 w-1">
+          <span ref={thumbRef} className="hidden w-full rounded-full bg-white/85 shadow-[0_0_3px_rgba(0,0,0,0.6)]" />
+        </span>
+        <button
+          type="button"
+          onClick={handleOpen}
+          aria-label={t("player.wholeComic")}
+          className="absolute bottom-2 right-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-[3px] bg-black/75 px-3 text-[13px] font-semibold text-white transition-colors hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+        >
+          <IoExpandOutline size={17} aria-hidden="true" />
+          {variant === "banner" && t("player.wholeComic")}
+        </button>
+      </div>
       {open && <ComicsModal src={src} title={title} onClose={handleClose} />}
     </>
   );

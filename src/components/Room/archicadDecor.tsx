@@ -2,6 +2,7 @@ import { useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { DOOR_ALONG, HOUSE_ROOM, HOUSE_SCALE, onLeftWall, onRightWall, placePoint, placeScale, placeTurn, SPLAY, CEILING_Y } from "./houseLayout";
+import { currentRoomLook } from "./roomLooks";
 import { surfaceMaterial } from "./surfaceMaterials";
 import { getHour } from "./roomTime";
 import { blurCanvas } from "./canvasBlur";
@@ -527,12 +528,16 @@ export function Curtains({ x0, x1, crown }: { x0: number; x1: number; crown: num
     [leftOuter, rightOuter, top, z],
   );
   const mats = useMemo(
-    () => ({
-      cloth: new THREE.MeshLambertMaterial({ color: CURTAIN.color, side: THREE.FrontSide }),
-      lining: new THREE.MeshLambertMaterial({ color: CURTAIN.lining, side: THREE.BackSide }),
-      rod: new THREE.MeshLambertMaterial({ color: CURTAIN.rod }),
-      brass: new THREE.MeshLambertMaterial({ color: CURTAIN.brass }),
-    }),
+    () => {
+      const cloth = currentRoomLook().paint?.curtain;
+      const lining = cloth ? new THREE.Color(cloth).multiplyScalar(0.72) : CURTAIN.lining;
+      return {
+        cloth: new THREE.MeshLambertMaterial({ color: cloth ?? CURTAIN.color, side: THREE.FrontSide }),
+        lining: new THREE.MeshLambertMaterial({ color: lining, side: THREE.BackSide }),
+        rod: new THREE.MeshLambertMaterial({ color: CURTAIN.rod }),
+        brass: new THREE.MeshLambertMaterial({ color: CURTAIN.brass }),
+      };
+    },
     [],
   );
   // a short rod over each panel, not one across the arch's glass

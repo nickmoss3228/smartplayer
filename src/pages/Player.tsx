@@ -8,7 +8,6 @@ import React, {
 import { Link, useNavigate, useSearchParams, useParams, useLocation } from "react-router-dom";
 import { TRY_IT_PATH, TRY_IT_STATE } from "../components/IcebergLanding/tryIt";
 import { useAuth } from "../context/AuthContext";
-import { useWallet } from "../context/WalletContext";
 import WaveformPlayer from "../components/Player/WaveformPlayer";
 import Quiz from "../components/Quiz/Quiz";
 import { Difficulty, QuizResults, WaveSurferInstance } from "../types/Player";
@@ -65,6 +64,18 @@ import GuideButton from "../components/PenguinGuide/GuideButton";
 import PlayerGuide from "../components/PenguinGuide/PlayerGuide";
 import RunningTitle from "../components/Player/RunningTitle";
 import { usePageTint } from "../hooks/usePageTint";
+import { useStore } from "react-redux";
+import type { RootState } from "../store/store";
+import type { PlayerXp } from "../types";
+import { useExperience, useExperienceActions } from "../context/ExperienceContext";
+import { usePartListening, type FinishedListen } from "../modules/experience/usePartListening";
+import { guestQuiz } from "../modules/experience/guestExperience";
+import { scaled, type QuizKind } from "../modules/experience/math";
+import { completeComicQuiz } from "../services/experienceServices";
+import FinishWindow from "../components/Experience/FinishWindow";
+import MissedWindow from "../components/Experience/MissedWindow";
+import RecordPromo from "../components/Experience/RecordPromo";
+import PenguinVisits from "../components/Experience/PenguinVisits";
 
 // Whether a track's «Практика» button (the quiz and the practice games) stays
 // unlocked persists across visits (not just the current session) once the
@@ -108,7 +119,9 @@ const PLACEHOLDER_TRACK: AudioTrack = { id: "", title: "", audio: "", subtitles:
 const Player = React.memo(() => {
   const { user, loading: authLoading } = useAuth();
   const { owns, entitlementsLoading } = useEntitlements();
-  const { setWalletDirect, announceBonus } = useWallet();
+  const { economy } = useExperience();
+  const { applyReward, holdCelebrations } = useExperienceActions();
+  const store = useStore<RootState>();
   const [searchParams] = useSearchParams();
   const { t, i18n } = useTranslation();
   const locale = useAppLocale();
@@ -194,7 +207,7 @@ const Player = React.memo(() => {
   // hex, because Tailwind's own is outside sRGB and blends differently in the two places.
   const themes: Record<Difficulty, { background: string; top: string }> = {
     easy: { background: "from-green-500 via-emerald-500 to-teal-500", top: "#00c950" },
-    medium: { background: "from-yellow-300 via-orange-400 to-red-500", top: "#ffdf20" },
+    medium: { background: "from-[#f08c00] via-orange-500 to-red-500", top: "#f08c00" },
     hard: { background: "from-red-500 via-purple-500 to-pink-500", top: "#fb2c36" },
   };
 
@@ -451,13 +464,106 @@ const Player = React.memo(() => {
     [],
   );
 
-  // called by WaveformPlayer when the track ends
-  const handleAudioComplete = useCallback(() => {
+  // ── Experience ──────────────────────────────────────────────────────────
+  // What has been heard of this part, and the windows its end opens: the
+  // finish window once every sentence was heard, or the one naming the
+  // sentences still missing.
+  const [finish, setFinish] = useState<FinishedListen | null>(null);
+  const [missed, setMissed] = useState<number[] | null>(null);
+  /** The missing sentences stay marked on the bar until they are heard. */
+  const [missedMarks, setMissedMarks] = useState<number[]>([]);
+  const [playerOrder, setPlayerOrder] = useState<PlayerXp["order"]>(null);
+  const finishedAt = useRef(0);
+  useEffect(() => {
+    setFinish(null);
+    setMissed(null);
+    setMissedMarks([]);
+  }, [level, difficulty, storySlug]);
+
+  const markerStarts = useMemo(() => (audioTrack.timeMarkers ?? []).map((m) => m.time), [audioTrack]);
+  // A part the server would not pay for (locked, or a timed preview) counts nothing.
+  const xpOn = partPlays && !authLoading && !entitlementsLoading && previewSeconds === null;
+
+  const unlockPractice = useCallback(() => {
     setHasListenedFully(true);
     markListenedFullyStored(difficulty, storySlug, level);
-    // The moment a part ends is when to offer what comes next.
-    setShowPractice(true);
   }, [difficulty, storySlug, level]);
+
+  const handleListenFinished = useCallback(
+    (finished: FinishedListen) => {
+      finishedAt.current = Date.now();
+      // «Подряд» plays on past the last sentence that was missing.
+      (wavesurferRef.current as unknown as { pause?: () => void } | null)?.pause?.();
+      unlockPractice();
+      setMissed(null);
+      setMissedMarks([]);
+      setFinish(finished);
+    },
+    [unlockPractice],
+  );
+
+  const part = usePartListening({
+    enabled: xpOn,
+    signedIn: Boolean(user),
+    difficulty,
+    storyId: String(resolvedStorySlug),
+    partNumber: level,
+    markers: markerStarts,
+    onListenFinished: handleListenFinished,
+  });
+  const { sentenceDone, completesListen, missing, settled, recordingHeard, listening, best, last: lastSentence, reload: reloadListening } = part;
+
+  useEffect(() => {
+    if (lastSentence) setMissedMarks((list) => (list.length > 0 ? list.filter((i) => i !== lastSentence.index) : list));
+  }, [lastSentence]);
+
+  // called by WaveformPlayer when the track ends
+  const handleAudioComplete = useCallback(async () => {
+    unlockPractice();
+    if (!xpOn) {
+      setShowPractice(true);
+      return;
+    }
+    const left = missing();
+    if (left.length > 0) {
+      setMissed(left);
+      setMissedMarks(left);
+      return;
+    }
+    // The finish window opens with the server's answer. If that does not come,
+    // the end of the part still leads somewhere.
+    await Promise.race([settled(), new Promise((resolve) => window.setTimeout(resolve, 5000))]);
+    if (Date.now() - finishedAt.current > 8000) setShowPractice(true);
+  }, [unlockPractice, xpOn, missing, settled]);
+
+  const giveOrder = useCallback((order: { kind: "restart" } | { kind: "only"; sentences: number[] }) => {
+    setFinish(null);
+    setMissed(null);
+    setShowPractice(false);
+    setPlayerOrder((prev) => ({ ...order, id: (prev?.id ?? 0) + 1 }));
+  }, []);
+
+  const playerXp = useMemo<PlayerXp | undefined>(
+    () =>
+      xpOn
+        ? {
+            sentences: { best, missed: missedMarks, last: lastSentence },
+            onSentence: sentenceDone,
+            endsListen: completesListen,
+            order: playerOrder,
+          }
+        : undefined,
+    [xpOn, best, missedMarks, lastSentence, sentenceDone, completesListen, playerOrder],
+  );
+
+  /** What a quiz of this part still pays; milk only for no mistakes. */
+  const quizPays = useCallback(
+    (quiz: QuizKind) => ({
+      xp: listening && !listening.quizXpPaid[quiz] ? scaled(economy, economy.quizXp[quiz], difficulty) : 0,
+      milk: listening && !listening.quizMilkPaid[quiz] ? scaled(economy, economy.quizMilk[quiz], difficulty) : 0,
+    }),
+    [listening, economy, difficulty],
+  );
 
   const handleQuizComplete = useCallback(
     async (results: QuizResults) => {
@@ -474,6 +580,13 @@ const Player = React.memo(() => {
           audioTracks.length,
         );
         setLocalProgressTick((n) => n + 1);
+        applyReward(
+          guestQuiz(economy, { difficulty, storyId: String(resolvedStorySlug), partNumber: level }, "audio", {
+            passed: results.correctAnswers >= Math.ceil(results.totalQuestions * 0.7),
+            perfect: results.correctAnswers === results.totalQuestions,
+          }),
+          { kind: "quiz" },
+        );
         // The free parts are all passed and the story goes on behind the wall.
         if (
           guestFreeParts !== null &&
@@ -517,11 +630,7 @@ const Player = React.memo(() => {
         reachGoal("quiz_submitted", goalParams);
         if (response.data.completed) reachGoal("part_completed", goalParams);
 
-        // The endpoint only awards BitAward (and returns a wallet) on an
-        // actual pass — push it straight into the shared cache so the navbar
-        // chip updates immediately, no extra fetch needed.
-        if (response.data.wallet) setWalletDirect(response.data.wallet);
-        announceBonus(response.data.bonus);
+        applyReward(response.data.reward, { kind: "quiz" });
 
         await refreshStoryProgress(difficulty, resolvedStorySlug);
       } catch (error) {
@@ -539,8 +648,8 @@ const Player = React.memo(() => {
       isSubmitting,
       refreshStoryProgress,
       audioTracks,
-      setWalletDirect,
-      announceBonus,
+      applyReward,
+      economy,
       guestFreeParts,
     ],
   );
@@ -604,13 +713,10 @@ const Player = React.memo(() => {
   const comicQuestions = useMemo(() => (panelQuiz ? questionsFromClips(panelQuiz.clips).length : 0), [panelQuiz]);
   const completedParts = user ? getStoryData(difficulty, resolvedStorySlug).completedParts : null;
 
-  // The server pays BitAward for a part's FIRST pass only. Decided when the
-  // quiz opens, not live: passing adds the part to completedParts, which would
-  // otherwise hide the reward chip on the very pass that earned it.
-  const [quizRewardAvailable, setQuizRewardAvailable] = useState(true);
+  // What the quiz pays, read as it opens and not live: passing it marks it as
+  // paid, which would hide the reward on the very pass that earned it.
+  const [quizRewards, setQuizRewards] = useState<{ xp: number; milk: number } | null>(null);
   const partAlreadyPassed = Boolean(completedParts?.includes(level));
-  const partAlreadyPassedRef = useRef(partAlreadyPassed);
-  partAlreadyPassedRef.current = partAlreadyPassed;
 
   // «Пропуски» is open only once the part is passed, and only to an account.
   // partAlreadyPassed flips on a pass in this session, which fetches again.
@@ -635,7 +741,8 @@ const Player = React.memo(() => {
   // After each sentence the player waits for the student to say it back —
   // listening through the microphone, or for a fixed time without one — and
   // only then plays the next. Any part with sentence markers, any level.
-  // What they said is kept for «Послушай себя» in the practice window.
+  // What they said is kept for «Послушай себя» in the practice window, and pays
+  // the most XP of all.
   const isPlaying = useAppSelector((state) => state.player.isPlaying);
   const playerVisible = !showQuiz && !showVocabQuiz && !showDictation && !showGapFill && !(showPanelQuiz && panelQuiz) && !showReplay;
   const canRepeat = (audioTrack.timeMarkers?.length ?? 0) > 0;
@@ -644,7 +751,49 @@ const Player = React.memo(() => {
     resetKey: `${difficulty}-${storySlug}-${level}-${playerVisible}`,
     partKey: `${difficulty}-${storySlug}-${level}`,
   });
-  const { buildTrack, preloadOriginal } = repeat;
+  const { buildTrack, preloadOriginal, waitForRepeat, takeJustSaved, enable: enableRepeat } = repeat;
+  // The sentence is reported once the student has answered, because only then
+  // is it known whether they said it.
+  const repeatGate = useCallback(
+    async (seconds: number, sentence: { index: number; start: number; end: number; repeats: number }) => {
+      const go = await waitForRepeat(seconds, sentence);
+      sentenceDone({
+        index: sentence.index,
+        repeats: sentence.repeats,
+        recorded: takeJustSaved(sentence.index),
+        duration: store.getState().player.durationSeconds,
+      });
+      return go;
+    },
+    [waitForRepeat, takeJustSaved, sentenceDone, store],
+  );
+
+  // ── Recording the part ────────────────────────────────────────────────
+  const sentenceTotal = listening?.sentenceCount ?? 0;
+  const recordedCount = listening?.recorded.length ?? 0;
+  const allRecorded = sentenceTotal > 0 && recordedCount >= sentenceTotal && repeat.takeCount > 0;
+  const recordingMilk = listening && !listening.recordingPaid ? scaled(economy, economy.recording.milk, difficulty) : 0;
+  const startRecording = useCallback(async () => {
+    setFinish(null);
+    setShowPractice(false);
+    // The microphone first: a sentence played while the browser is still asking
+    // would go unrecorded.
+    if (!repeat.enabled) await enableRepeat();
+    const done = new Set(listening?.recorded ?? []);
+    const left = markerStarts.map((_, i) => i).filter((i) => !done.has(i));
+    giveOrder(left.length > 0 && left.length < markerStarts.length ? { kind: "only", sentences: left } : { kind: "restart" });
+  }, [repeat.enabled, enableRepeat, listening, markerStarts, giveOrder]);
+  const recordPromo = (tone: "paper" | "ink") =>
+    xpOn && canRepeat && listening && !allRecorded ? (
+      <RecordPromo
+        tone={tone}
+        times={economy.recording.xpMultiplier}
+        milk={recordingMilk}
+        recorded={recordedCount}
+        total={sentenceTotal}
+        onRecord={startRecording}
+      />
+    ) : null;
   const buildReplay = useCallback(
     (kind: "me" | "dialogue") => buildTrack(kind, audioTrack.audio),
     [buildTrack, audioTrack.audio],
@@ -680,12 +829,13 @@ const Player = React.memo(() => {
       completedParts ?? getGuestStoryProgress(difficulty, resolvedStorySlug).completedParts
     ).includes(level);
     const options: PracticeOption[] = [];
-    if (quizCount > 0) options.push({ kind: "quiz", count: quizCount, done: quizDone });
+    if (quizCount > 0) options.push({ kind: "quiz", count: quizCount, done: quizDone, pays: quizPays("audio") });
     if (allVocabWords.length >= 4) {
       options.push({
         kind: "words",
         count: allVocabWords.length,
         done: allVocabWords.every((w) => learnedWords.has((w.audioKey ?? w.word).toLowerCase())),
+        pays: quizPays("vocab"),
       });
     }
     // «Диктант» asks the same words, but only those with a clip to hear.
@@ -697,14 +847,15 @@ const Player = React.memo(() => {
         kind: "comic",
         count: comicQuestions,
         done: isPanelQuizDone(difficulty, resolvedStorySlug, level),
+        pays: quizPays("comic"),
       });
     }
-    if (repeat.takeCount > 0) options.push({ kind: "voice", count: repeat.takeCount, done: false });
+    if (repeat.takeCount > 0) options.push({ kind: "voice", count: repeat.takeCount, done: false, pays: { xp: 0, milk: allRecorded ? recordingMilk : 0 } });
     return options;
     // localProgressTick is not read inside: it is the signal to read this
     // browser's storage again after the guest quiz or the comic game wrote to it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quizCount, completedParts, allVocabWords, boardWords, learnedWords, gapFillItems, comicQuestions, difficulty, resolvedStorySlug, level, localProgressTick, repeat.takeCount]);
+  }, [quizCount, completedParts, allVocabWords, boardWords, learnedWords, gapFillItems, comicQuestions, difficulty, resolvedStorySlug, level, localProgressTick, repeat.takeCount, quizPays, allRecorded, recordingMilk]);
 
   const practiceKinds = useMemo(() => practiceOptions.map((o) => o.kind), [practiceOptions]);
   const practicesDone = practiceOptions.filter((o) => o.done).length;
@@ -744,10 +895,13 @@ const Player = React.memo(() => {
 
   const openPractice = useCallback(() => setShowPractice(true), []);
   const closePractice = useCallback(() => setShowPractice(false), []);
+  const [exerciseOver, setExerciseOver] = useState(false);
   const handlePickPractice = useCallback((kind: PracticeKind) => {
     setShowPractice(false);
+    setFinish(null);
+    setExerciseOver(false);
     if (kind === "quiz") {
-      setQuizRewardAvailable(!partAlreadyPassedRef.current);
+      setQuizRewards(quizPays("audio"));
       setQuizResults(null);
       setShowQuiz(true);
     } else if (kind === "words") setShowVocabQuiz(true);
@@ -755,16 +909,70 @@ const Player = React.memo(() => {
     else if (kind === "gapFill") setShowGapFill(true);
     else if (kind === "voice") setShowReplay(true);
     else setShowPanelQuiz(true);
-  }, []);
+  }, [quizPays]);
 
   const handlePanelQuizFinish = useCallback(
-    (score: number, total: number) => {
+    async (score: number, total: number) => {
+      setExerciseOver(true);
+      const key = { difficulty, storyId: String(resolvedStorySlug), partNumber: level };
+      if (xpOn && total > 0) {
+        try {
+          const reward = user
+            ? await completeComicQuiz({ ...key, correct: score, total })
+            : guestQuiz(economy, key, "comic", { passed: panelQuizPassed(score, total), perfect: score === total });
+          applyReward(reward, { kind: "quiz" });
+          reloadListening();
+        } catch {
+          // Not paid this time; the game can be played again.
+        }
+      }
       if (!panelQuizPassed(score, total)) return;
       markPanelQuizDone(difficulty, resolvedStorySlug, level);
       setLocalProgressTick((n) => n + 1);
     },
-    [difficulty, resolvedStorySlug, level],
+    [difficulty, resolvedStorySlug, level, xpOn, user, economy, applyReward, reloadListening],
   );
+
+  const handleWordsComplete = useCallback(
+    (keys: string[], score?: { correct: number; total: number }) => {
+      setExerciseOver(true);
+      markLearned(
+        keys,
+        score && xpOn ? { difficulty, storyId: String(resolvedStorySlug), partNumber: level, ...score } : undefined,
+      );
+    },
+    [markLearned, xpOn, difficulty, resolvedStorySlug, level],
+  );
+  // What the quizzes have paid is read again whenever one of them closes.
+  const quizOpen = showQuiz || showVocabQuiz;
+  useEffect(() => {
+    if (!quizOpen) reloadListening();
+  }, [quizOpen, reloadListening]);
+
+  const handleReplayHeard = useCallback(async () => {
+    setExerciseOver(true);
+    await recordingHeard();
+  }, [recordingHeard]);
+
+  // A new level is not announced over a sentence: only once the learner has
+  // stopped, or an exercise has shown its result.
+  const [quiet, setQuiet] = useState(true);
+  useEffect(() => {
+    if (isPlaying) {
+      setQuiet(false);
+      return;
+    }
+    // Longer than the pause between a sentence's repeats.
+    const id = window.setTimeout(() => setQuiet(true), 1800);
+    return () => window.clearTimeout(id);
+  }, [isPlaying]);
+  const waitingForVoice = !["off", "idle"].includes(repeat.phase);
+  const inExercise = !playerVisible && !exerciseOver && !quizResults;
+  const busy = !quiet || waitingForVoice || inExercise || finish !== null || missed !== null || showPractice;
+  useEffect(() => {
+    holdCelebrations("player", busy);
+  }, [holdCelebrations, busy]);
+  useEffect(() => () => holdCelebrations("player", false), [holdCelebrations]);
 
   // The penguin's tour of the player: by itself the first time the player is
   // on screen (not over a quiz or the practice), then from its button. It is
@@ -784,7 +992,7 @@ const Player = React.memo(() => {
     <div
       className={`flex h-dvh flex-col items-center justify-center gap-4 bg-gradient-to-br ${theme.background} px-6 text-center`}
     >
-      <p role="alert" className="text-sm text-black/70">{t("player.loadError")}</p>
+      <p role="alert" className="text-sm text-white">{t("player.loadError")}</p>
       <div className="flex gap-3">
         <button
           onClick={() => setLoadAttempt((n) => n + 1)}
@@ -794,7 +1002,7 @@ const Player = React.memo(() => {
         </button>
         <button
           onClick={leavePage}
-          className="cursor-pointer text-sm text-black/60 transition-colors hover:text-black"
+          className="cursor-pointer text-sm text-white/90 transition-colors hover:text-white"
         >
           {t("player.back")}
         </button>
@@ -868,7 +1076,7 @@ const Player = React.memo(() => {
             <button
               onClick={goBack}
               aria-label={t("player.back")}
-              className="absolute left-0 flex h-11 w-11 items-center justify-center text-black/60 cursor-pointer hover:text-black transition-colors text-sm md:static md:-ml-2.5 md:h-10 md:w-10 md:shrink-0 md:justify-center md:rounded-full md:hover:bg-black/5"
+              className="absolute left-0 flex h-11 w-11 items-center justify-center text-white cursor-pointer transition-colors text-sm md:static md:-ml-2.5 md:h-10 md:w-10 md:shrink-0 md:justify-center md:rounded-full md:hover:bg-white/15"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -887,7 +1095,7 @@ const Player = React.memo(() => {
             </button>
 
             <div className="min-w-0 md:flex-1 md:text-left">
-              <p className="hidden md:block truncate font-mono text-[12px] uppercase tracking-[0.08em] text-black/55">
+              <p className="hidden md:block truncate font-mono text-[12px] uppercase tracking-[0.08em] text-white/90">
                 {storyTitle ? `${storyTitle} · ` : ""}
                 {t("player.partOf", { n: level, total: audioTracks.length })}
               </p>
@@ -895,7 +1103,7 @@ const Player = React.memo(() => {
                 // Phone: the title keeps clear of the pinned buttons, and no
                 // more: the back arrow on the left, and on the right one 40px
                 // button for each that is shown (repeat, the penguin, feedback).
-                className="text-lg text-black font-bold pl-9 pr-[var(--title-pr)] md:pl-0 md:pr-0 md:text-[22px] md:font-extrabold md:leading-tight md:tracking-tight"
+                className="text-lg text-white font-bold [text-shadow:0_1px_3px_rgba(0,0,0,0.22)] pl-9 pr-[var(--title-pr)] md:pl-0 md:pr-0 md:text-[22px] md:font-extrabold md:leading-tight md:tracking-tight"
                 style={{ "--title-pr": `${headerButtons * 40 + 4}px` } as React.CSSProperties}
               >
                 {/* on a phone a name too long for the header runs right to left */}
@@ -914,7 +1122,7 @@ const Player = React.memo(() => {
                   className={`relative grid h-10 w-10 cursor-pointer place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal ${
                     repeat.enabled
                       ? "bg-ink text-white shadow-lg repeat-head-on"
-                      : "text-black/50 hover:bg-black/5 hover:text-black/80"
+                      : "text-white hover:bg-white/15"
                   }`}
                 >
                   {repeat.enabled && repeat.mic === "off" ? (
@@ -939,7 +1147,7 @@ const Player = React.memo(() => {
               <button
                 onClick={handleOpenFeedback}
                 aria-label={t("controls.feedback")}
-                className="p-2 rounded-full text-black/50 hover:text-black/80 active:scale-95 transition-all cursor-pointer"
+                className="p-2 rounded-full text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer"
               >
                 <IoChatbubbleEllipsesOutline className="w-6 h-6" />
               </button>
@@ -1007,7 +1215,7 @@ const Player = React.memo(() => {
                 </div>
               )}
               {quizLoading || !quizQuestions ? (
-                <p className="m-auto text-center text-black/50 text-sm py-10">
+                <p className="m-auto text-center text-white text-sm py-10">
                   {quizLoadError ? t("player.quiz-load-error") : t("player.quiz-loading")}
                 </p>
               ) : (
@@ -1031,7 +1239,7 @@ const Player = React.memo(() => {
                     replacePage(`/levels/${difficulty}/${resolvedStorySlug}/${level + 1}`)
                   }
                   isSubmitting={isSubmitting}
-                  rewardAvailable={quizRewardAvailable}
+                  rewards={quizRewards}
                   storyAudio={
                     audioTrack.audio
                       ? { src: audioTrack.audio, markers: (audioTrack.timeMarkers ?? []).map((m) => m.time) }
@@ -1074,7 +1282,8 @@ const Player = React.memo(() => {
                 words={boardWords}
                 onPlay={playVocabWordUnified}
                 onClose={() => setShowVocabQuiz(false)}
-                onComplete={markLearned}
+                onComplete={handleWordsComplete}
+                perfectMilk={quizPays("vocab").milk}
                 learnedWords={learnedWords}
                 eyebrow={t("words.eyebrow", { n: level })}
               />
@@ -1105,6 +1314,13 @@ const Player = React.memo(() => {
                 build={buildReplay}
                 share={shareReplay}
                 onClose={() => setShowReplay(false)}
+                onHeard={handleReplayHeard}
+                initialKind={allRecorded ? "dialogue" : "me"}
+                promise={
+                  allRecorded && recordingMilk > 0
+                    ? t("xp.record.promise", { milk: t("xp.milk", { count: recordingMilk }) })
+                    : undefined
+                }
               />
             </div>
           ) : showPanelQuiz && panelQuiz ? (
@@ -1143,7 +1359,8 @@ const Player = React.memo(() => {
                 practicesDone={practicesDone}
                 onOpenPractice={openPractice}
                 learnedWords={learnedWords}
-                repeatGate={repeat.enabled ? repeat.waitForRepeat : null}
+                repeatGate={repeat.enabled ? repeatGate : null}
+                xp={playerXp}
                 onRepeatModeExit={repeat.toggle}
               />
             </div>
@@ -1165,8 +1382,45 @@ const Player = React.memo(() => {
           onPick={handlePickPractice}
           onClose={closePractice}
           locked={!hasListenedFully}
+          footer={recordPromo("ink")}
         />
       )}
+      {missed && !finish && (
+        <MissedWindow
+          part={level}
+          missed={missed}
+          milk={
+            listening?.fullListens === 0
+              ? scaled(economy, economy.listenMilk.first, difficulty)
+              : listening?.fullListens === 1
+                ? scaled(economy, economy.listenMilk.second, difficulty)
+                : 0
+          }
+          onPlayMissed={() => giveOrder({ kind: "only", sentences: missed })}
+          onClose={() => setMissed(null)}
+        />
+      )}
+      {finish && (
+        <FinishWindow
+          part={level}
+          finished={finish}
+          guest={!user}
+          quiz={quizCount > 0 && !quizPassed ? quizPays("audio") : null}
+          againMilk={finish.listen === 1 ? scaled(economy, economy.listenMilk.second, difficulty) : 0}
+          hasPractice={practiceOptions.length > 0}
+          replayMilk={allRecorded ? recordingMilk : null}
+          recordPromo={recordPromo("paper")}
+          onQuiz={() => handlePickPractice("quiz")}
+          onAgain={() => giveOrder({ kind: "restart" })}
+          onReplay={() => handlePickPractice("voice")}
+          onPractice={() => {
+            setFinish(null);
+            setShowPractice(true);
+          }}
+          onClose={() => setFinish(null)}
+        />
+      )}
+      {playerVisible && !guide.open && <PenguinVisits place="player" heard={lastSentence?.id ?? 0} calm={!finish && !missed && !showPractice} canRecord={canRepeat && recordedCount === 0} />}
     </div>
   );
 });

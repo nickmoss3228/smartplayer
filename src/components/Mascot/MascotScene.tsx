@@ -245,6 +245,9 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
   // props: every object named prop_<name>_* shows only when worn. The glass pops: it
   // springs into his flipper with a little overshoot, and shrinks away when he is done.
   const wearKey = (wear ?? []).join(',');
+  const ownHeadphones = look?.hat === 'headphones';
+  // any other hat comes off while he listens: the band would run through it
+  const hatOff = !ownHeadphones && (wear ?? []).some((p) => p === 'headphones');
   const glass = useMemo(() => {
     const parts: { o: THREE.Object3D; s: THREE.Vector3 }[] = [];
     scene.traverse((o) => {
@@ -270,7 +273,8 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
     const on = new Set(wearKey ? wearKey.split(',') : []);
     scene.traverse((o) => {
       const m = /^prop_([a-z]+)/.exec(o.name);
-      if (m && m[1] !== 'glass') o.visible = on.has(m[1]);
+      // (in headphones of his own he needs no others)
+      if (m && m[1] !== 'glass') o.visible = on.has(m[1]) && !(m[1] === 'headphones' && ownHeadphones);
     });
     if (glass.on !== on.has('glass')) {
       glass.on = on.has('glass');
@@ -278,12 +282,12 @@ export function Penguin({ expression, action, replay, still, model, onReady, onA
     }
     // shown at once when worn (scaled from nothing); left showing to shrink away when taken off
     if (glass.on || glass.pop <= 0) for (const p of glass.parts) p.o.visible = glass.on;
-  }, [scene, wearKey, glass]);
+  }, [scene, wearKey, glass, ownHeadphones]);
 
   // the wardrobe: wear_<id>_* pieces of what he has on, his colour on back and flippers;
   // a hat hides the tuft of hair it would poke through, shoes hide his bare feet
   // (the webbed toes are wider than any shoe, and skates stand him on a blade)
-  const lookKey = look ? `${look.color},${look.hat},${look.shoes},${look.outfit}` : '';
+  const lookKey = look ? `${look.color},${hatOff ? null : look.hat},${look.shoes},${look.outfit}` : '';
   useLayoutEffect(() => {
     const [color, hat, shoes, outfit] = lookKey ? lookKey.split(',') : [];
     const on = new Set([hat, shoes, outfit].filter((id) => id && id !== 'null'));

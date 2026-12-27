@@ -9,6 +9,8 @@ interface AudioScrubberProps {
   pendingText: string;
   playbackRate?: number;
   onDuration?: (seconds: number) => void;
+  /** Played to its end, with nothing skipped over on the way. */
+  onHeard?: () => void;
 }
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
@@ -23,10 +25,11 @@ const clock = (s: number) => {
  * «Послушай себя» and on a shared recording's page. Give it a new `key` when
  * the track changes so it starts from the top.
  */
-export const AudioScrubber: React.FC<AudioScrubberProps> = ({ url, pendingText, playbackRate = 1, onDuration }) => {
+export const AudioScrubber: React.FC<AudioScrubberProps> = ({ url, pendingText, playbackRate = 1, onDuration, onHeard }) => {
   const { t } = useTranslation();
   const audioRef = useRef<HTMLAudioElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
+  const skippedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -61,6 +64,9 @@ export const AudioScrubber: React.FC<AudioScrubberProps> = ({ url, pendingText, 
   const seek = (value: number) => {
     const audio = audioRef.current;
     if (!audio || !duration) return;
+    // Moving forward skips something; starting again from the top hears it all.
+    if (value > audio.currentTime + 1) skippedRef.current = true;
+    else if (value < 1) skippedRef.current = false;
     audio.currentTime = value;
     setTime(value);
     if (fillRef.current) fillRef.current.style.transform = `scaleX(${value / duration})`;
@@ -111,6 +117,7 @@ export const AudioScrubber: React.FC<AudioScrubberProps> = ({ url, pendingText, 
           onPause={() => setPlaying(false)}
           onEnded={() => {
             setPlaying(false);
+            if (!skippedRef.current) onHeard?.();
             seek(0);
           }}
         />

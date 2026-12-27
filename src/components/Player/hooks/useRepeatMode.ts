@@ -97,6 +97,8 @@ export const useRepeatMode = ({
   const waitInfoRef = useRef<RepeatSentence | null>(null);
   const takesRef = useRef(new Map<number, Take>());
   const [takeCount, setTakeCount] = useState(0);
+  /** The sentence whose recording has just been kept, until someone asks (takeJustSaved). */
+  const lastTakeRef = useRef<number | null>(null);
   const originalRef = useRef<{ url: string; rate: number; channels: Promise<Float32Array[]> } | null>(null);
 
   const stopCapture = useCallback((keep: boolean) => {
@@ -115,6 +117,7 @@ export const useRepeatMode = ({
     }
     const speech = trimToSpeech(all, ctx.sampleRate, gateRef.current.threshold);
     if (!speech) return;
+    lastTakeRef.current = info.index;
     takesRef.current.set(info.index, { ...info, samples: speech, sampleRate: ctx.sampleRate });
     setTakeCount(takesRef.current.size);
   }, []);
@@ -287,6 +290,13 @@ export const useRepeatMode = ({
     [settle],
   );
 
+  /** Did the wait that has just ended keep a recording of this sentence? True once. */
+  const takeJustSaved = useCallback((index: number): boolean => {
+    const saved = lastTakeRef.current === index;
+    lastTakeRef.current = null;
+    return saved;
+  }, []);
+
   /** «Дальше»: stop waiting and play the next sentence now. */
   const skip = useCallback(() => {
     if (pendingRef.current) settle(true);
@@ -417,6 +427,8 @@ export const useRepeatMode = ({
     count,
     levelRef,
     toggle,
+    enable,
+    takeJustSaved,
     skip,
     waitForRepeat,
     takeCount,

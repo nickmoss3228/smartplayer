@@ -32,11 +32,10 @@ export interface QuizProps {
   onAnswerResult?: (isCorrect: boolean, questionIndex: number) => void;
   isSubmitting?: boolean;
   /**
-   * Whether passing would pay the BitAward. The server pays only a part's first
-   * pass, so the end screen shows the reward chip only when this is true.
-   * Defaults to true (a caller that does not know shows it, as before).
+   * What this part's quiz still pays: XP for passing it, milk for no mistakes.
+   * 0 once it has been paid; null or missing: the end screen shows no reward.
    */
-  rewardAvailable?: boolean;
+  rewards?: { xp: number; milk: number } | null;
   /**
    * Play each question by itself as it appears (the default: the quiz is opened
    * by a tap). Off where the quiz just sits on a page, so the first question

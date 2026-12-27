@@ -370,18 +370,6 @@
     "repeatEach_other": "Repeat each phrase {{count}} times",
     "feedback": "Send feedback"
   },
-  "rewards": {
-    "bonus": {
-      "surprise": "Surprise bonus!",
-      "surpriseSub": "Your reward is doubled this time",
-      "golden": "Golden phrase!",
-      "goldenSub": "You found a hidden golden phrase",
-      "goldenWord": "Golden word!",
-      "goldenWordSub": "“{{word}}” was a golden word",
-      "goldenWordsSub_one": "{{count}} golden word this round",
-      "goldenWordsSub_other": "{{count}} golden words this round"
-    }
-  },
   "quiz": {
     "question": "Question",
     "score": "Score",
@@ -398,8 +386,6 @@
     "correctanswers": "Correct Answers",
     "incorrectanswers": "Incorrect Answers",
     "listenFirst": "Listen to the question to unlock the answers",
-    "rewardEarned_one": "+{{count}} glass of milk earned!",
-    "rewardEarned_other": "+{{count}} glasses of milk earned!",
     "audio": {
       "playQuestion": "Play Question",
       "playing": "Playing...",
@@ -609,7 +595,7 @@
       },
       "points": {
         "title": "Points",
-        "text": "Milk for a passed quiz: it feeds the penguin and builds its house. Milk also for each new word in the jar and for phrases repeated out loud. Churn milk into cream and ice-cream in the house."
+        "text": "Milk for a part heard to the end, for quizzes with no mistakes and for recording yourself: it feeds the penguin and builds its house. Churn milk into cream and ice-cream in the house."
       },
       "house": {
         "title": "Penguin's house",
@@ -876,7 +862,7 @@
       "penguin": "Penguin",
       "penguinHint": "lives in his house",
       "penguinTitle": "Your penguin",
-      "penguinText": "He lives in his house and drinks the milk you earn by listening. Hats and clothes are coming later.",
+      "penguinText": "He lives in his house and drinks the milk you earn by listening. New clothes open as your level grows.",
       "openHouse": "Penguin's house",
       "editorClose": "Close",
       "name": "Name",
@@ -1154,13 +1140,12 @@
   },
   "player": {
     "aria": {
-      "openComic": "Open comic",
+      "comic": "Comic",
       "close": "Close",
       "resetZoom": "Reset zoom",
       "zoomOut": "Zoom out",
       "zoomIn": "Zoom in",
-      "audioProgress": "Audio progress",
-      "comic": "Comic"
+      "audioProgress": "Audio progress"
     },
     "vocabulary": "Vocabulary",
     "phrasal-verbs": "Phrasal verbs",
@@ -2056,7 +2041,6 @@
     "boardLeft": "{{count}} left on the board",
     "newInJar": "New words in your jar: {{count}}.",
     "totalInJar": "Your jar holds {{count}}.",
-    "reward": "Milk: +{{count}}",
     "notFirstTry": "Took more than one try",
     "hear": "Hear «{{word}}»",
     "openKopilka": "Open your word jar",
@@ -2168,14 +2152,70 @@
     "loading": "Loading your word jar…",
     "error": "Couldn't load your word jar. Check your connection and reload the page.",
     "guestNote": "Your word jar lives in this browser until you sign up.",
-    "hero": {"jar":"The jar is {{percent}}% full","goal":"{{left}} more to the {{goal}} jar","full":"The {{goal}} jar is full","collected":"collected","mastered":"mastered","dueToday":"due today"},
-    "today": {"eyebrow":"Today","due_one":"{{count}} word is waiting for review","due_other":"{{count}} words are waiting for review","dueHint":"Review them today and get milk for each one.","none":"Nothing to review today","next":"The next review is {{when}}.","noneHint":"Words come up for review a day after they land in the jar.","review":"Review now","game":"Words game","dictation":"Dictation","set":{"due":"Or practise the words due today another way:","marks":"Practise your bookmarks:","newest":"Practise your newest words:"}},
-    "search": {"label":"Search words","placeholder":"A word in English or Russian","clear":"Clear search"},
-    "sort": {"label":"Order","newest":"Newest","az":"A–Z","story":"By story"},
-    "filter": {"label":"Which words to show","all":"All","new":"New","reviewing":"Reviewing","mastered":"Mastered"},
-    "stage": {"new":"new","reviewing":"review {{n}}/3","mastered":"mastered"},
-    "shelf": {"mastered_one":"{{count}} mastered","mastered_other":"{{count}} mastered"},
-    "sheet": {"eyebrow":"From your word jar","listen":"Listen","slow":"Slow · 0.75×","next":"next review {{when}}","masteredNote":"passed all three reviews","step1":"after a day","step2":"after 3 days","step3":"after a week","where":"Where you hear it","inStory":"Listen in the story"},
+    "hero": {
+      "jar": "The jar is {{percent}}% full",
+      "goal": "{{left}} more to the {{goal}} jar",
+      "full": "The {{goal}} jar is full",
+      "collected": "collected",
+      "mastered": "mastered",
+      "dueToday": "due today"
+    },
+    "today": {
+      "eyebrow": "Today",
+      "due_one": "{{count}} word is waiting for review",
+      "due_other": "{{count}} words are waiting for review",
+      "dueHint": "Review them today and get milk for each one.",
+      "none": "Nothing to review today",
+      "next": "The next review is {{when}}.",
+      "noneHint": "Words come up for review a day after they land in the jar.",
+      "review": "Review now",
+      "game": "Words game",
+      "dictation": "Dictation",
+      "set": {
+        "due": "Or practise the words due today another way:",
+        "marks": "Practise your bookmarks:",
+        "newest": "Practise your newest words:"
+      }
+    },
+    "search": {
+      "label": "Search words",
+      "placeholder": "A word in English or Russian",
+      "clear": "Clear search"
+    },
+    "sort": {
+      "label": "Order",
+      "newest": "Newest",
+      "az": "A–Z",
+      "story": "By story"
+    },
+    "filter": {
+      "label": "Which words to show",
+      "all": "All",
+      "new": "New",
+      "reviewing": "Reviewing",
+      "mastered": "Mastered"
+    },
+    "stage": {
+      "new": "new",
+      "reviewing": "review {{n}}/3",
+      "mastered": "mastered"
+    },
+    "shelf": {
+      "mastered_one": "{{count}} mastered",
+      "mastered_other": "{{count}} mastered"
+    },
+    "sheet": {
+      "eyebrow": "From your word jar",
+      "listen": "Listen",
+      "slow": "Slow · 0.75×",
+      "next": "next review {{when}}",
+      "masteredNote": "passed all three reviews",
+      "step1": "after a day",
+      "step2": "after 3 days",
+      "step3": "after a week",
+      "where": "Where you hear it",
+      "inStory": "Listen in the story"
+    },
     "noResults": "No words match your search.",
     "noneHere": "No words here yet.",
     "back": "Back",
@@ -2347,53 +2387,6 @@
     "phrasal": "Phrasal verbs",
     "english": "English",
     "russian": "Russian"
-  },
-  "landingV": {
-    "player": {
-      "label": "The malako player: listen and try it",
-      "story": "Leo’s Adventures, part 1",
-      "title": "Leo’s Life",
-      "phrase": "phrase {{n}} of {{total}}",
-      "seek": "The story’s recording, split into phrases",
-      "comic": "The comic for part one: Leo at home, at work and with friends",
-      "failed": "The recording didn’t load. Refresh the page or open the story in the player.",
-      "sos": "Hear this phrase again, slowly",
-      "say": {
-        "idle": "Press play and hear the player take a phrase apart",
-        "slow": "Slow: you can hear every sound",
-        "mid": "A little faster: the words join into a phrase",
-        "full": "Normal speed, as in real life"
-      }
-    },
-    "quiz": {
-      "right": "Correct!"
-    },
-    "a": {
-      "voice": {
-        "them": "Narrator",
-        "you": "You"
-      }
-    },
-    "c": {
-      "more": {
-        "words": {
-          "title": "Word training",
-          "text": "You hear an English word and find the tile with its meaning. That way you remember the word by its sound, not its letters."
-        },
-        "dictation": {
-          "title": "Dictation",
-          "text": "You hear a word and write it in English. If you get stuck, there is a hint."
-        },
-        "voice": {
-          "title": "Pronunciation recording",
-          "text": "You can repeat after every fragment, record your pronunciation and compare it with the original. We don’t grade your speech: you do this for yourself."
-        },
-        "pdf": {
-          "title": "Text with a translation",
-          "text": "Pass the quiz and a PDF opens: the whole text of the part with a Russian translation beside it."
-        }
-      }
-    }
   },
   "iceberg": {
     "two": {
@@ -2649,16 +2642,51 @@
     "cast": {
       "kicker": "It won't be boring",
       "title": "Our stories are alive: humour, drama, quarrels and love. Like a TV series, only in English.",
-      "leo": { "name": "Leo", "tr": "" },
-      "mia": { "name": "Mia, his sister", "tr": "" },
-      "ginger": { "name": "Ginger, the cat", "tr": "" },
-      "katrin": { "name": "Katrin, his girlfriend", "tr": "" },
-      "parents": { "name": "Mark and Anna, his parents", "tr": "" },
-      "greg": { "name": "Uncle Greg", "tr": "" },
-      "car": { "name": "The red Fiat", "tr": "" },
-      "friends": { "name": "Friends", "tr": "" },
-      "bye": { "name": "", "tr": "" },
-      "tags": { "leo": "Leo", "mia": "Mia", "ginger": "Ginger", "katrin": "Katrin", "mark": "Mark", "anna": "Anna", "greg": "Uncle Greg" },
+      "leo": {
+        "name": "Leo",
+        "tr": ""
+      },
+      "mia": {
+        "name": "Mia, his sister",
+        "tr": ""
+      },
+      "ginger": {
+        "name": "Ginger, the cat",
+        "tr": ""
+      },
+      "katrin": {
+        "name": "Katrin, his girlfriend",
+        "tr": ""
+      },
+      "parents": {
+        "name": "Mark and Anna, his parents",
+        "tr": ""
+      },
+      "greg": {
+        "name": "Uncle Greg",
+        "tr": ""
+      },
+      "car": {
+        "name": "The red Fiat",
+        "tr": ""
+      },
+      "friends": {
+        "name": "Friends",
+        "tr": ""
+      },
+      "bye": {
+        "name": "",
+        "tr": ""
+      },
+      "tags": {
+        "leo": "Leo",
+        "mia": "Mia",
+        "ginger": "Ginger",
+        "katrin": "Katrin",
+        "mark": "Mark",
+        "anna": "Anna",
+        "greg": "Uncle Greg"
+      },
       "endTitle": "This is only the beginning. The rest is in the stories.",
       "cta": "Start with the first story"
     },
@@ -2790,11 +2818,14 @@
     "save": "Save",
     "saved": "Saved",
     "notEnough": "Not enough",
-    "owned": "Owned",
+    "owned": "Yours",
+    "level": "Level {{n}}",
+    "waits": "This one is a gift at level {{n}}.",
     "worn": "Wearing",
     "buyFailed": "Could not buy this. Try again.",
     "saveFailed": "Could not save. Try again.",
     "needBuy": "Buy the new things to save this look.",
+    "needLevel": "You can save this look at level {{n}}.",
     "loading": "Loading the wardrobe...",
     "items": {
       "blue": "Blue",
@@ -2817,10 +2848,25 @@
       "beret": "Beret",
       "party": "Party hat",
       "viking": "Viking helmet",
-      "medal": "Medal"
+      "medal": "Medal",
+      "headphones": "Headphones",
+      "goggles": "Swim goggles",
+      "graduate": "Graduation cap",
+      "captain": "Captain's cap",
+      "backpack": "Backpack"
     }
   },
   "house": {
+    "looks": {
+      "title": "Room colours",
+      "classic": "Cosy",
+      "berry": "Berry",
+      "sea": "Sea",
+      "forest": "Forest",
+      "honey": "Honey",
+      "night": "Night",
+      "locked": "Level {{n}}"
+    },
     "loading": {
       "title": "Getting the house ready…",
       "text": "The penguin is tidying up. Almost there."
@@ -2854,6 +2900,17 @@
       "music": "Listen to music",
       "stretch": "Stretch",
       "wave": "Wave",
+      "short": {
+        "drink": "Milk",
+        "sit": "Chair",
+        "sleep": "Nap",
+        "warm": "Fire",
+        "window": "Window",
+        "dance": "Dance",
+        "music": "Music",
+        "stretch": "Stretch",
+        "wave": "Wave"
+      },
       "full": "He's full — no more milk for now",
       "sound": {
         "title": "Sound",
@@ -3019,38 +3076,6 @@
       "toKitchen": "Go to the kitchen",
       "toLiving": "Go to the living room"
     },
-    "actions": {
-      "label": "What should he do?",
-      "drink": "Drink milk",
-      "sit": "Sit in the armchair",
-      "sleep": "Take a nap",
-      "warm": "Warm up by the fire",
-      "window": "Look out of the window",
-      "dance": "Dance",
-      "music": "Listen to music",
-      "stretch": "Stretch",
-      "wave": "Wave",
-      "short": {
-        "drink": "Milk",
-        "sit": "Chair",
-        "sleep": "Nap",
-        "warm": "Fire",
-        "window": "Window",
-        "dance": "Dance",
-        "music": "Music",
-        "stretch": "Stretch",
-        "wave": "Wave"
-      },
-      "full": "He's full — no more milk for now",
-      "sound": {
-        "title": "Sound",
-        "music": "Music",
-        "ambience": "Fire and wind",
-        "penguin": "Penguin",
-        "mute": "Turn off: {{name}}",
-        "unmute": "Turn on: {{name}}"
-      }
-    },
     "refund": {
       "text": "The furniture from his old house came back to you as milk: +{{count}}",
       "ok": "Got it"
@@ -3112,8 +3137,15 @@
   },
   "hub": {
     "close": "Close",
-    "coins": { "title": "Milk and cream", "stale_one": "Goes stale after {{count}} day", "stale_other": "Goes stale after {{count}} days", "iceCreamNow": "Never saved up: the penguin eats it at once" },
-    "testing": { "pick": "Pick a level to see its rules" },
+    "coins": {
+      "title": "Milk and cream",
+      "stale_one": "Goes stale after {{count}} day",
+      "stale_other": "Goes stale after {{count}} days",
+      "iceCreamNow": "Never saved up: the penguin eats it at once"
+    },
+    "testing": {
+      "pick": "Pick a level to see its rules"
+    },
     "greeting": "Hi, {{name}}",
     "greetingPlain": "Hi",
     "continue": {
@@ -3138,7 +3170,7 @@
       "earned": "Earned",
       "from": {
         "bitAward": "From passed quizzes, new words in the jar and phrases repeated out loud",
-        "cream": "Churned from milk in the penguin's house, and given for finished stories, mastered words and a week without a break",
+        "cream": "Churned from milk in the penguin's house, and given for mastered words and a week without a break",
         "iceCream": "Churned from cream and milk in the penguin's house"
       }
     },
@@ -3493,6 +3525,10 @@
       }
     },
     "player": {
+      "xp": {
+        "title": "Your level",
+        "body": "Every sentence gives XP. Repeat it two or three times for more XP, and the sentence turns gold."
+      },
       "again": "Let the penguin show how to listen",
       "start": "Show me",
       "later": "I'll look around myself",
@@ -3526,7 +3562,7 @@
       },
       "practice": {
         "title": "Practice after the part",
-        "body": "Listen to the end and the listening quiz and the word games open up. Pass the quiz and I'll pour you some milk."
+        "body": "Listen to the end and the listening quiz and the word games open up. Get the quiz all right and I'll pour you some milk."
       }
     },
     "review": {
@@ -3627,27 +3663,29 @@
     "hero": {
       "level": "Level",
       "xpOf": "{{xp}} / {{span}} XP",
+      "last": "This is the last level",
       "toNext": "{{xp}} more to {{level}}",
       "total": "{{xp}} XP in all. Tap to see where it comes from."
-    },
-    "titles": {
-      "chick": "Chick",
-      "listener": "Listener",
-      "connoisseur": "Connoisseur",
-      "master": "Master listener",
-      "legend": "Ice floe legend"
     },
     "xp": {
       "title": "Where XP comes from",
       "levelLine": "Level {{level}}, {{xp}} XP in all",
-      "rules": {
-        "listeningMinute": "A minute of listening",
-        "answer": "A quiz answer",
-        "word": "A word mastered in Kopilka",
-        "story": "A new story"
+      "source": {
+        "listening": "Sentences",
+        "words": "Words you hear",
+        "quizzes": "Quizzes",
+        "recording": "Recording yourself"
       },
-      "earned": "Yours: {{xp}} XP",
-      "neverDrops": "Your level never goes down, even when new stories come out."
+      "rules": {
+        "listening": "{{short}} XP each time you hear a sentence, {{long}} XP if it is longer than {{seconds}} seconds",
+        "words": "{{xp}} XP for every word you play",
+        "quizzes": "{{xp}} XP for a quiz you pass",
+        "recording": "{{times}} times the XP for every sentence you say aloud"
+      },
+      "difficulty": "Medium stories multiply it all by {{medium}}, hard ones by {{hard}}.",
+      "levels": "Levels",
+      "reached": "Reached",
+      "neverDrops": "Your level never goes down."
     },
     "streak": {
       "days_one": "{{count}} day in a row",
@@ -3699,7 +3737,7 @@
     },
     "wardrobe": {
       "title": "The penguin's wardrobe",
-      "text": "Colours, hats, shoes and clothes. Try on for free, buy with milk or cream.",
+      "text": "Colours, hats, shoes and clothes. New levels give some, the rest cost milk or cream.",
       "open": "Open the wardrobe"
     },
     "stats": {
@@ -3743,6 +3781,152 @@
         "title": "Settings",
         "body": "Language, player speed, your daily goal and your account."
       }
+    }
+  },
+  "landingV": {
+    "player": {
+      "label": "The malako player: listen and try it",
+      "story": "Leo’s Adventures, part 1",
+      "title": "Leo’s Life",
+      "phrase": "phrase {{n}} of {{total}}",
+      "seek": "The story’s recording, split into phrases",
+      "comic": "The comic for part one: Leo at home, at work and with friends",
+      "failed": "The recording didn’t load. Refresh the page or open the story in the player.",
+      "sos": "Hear this phrase again, slowly",
+      "say": {
+        "idle": "Press play and hear the player take a phrase apart",
+        "slow": "Slow: you can hear every sound",
+        "mid": "A little faster: the words join into a phrase",
+        "full": "Normal speed, as in real life"
+      }
+    },
+    "quiz": {
+      "right": "Correct!"
+    },
+    "a": {
+      "voice": {
+        "them": "Narrator",
+        "you": "You"
+      }
+    },
+    "c": {
+      "more": {
+        "words": {
+          "title": "Word training",
+          "text": "You hear an English word and find the tile with its meaning. That way you remember the word by its sound, not its letters."
+        },
+        "dictation": {
+          "title": "Dictation",
+          "text": "You hear a word and write it in English. If you get stuck, there is a hint."
+        },
+        "voice": {
+          "title": "Pronunciation recording",
+          "text": "You can repeat after every fragment, record your pronunciation and compare it with the original. We don’t grade your speech: you do this for yourself."
+        },
+        "pdf": {
+          "title": "Text with a translation",
+          "text": "Pass the quiz and a PDF opens: the whole text of the part with a Russian translation beside it."
+        }
+      }
+    }
+  },
+  "xp": {
+    "quizPays": "quiz +{{xp}} XP",
+    "barLabel": "Level {{n}}, {{name}}. {{left}} XP to the next one",
+    "barMax": "Level {{n}}, {{name}}. This is the last level",
+    "close": "Close",
+    "later": "Later",
+    "milk_one": "{{count}} glass of milk",
+    "milk_other": "{{count}} glasses of milk",
+    "glasses_one": "glass of milk",
+    "glasses_other": "glasses of milk",
+    "finish": {
+      "eyebrow": "Part {{n}}",
+      "first": "You heard the whole part!",
+      "second": "All the way through, twice!",
+      "again": "All the way through again!",
+      "guestMilk": "Your milk is waiting. Sign up and it goes to the penguin along with your XP.",
+      "quiz": "Take the quiz",
+      "quizReward": "{{reward}} with no mistakes",
+      "listenAgain": "Listen again",
+      "againMilk": "{{milk}} more for the second time",
+      "replay": "Hear yourself with the narrator",
+      "allPractice": "All practice"
+    },
+    "missed": {
+      "title": "Almost the whole part!",
+      "body_one": "Sentence {{list}} is left.",
+      "body_other": "Sentences {{list}} are left.",
+      "milk": "Finish them and I'll pour {{milk}}.",
+      "play_one": "Play {{count}} sentence",
+      "play_other": "Play {{count}} sentences"
+    },
+    "record": {
+      "title": "Record yourself",
+      "go_on": "Carry on recording",
+      "body": "The best practice there is: say every sentence aloud, then hear yourself next to the narrator.",
+      "progress": "{{done}} of {{total}} sentences recorded.",
+      "times": "XP ×{{times}}",
+      "promise": "Play “Narrator and me” to the end for {{milk}}."
+    },
+    "quiz": {
+      "perfect": "Get them all right for {{milk}}.",
+      "perfectWords": "Get every word at the first try for {{milk}}."
+    },
+    "level": {
+      "eyebrow": "Level {{n}}",
+      "body": "A new title is yours. You hear English better and better.",
+      "opened": "Now open",
+      "ok": "Great",
+      "wear": "Dress the penguin",
+      "house": "See the room"
+    },
+    "setDone": {
+      "title": "The whole story is done!",
+      "body": "Every part heard, every quiz passed. That deserves some milk."
+    },
+    "recordingDone": {
+      "title": "You can say this whole part!",
+      "body": "Every sentence said aloud and heard next to the narrator. This is how speaking starts."
+    },
+    "note": {
+      "title": "Levels are new",
+      "body_one": "There is now {{count}} level, and the last is “{{last}}”. Every sentence gives XP: the more you repeat, the more you get.",
+      "body_other": "There are now {{count}} levels, and the last is “{{last}}”. Every sentence gives XP: the more you repeat, the more you get.",
+      "reset": "Everyone starts from zero. Your milk, your words and the parts you passed are all still here.",
+      "ok": "Got it",
+      "more": "See the levels"
+    },
+    "unlock": {
+      "room": "the “{{look}}” room",
+      "color": "{{color}} penguin"
+    },
+    "visit": {
+      "player": [
+        "I can hear you working. Nice!",
+        "One sentence, then another. That's how your ear grows.",
+        "You're in great shape today!",
+        "Not clear the first time? That's how it should be.",
+        "Repeating works. Tested on penguins.",
+        "I like the way you listen.",
+        "Small steps to a whole story!",
+        "Your ear is getting used to it. Keep going!",
+        "I'll be quiet. Just wanted to say: well done."
+      ],
+      "record": [
+        "Try saying it aloud and recording yourself. It's the best practice!",
+        "Now aloud? Tap the microphone: recording gives the most XP.",
+        "Want to sound like that? Record yourself and compare with the narrator."
+      ],
+      "page": [
+        "Hi! Glad you're here.",
+        "One part a day, and in a month you'll hear the difference.",
+        "I was just thinking of you. Shall we listen to something?",
+        "Five minutes of English beats none.",
+        "You understand more than you did yesterday.",
+        "The whole ice floe is proud of you.",
+        "You can listen to a favourite story as often as you like."
+      ]
     }
   }
 }

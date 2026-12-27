@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { RewardBonus, Wallet } from "../types/Wallet";
+import type { Reward, VocabRound } from "@api/economy";
 import type { VocabPlace, VocabReviewResult, VocabReviewSession, VocabStage } from "@api/vocab";
 import { API_BASE } from "./apiClient";
 
@@ -14,16 +14,16 @@ export const fetchLearnedWords = async (token: string): Promise<string[]> => {
 export const submitLearnedWords = async (
   token: string,
   words: string[],
-): Promise<{ learnedWords: string[]; wallet: Wallet | null; bonus: RewardBonus | null }> => {
+  round?: VocabRound,
+): Promise<{ learnedWords: string[]; reward: Reward | null }> => {
   const res = await axios.post(
     `${API_BASE}/api/progress/vocab-complete`,
-    { words },
+    round ? { words, round } : { words },
     { headers: { Authorization: `Bearer ${token}` } },
   );
   return {
     learnedWords: res.data.learnedWords,
-    wallet: res.data.wallet ?? null,
-    bonus: res.data.bonus ?? null,
+    reward: res.data.reward ?? null,
   };
 };
 

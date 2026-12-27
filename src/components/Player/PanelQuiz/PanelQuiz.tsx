@@ -146,11 +146,11 @@ export const PanelQuiz: React.FC<PanelQuizProps> = ({ comicUrl, audioUrl, quiz, 
   if (finished) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 h-full px-4 pb-4 animate-scale-in">
-        <div className="w-16 h-16 rounded-full bg-green-500/15 flex items-center justify-center mb-2">
+        <div className="w-16 h-16 rounded-full bg-white flex items-center justify-center mb-2">
           <IoCheckmarkCircle className="text-green-500" size={40} />
         </div>
-        <p className="text-xl font-bold text-black">{t("panelQuiz.doneTitle")}</p>
-        <p className="text-black/60 text-sm mb-4">
+        <p className="text-xl font-bold text-white">{t("panelQuiz.doneTitle")}</p>
+        <p className="text-white/90 text-sm mb-4">
           {t("panelQuiz.doneScore", { score, total: order.length })}
         </p>
         <div className="flex gap-3">
@@ -197,10 +197,10 @@ export const PanelQuiz: React.FC<PanelQuizProps> = ({ comicUrl, audioUrl, quiz, 
     <div className="flex flex-col h-full min-h-0 px-3 pb-3 lg:grid lg:grid-cols-[220px_minmax(0,1fr)_220px] lg:grid-rows-[minmax(0,1fr)] lg:items-center lg:gap-x-8 lg:px-0 lg:pb-0">
       <div className="contents lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:gap-3 lg:text-left">
         <div className="shrink-0 flex items-center justify-between gap-3 py-2 lg:flex-col lg:items-start lg:gap-2 lg:py-0">
-          <p className="font-mono text-black/60 text-[12px] uppercase tracking-[0.08em] text-left lg:text-[12px] lg:leading-relaxed lg:text-black/70">
+          <p className="font-mono text-white/90 text-[12px] uppercase tracking-[0.08em] text-left lg:text-[12px] lg:leading-relaxed">
             {t("panelQuiz.prompt")}
           </p>
-          <span className="shrink-0 font-mono text-[12px] text-black/60 tabular-nums">
+          <span className="shrink-0 font-mono text-[12px] text-white/90 tabular-nums">
             {round + 1} / {order.length} · {t("panelQuiz.score", { score })}
           </span>
         </div>
@@ -212,7 +212,7 @@ export const PanelQuiz: React.FC<PanelQuizProps> = ({ comicUrl, audioUrl, quiz, 
           {playback && (
             <div
               key={playback.id}
-              className="h-full bg-gray-900 origin-left"
+              className="h-full bg-white origin-left"
               style={{
                 animation: `panelQuizLine ${playback.seconds}s linear forwards`,
                 animationPlayState: state === "loading" || state === "idle" ? "paused" : "running",
@@ -279,7 +279,7 @@ export const PanelQuiz: React.FC<PanelQuizProps> = ({ comicUrl, audioUrl, quiz, 
         <p
           aria-live="polite"
           className={`h-5 text-sm font-bold lg:h-auto lg:min-h-6 lg:text-center lg:text-base ${
-            answered ? (right ? "text-green-700" : "text-red-600") : "text-black/60"
+            "text-white"
           }`}
         >
           {status}

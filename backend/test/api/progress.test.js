@@ -12,8 +12,7 @@ import { LEGACY_VOCAB_KEYS as VOCAB_KEY_SET } from "../../src/config/vocabKeys.j
 const LEGACY_VOCAB_KEYS = [...VOCAB_KEY_SET];
 import { SHOP_CATALOG as SHOP_ITEMS } from "../../src/config/shopCatalog.js";
 import { CHARACTER_CATALOG as CHARACTER_ITEMS } from "../../src/config/characterCatalog.js";
-import { PHRASE_REPEAT_DAILY_MILK_CAP, QUIZ_PASS_BITAWARD } from "../../src/config/currency.js";
-import { grantPhraseRepeat, resetPhraseRepeatCap } from "../../src/helpers/phraseRepeatCap.js";
+import { DEFAULT_ECONOMY } from "../../src/api/economyMath.js";
 import {
   adminToken,
   api,
@@ -41,6 +40,9 @@ function answers(part, { correct }) {
   assert.ok(key?.length, `no static quiz for ${JSON.stringify(part)}`);
   return key.map((a) => (correct ? a : (a + 1) % 4));
 }
+
+// A perfect quiz of an easy part pays this much milk.
+const QUIZ_MILK = DEFAULT_ECONOMY.quizMilk.audio;
 
 const wallet = async (u) => (await api("GET", "/api/progress/wallet", { token: u.token })).body.wallet;
 
@@ -128,11 +130,11 @@ describe("POST /api/progress/complete", () => {
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.completed, true);
     assert.deepEqual(res.body.storyProgress.completedParts, [1]);
-    assert.equal(res.body.wallet.bitAward, QUIZ_PASS_BITAWARD);
+    assert.equal(res.body.wallet.bitAward, QUIZ_MILK);
 
     const row = await userRow(u.id);
     assert.equal(row.streakCurrent, 1);
-    assert.equal(row.bitAward, QUIZ_PASS_BITAWARD);
+    assert.equal(row.bitAward, QUIZ_MILK);
 
     const story = await api("GET", "/api/progress/story/easy/leo", { token: u.token });
     assert.equal(story.status, 200);
@@ -164,11 +166,11 @@ describe("POST /api/progress/complete", () => {
     const first = await api("POST", "/api/progress/complete", { token: u.token, body });
     const again = await api("POST", "/api/progress/complete", { token: u.token, body });
 
-    assert.equal(first.body.wallet.bitAward, QUIZ_PASS_BITAWARD);
+    assert.equal(first.body.wallet.bitAward, QUIZ_MILK);
     assert.equal(again.status, 200);
     assert.equal(again.body.completed, true);
     assert.equal(again.body.wallet, null);
-    assert.equal((await userRow(u.id)).bitAward, QUIZ_PASS_BITAWARD);
+    assert.equal((await userRow(u.id)).bitAward, QUIZ_MILK);
   });
 
   it("two simultaneous first passes of one part pay once", async () => {
@@ -179,7 +181,7 @@ describe("POST /api/progress/complete", () => {
     );
     assert.ok(results.every((r) => r.status === 200), JSON.stringify(results.map((r) => r.status)));
     assert.equal(results.filter((r) => r.body.wallet).length, 1);
-    assert.equal((await userRow(u.id)).bitAward, QUIZ_PASS_BITAWARD);
+    assert.equal((await userRow(u.id)).bitAward, QUIZ_MILK);
   });
 
   it("refuses a locked part until an admin grants the story", async () => {
@@ -271,7 +273,7 @@ describe("guest progress migration", () => {
     assert.deepEqual(story.body.completedParts, [1]);
     // The valid pass pays the quiz milk, like a signed-in pass; the forged
     // entries pay nothing.
-    assert.equal((await userRow(u.id)).bitAward, QUIZ_PASS_BITAWARD);
+    assert.equal((await userRow(u.id)).bitAward, QUIZ_MILK);
 
     // Sending the same guest results again pays nothing: a part pays once.
     const again = await api("POST", "/api/progress/migrate-guest", {
@@ -287,7 +289,7 @@ describe("guest progress migration", () => {
       },
     });
     assert.equal(again.status, 200);
-    assert.equal((await userRow(u.id)).bitAward, QUIZ_PASS_BITAWARD);
+    assert.equal((await userRow(u.id)).bitAward, QUIZ_MILK);
   });
 
   // Logging into an EXISTING account after listening as a guest: the guest's
@@ -330,7 +332,7 @@ describe("guest progress migration", () => {
     // fail on part 1 neither pays nor takes anything back.
     assert.equal(
       (await userRow(u.id)).bitAward,
-      paidBefore + QUIZ_PASS_BITAWARD,
+      paidBefore + QUIZ_MILK,
       "only a first pass pays",
     );
   });
@@ -344,34 +346,37 @@ describe("guest progress migration", () => {
   });
 });
 
-describe("vocabulary and phrase rewards", () => {
+describe("vocabulary and phrases", () => {
   const words = LEGACY_VOCAB_KEYS.slice(0, 4);
 
-  it("pays one glass of milk per newly learned known word and ignores invented ones", async () => {
+  it("learns the known words, ignores invented ones, and pays no milk for a word", async () => {
     const u = await registerUser();
     const res = await api("POST", "/api/progress/vocab-complete", {
       token: u.token,
       body: { words: [...words, words[0].toUpperCase(), "definitely-not-a-real-key-xyz"] },
     });
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.wallet.bitAward, words.length);
+    assert.equal(res.body.wallet.bitAward, 0);
+    assert.equal(res.body.reward, null, "a round without `round` is not a part's quiz");
     assert.equal(res.body.learnedWords.length, words.length);
 
     const again = await api("POST", "/api/progress/vocab-complete", { token: u.token, body: { words } });
-    assert.equal(again.body.wallet.bitAward, words.length, "re-submitting learned words paid again");
+    assert.equal(again.body.wallet.bitAward, 0);
 
     const learned = await api("GET", "/api/progress/vocab-learned", { token: u.token });
     assert.deepEqual([...learned.body.learnedWords].sort(), [...words].sort());
   });
 
-  it("pays once when the same words are submitted in parallel", async () => {
+  it("learns once when the same words are submitted in parallel", async () => {
     const u = await registerUser();
     await Promise.all(
       Array.from({ length: 8 }, () =>
         api("POST", "/api/progress/vocab-complete", { token: u.token, body: { words } }),
       ),
     );
-    assert.equal((await userRow(u.id)).bitAward, words.length);
+    const learned = await api("GET", "/api/progress/vocab-learned", { token: u.token });
+    assert.deepEqual([...learned.body.learnedWords].sort(), [...words].sort());
+    assert.equal((await userRow(u.id)).bitAward, 0);
   });
 
   it("refuses malformed word lists", async () => {
@@ -382,35 +387,19 @@ describe("vocabulary and phrase rewards", () => {
     }
   });
 
-  it("phrase repeats pay by repeat count and refuse anything else", async () => {
+  it("phrase repeats pay nothing any more, and still refuse anything else", async () => {
     const u = await registerUser();
-    const once = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 1 } });
-    const thrice = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 3 } });
-    assert.equal(once.body.wallet.bitAward, 0);
-    assert.equal(thrice.body.wallet.bitAward, 2);
-    assert.equal(once.body.milkAwarded, 0);
-    assert.equal(thrice.body.milkAwarded, 2);
+    for (const repeatCount of [1, 3]) {
+      const res = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount } });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      assert.equal(res.body.milkAwarded, 0);
+      assert.equal(res.body.bonus, null);
+      assert.equal(res.body.wallet.bitAward, 0);
+    }
     for (const repeatCount of [0, 4, "2", null]) {
       const res = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount } });
       assert.equal(res.status, 400);
     }
-  });
-
-  it("phrase repeats stop paying at the daily cap, paying only what is left", async () => {
-    resetPhraseRepeatCap();
-    const u = await registerUser();
-    // The API runs in this process, so the cap can be filled through the helper.
-    grantPhraseRepeat(u.id, PHRASE_REPEAT_DAILY_MILK_CAP - 1);
-
-    const partial = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 3 } });
-    assert.equal(partial.body.milkAwarded, 1);
-    assert.equal(partial.body.wallet.bitAward, 1);
-
-    const capped = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 3 } });
-    assert.equal(capped.status, 200);
-    assert.equal(capped.body.milkAwarded, 0);
-    assert.equal(capped.body.wallet.bitAward, 1);
-    resetPhraseRepeatCap();
   });
 
   it("listening time only ever goes up", async () => {

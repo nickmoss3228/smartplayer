@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { setLanguage } from "../../i18n";
 import { useAuth } from "../../context/AuthContext";
 import { usePenguin } from "../../context/PenguinContext";
+import { useExperience } from "../../context/ExperienceContext";
 import PenguinPortrait from "../Penguin/PenguinPortrait";
 import FeedbackModal from "../Feedback/FeedbackModal";
 import WalletChips from "./WalletChips";
@@ -49,6 +50,7 @@ const Navbar = ({ desktopOnly = false }: { desktopOnly?: boolean }) => {
   const { user } = useAuth();
   const { count: cartCount } = useCart();
   const { look } = usePenguin();
+  const { xp, info } = useExperience();
   const { pathname } = useLocation();
   const onLanding = pathname === "/";
   // With the hub on, a student's sections are tabs (components/TabBar): here
@@ -201,7 +203,7 @@ const Navbar = ({ desktopOnly = false }: { desktopOnly?: boolean }) => {
                   className="cursor-pointer p-1.5 rounded-[3px] hover:bg-gray-100 transition-colors duration-200"
                 >
                   <PenguinPortrait
-                    look={look}
+                    look={look} level={xp === null ? undefined : info.level}
                     alt={t("navbar.dashboard")}
                     className="w-8 h-8 ring-2 ring-gray-200"
                   />

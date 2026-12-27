@@ -5,6 +5,9 @@
 // they do sign up (or log into an existing account), AuthContext migrates
 // this into their account server-side and clears it.
 
+import type { GuestExperience } from "@api/economy";
+import { guestExperiencePayload, hasGuestExperience } from "../modules/experience/guestExperience";
+
 const STORAGE_KEY = "guestProgress";
 
 interface GuestLevelResult {
@@ -36,6 +39,7 @@ export interface GuestMigrationPayload {
   }[];
   learnedWords: string[];
   vocabBookmarks: string[];
+  experience: GuestExperience;
 }
 
 const defaultStoryProgress = (): GuestStoryProgress => ({
@@ -113,8 +117,9 @@ export function saveGuestQuizResult(
 
   // Never downgrade — once a part is recorded completed:true, a later worse
   // retry must not overwrite it, or this record would contradict completedParts.
+  // A better one does: a perfect score is what pays the quiz's milk.
   const existing = story.results[partNumber];
-  if (!existing?.completed) {
+  if (!existing?.completed || correctAnswers > existing.correctAnswers) {
     story.results[partNumber] = {
       correctAnswers,
       totalQuestions,
@@ -160,7 +165,8 @@ export function hasGuestProgress(): boolean {
   return (
     Object.values(data.stories).some((s) => s.completedParts.length > 0) ||
     data.learnedWords.length > 0 ||
-    data.vocabBookmarks.length > 0
+    data.vocabBookmarks.length > 0 ||
+    hasGuestExperience()
   );
 }
 
@@ -180,7 +186,12 @@ export function buildGuestMigrationPayload(): GuestMigrationPayload {
       return { difficulty, storyId, results };
     });
 
-  return { stories, learnedWords: data.learnedWords, vocabBookmarks: data.vocabBookmarks };
+  return {
+    stories,
+    learnedWords: data.learnedWords,
+    vocabBookmarks: data.vocabBookmarks,
+    experience: guestExperiencePayload(),
+  };
 }
 
 export function clearGuestProgress(): void {

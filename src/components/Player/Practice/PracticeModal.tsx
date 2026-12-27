@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { IoCheckmark, IoClose, IoLockClosedOutline } from "react-icons/io5";
 import { formatPartList } from "../../../modules/hub/remainingParts";
 import { useBackLayer } from "../../../hooks/useBackNav";
+import { MilkIcon } from "../../ui/MilkIcon";
 
 export type PracticeKind = "quiz" | "words" | "dictation" | "gapFill" | "comic" | "voice";
 
@@ -16,6 +17,8 @@ export interface PracticeOption {
    * the comic game passed. Drawn as a green outline and a tick.
    */
   done: boolean;
+  /** What it still earns; the milk is for no mistakes. */
+  pays?: { xp: number; milk: number };
 }
 
 interface PracticeModalProps {
@@ -32,6 +35,8 @@ interface PracticeModalProps {
   onClose: () => void;
   /** The part is not heard yet: shows what will be here, but nothing starts. */
   locked?: boolean;
+  /** Under the tiles: the nudge to record the part. */
+  footer?: React.ReactNode;
 }
 
 // ── drawings ────────────────────────────────────────────────────────────────
@@ -136,7 +141,7 @@ const GAME_COLUMNS: Record<number, string> = {
  * than a menu. Dialog rules from the design manifest §8: flat 70% backdrop,
  * no blur, dialog-backdrop-in / dialog-panel-in.
  */
-export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, skipped = [], onPickPart, options, onPick, onClose, locked = false }) => {
+export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, skipped = [], onPickPart, options, onPick, onClose, locked = false, footer }) => {
   const { t, i18n } = useTranslation();
   useBackLayer(true, onClose);
   const titleId = useId();
@@ -230,6 +235,17 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
             {t(`practice.${o.kind}Title`)}
           </span>
           <span className={metaClass}>{meta(o)}</span>
+          {o.pays && (o.pays.xp > 0 || o.pays.milk > 0) && (
+            <span className="mt-0.5 flex items-center gap-2 text-[13px] font-bold tabular-nums text-amber-300">
+              {o.pays.xp > 0 && <span>+{o.pays.xp} XP</span>}
+              {o.pays.milk > 0 && (
+                <span className="inline-flex items-center gap-0.5">
+                  <MilkIcon size={15} />+{o.pays.milk}
+                  <span className="sr-only">{t("xp.glasses", { count: o.pays.milk })}</span>
+                </span>
+              )}
+            </span>
+          )}
         </span>
       </button>
     );
@@ -287,6 +303,8 @@ export const PracticeModal: React.FC<PracticeModalProps> = ({ part, nextPart, sk
             {games.map((o, i) => renderTile(o, hero ? i + 1 : i))}
           </div>
         </div>
+
+        {!locked && footer}
 
         {!locked && skipped.length > 0 && onPickPart && (
           <div className="flex flex-col gap-2 border-t border-panel-line pt-3">

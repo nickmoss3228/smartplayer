@@ -44,12 +44,13 @@ describe("contract: wallet", () => {
     assert.equal(body.staleSoon.cream?.amount, 3);
   });
 
-  it("POST /api/progress/phrase-repeat pays and answers in the contract's shape", async () => {
+  it("POST /api/progress/phrase-repeat pays nothing and answers in the contract's shape", async () => {
     const u = await registerUser();
     const res = await api("POST", "/api/progress/phrase-repeat", { token: u.token, body: { repeatCount: 2 } });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     const body = matches(PhraseRepeatResponse, res.body);
-    assert.ok(body.milkAwarded > 0);
+    assert.equal(body.milkAwarded, 0);
+    assert.equal(body.bonus, null);
   });
 
   it("POST /api/progress/phrase-repeat refuses what it always refused, with the same message", async () => {

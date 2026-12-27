@@ -11,6 +11,10 @@ import { TimeMarkers } from '../Player/Controls/TimeMarkers';
 import { formatTime } from '../Player/hooks/constants';
 import { playerThemes } from '../Player/playerThemes';
 import WordsButton from '../Player/Vocabulary/WordsButton';
+import type { SentenceProgress } from '../Player/WaveformDisplay';
+import XpBar from '../Experience/XpBar';
+import { ExperienceDemo, useExperience, type Gain } from '../../context/ExperienceContext';
+import { listeningXp, type Repeats } from '../../modules/experience/math';
 import Sheet from '../Sheet/Sheet';
 import { useWordLook, wordPageClass } from '../../modules/vocab/wordLook';
 import PartQuiz, { QUESTION } from './PartQuiz';
@@ -45,6 +49,7 @@ export const TRY_PEAKS = [
   [1,1,1,1,2,1,1,69,28,40,99,78,87,52,4,60,43,17,68,45,18,9,1,1,1,36,69,47,32,54,58,10,52,47,37,30,46,45,52,25,44,40,33,32,17,9,2,1,1,2],
 ];
 const BARS = TRY_PEAKS.flat();
+const STARTS = MARKERS.map((m) => m.time);
 
 /**
  * The top of the part's comic, small and shipped with the page: it fills the frame while the
@@ -71,16 +76,16 @@ function useWide() {
 }
 
 /** The desktop waveform, drawn from the measured peaks where the app's is drawn by wavesurfer: same colours, same phrase marks. */
-function Waveform({ demo, onPhrase }: { demo: PhraseDemo; onPhrase: (time: number) => void }) {
+function Waveform({ demo, onPhrase, sentences }: { demo: PhraseDemo; onPhrase: (time: number) => void; sentences: SentenceProgress }) {
   const box = useRef<HTMLDivElement>(null);
   const { onTime } = demo;
   useEffect(() => onTime((s) => box.current?.style.setProperty('--played', String(Math.min(1, Math.max(0, (s - START) / LENGTH))))), [onTime]);
   const bars = BARS.map((p, i) => <i key={i} style={{ height: `${Math.max(5, p)}%` }} />);
   return (
-    <div ref={box} className="tpl-wave relative h-[60px] rounded-tile bg-black/15 px-2 py-1">
+    <div ref={box} data-milk-origin className="tpl-wave relative isolate h-[60px] rounded-tile bg-black/15 px-2 py-1">
       <span className="tpl-bars" aria-hidden="true">{bars}</span>
       <span className="tpl-bars tpl-bars-on" aria-hidden="true">{bars}</span>
-      <TimeMarkers timeMarkers={MARKERS} durationSeconds={LENGTH} onMarkerClick={onPhrase} activeIndex={demo.phrase} />
+      <TimeMarkers timeMarkers={MARKERS} durationSeconds={LENGTH} onMarkerClick={onPhrase} activeIndex={demo.phrase} sentences={sentences} />
     </div>
   );
 }
@@ -105,6 +110,36 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
     setClock(formatTime(at.current));
   }), [onTime]);
   const getAudioTime = useCallback(() => at.current, []);
+
+  // XP as the app counts it, but only for show: nothing here is saved.
+  const { economy } = useExperience();
+  const { done } = demo;
+  const [earned, setEarned] = useState<{ xp: number; gain: Gain | null; sentences: SentenceProgress }>({
+    xp: 0,
+    gain: null,
+    sentences: { best: MARKERS.map(() => 0), missed: [], last: null },
+  });
+  const counted = useRef(0);
+  useEffect(() => {
+    if (!done || done.id === counted.current) return;
+    counted.current = done.id;
+    const { id, index } = done;
+    const repeats = Math.min(3, Math.max(1, done.repeats)) as Repeats;
+    setEarned(({ xp, sentences }) => {
+      const seconds = (STARTS[index + 1] ?? LENGTH) - STARTS[index];
+      const more = listeningXp(economy, { difficulty: 'easy', seconds, repeats, fullPay: sentences.best[index] === 0 }, () => 0.5);
+      return {
+        xp: xp + more,
+        gain: { id, kind: 'sentence', xp: more, milk: 0, sentence: index },
+        sentences: { best: sentences.best.map((b, i) => (i === index ? Math.max(b, repeats) : b)), missed: [], last: { id, index, repeats } },
+      };
+    });
+  }, [done, economy]);
+  const xpBar = (
+    <ExperienceDemo xp={earned.xp} gain={earned.gain}>
+      <XpBar markers={STARTS} duration={LENGTH} className="mt-4" />
+    </ExperienceDemo>
+  );
 
   // both sentences heard to the end: the practice lights up
   const was = useRef(false);
@@ -182,7 +217,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
       <div className="flex flex-1 flex-col gap-4 text-left">
         <div className="tpl-ahead h-[200px]" style={AHEAD}>{leo?.comicUrl && <ComicsDisplay variant="banner" src={leo.comicUrl} title={t('landingV.player.title')} />}</div>
         <div className="flex flex-col gap-1.5">
-          <Waveform demo={demo} onPhrase={toPhrase} />
+          <Waveform demo={demo} onPhrase={toPhrase} sentences={earned.sentences} />
           <div className="flex items-center justify-between gap-4 text-[12px] tabular-nums text-white">
             <span className="font-mono">{clock}</span>
             <span className="text-[15px] font-semibold" role="status">{status}</span>
@@ -190,6 +225,7 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
           </div>
         </div>
         {controls('desktop')}
+        {xpBar}
         <button
           type="button"
           disabled={!leo}
@@ -214,12 +250,13 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
             type="button"
             disabled={!leo}
             onClick={() => open('quiz')}
-            className={`flex min-h-16 w-full flex-col items-start justify-center rounded-tile px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${heard ? 'tpl-lit bg-ink text-panel-text shadow-lg' : 'bg-white/[0.18] text-ink'}`}
+            className={`flex min-h-16 w-full flex-col items-start justify-center rounded-tile px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${heard ? 'tpl-lit bg-ink text-panel-text shadow-lg' : 'bg-white/[0.18] text-white'}`}
           >
             <b className="text-[15px] font-bold leading-snug">{t('practice.button')}</b>
-            <span className={`text-[12.5px] leading-snug ${heard ? 'text-panel-dim' : 'text-ink/75'}`}>{count}</span>
+            <span className={`text-[12.5px] leading-snug ${heard ? 'text-panel-dim' : 'text-white/90'}`}>{count}</span>
           </button>
         </div>
+        <div data-milk-origin>
         <MobileProgressBar
           getAudioTime={getAudioTime}
           durationSeconds={LENGTH}
@@ -229,8 +266,11 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
           currentTime={clock}
           duration={formatTime(LENGTH)}
           isLoading={!demo.ready && !demo.failed}
+          sentences={earned.sentences}
         />
+        </div>
         <div className="mt-3">{controls('mobile')}</div>
+        {xpBar}
       </div>
     );
   }
@@ -240,14 +280,14 @@ export default function TryPlayer({ demo, leo }: { demo: PhraseDemo; leo: LeoPar
       <div className="tpl-in bg-white/15">
         <header className="relative flex min-h-[52px] items-center justify-center md:min-h-0">
           {view !== 'player' && (
-            <button type="button" onClick={() => open('player')} aria-label={t('player.back')} className="absolute -left-2 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-black/60 transition-colors hover:text-black">
+            <button type="button" onClick={() => open('player')} aria-label={t('player.back')} className="absolute -left-2 grid h-11 w-11 cursor-pointer place-items-center rounded-full text-white transition-colors">
               <IoChevronBack className="h-5 w-5" aria-hidden="true" />
             </button>
           )}
           <div className={`min-w-0 text-center ${wide && view === 'player' ? 'mr-auto !text-left' : ''}`}>
-            <p className="text-lg font-bold leading-tight text-ink md:text-[22px] md:font-extrabold md:tracking-tight">{t('landingV.player.title')}</p>
+            <p className="text-lg font-bold leading-tight text-white md:text-[22px] md:font-extrabold md:tracking-tight">{t('landingV.player.title')}</p>
             {/* a phone says here what it is doing; the desktop player says it under the waveform */}
-            {view === 'player' && <p className="mt-0.5 text-[14px] font-medium leading-snug text-ink/80" role={wide ? undefined : 'status'}>{wide ? t('landingV.player.story') : status}</p>}
+            {view === 'player' && <p className="mt-0.5 text-[14px] font-medium leading-snug text-white/90" role={wide ? undefined : 'status'}>{wide ? t('landingV.player.story') : status}</p>}
           </div>
         </header>
         {body}

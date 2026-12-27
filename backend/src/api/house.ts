@@ -45,6 +45,8 @@ export const HouseState = z.object({
   warmThrough: z.string().nullable(),
   /** Milk given back for the old house's furniture; 0 if none. */
   furnitureRefund: z.number().int(),
+  /** The colours of the room: "classic", or one a level opened. */
+  roomLook: z.string().optional(),
 });
 export type HouseState = z.infer<typeof HouseState>;
 
@@ -72,6 +74,10 @@ export const SaveHouseLayoutBody = z.object({
   layout: z.array(HouseEntry),
 });
 export type SaveHouseLayoutBody = z.infer<typeof SaveHouseLayoutBody>;
+
+/** PUT /api/progress/house/look */
+export const RoomLookBody = z.object({ look: z.string().max(40) });
+export type RoomLookBody = z.infer<typeof RoomLookBody>;
 
 /** POST /api/progress/house/churn */
 export const ChurnBody = z.object({

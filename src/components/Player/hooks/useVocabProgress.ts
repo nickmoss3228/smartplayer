@@ -7,7 +7,9 @@ import {
   getGuestLearnedWords,
   saveGuestLearnedWords,
 } from "../../../services/guestProgress";
-import { useWallet } from "../../../context/WalletContext";
+import { useExperience, useExperienceActions } from "../../../context/ExperienceContext";
+import { guestQuiz } from "../../../modules/experience/guestExperience";
+import type { VocabRound } from "@api/economy";
 
 // Tracks which vocab words (by lowercased audioKey/word) the student has
 // ever correctly identified in a VocabQuiz — fetched once so chips in the
@@ -17,7 +19,8 @@ import { useWallet } from "../../../context/WalletContext";
 // it survives a reload and can be migrated into their account on signup.
 export function useVocabProgress(enabled: boolean) {
   const [learnedWords, setLearnedWords] = useState<Set<string>>(new Set());
-  const { setWalletDirect, announceBonus } = useWallet();
+  const { economy } = useExperience();
+  const { applyReward } = useExperienceActions();
 
   useEffect(() => {
     const token = localStorage.getItem("token");
@@ -30,7 +33,9 @@ export function useVocabProgress(enabled: boolean) {
       .catch(() => {});
   }, [enabled]);
 
-  const markLearned = useCallback((words: string[]) => {
+  // `round` names the part when this was its whole word quiz, which pays XP and
+  // milk by the first-try score; words alone are only learned.
+  const markLearned = useCallback((words: string[], round?: VocabRound) => {
     if (words.length === 0) return;
     setLearnedWords((prev) => {
       const next = new Set(prev);
@@ -41,15 +46,16 @@ export function useVocabProgress(enabled: boolean) {
     const token = localStorage.getItem("token");
     if (!token) {
       saveGuestLearnedWords(words);
+      if (round) {
+        const passed = round.correct >= Math.ceil(round.total * 0.7);
+        applyReward(guestQuiz(economy, round, "vocab", { passed, perfect: round.correct === round.total }), { kind: "quiz" });
+      }
       return;
     }
-    submitLearnedWords(token, words)
-      .then(({ wallet, bonus }) => {
-        if (wallet) setWalletDirect(wallet);
-        announceBonus(bonus);
-      })
+    submitLearnedWords(token, words, round)
+      .then(({ reward }) => applyReward(reward, { kind: "quiz" }))
       .catch(() => {});
-  }, [setWalletDirect, announceBonus]);
+  }, [applyReward, economy]);
 
   return { learnedWords, markLearned };
 }

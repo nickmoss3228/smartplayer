@@ -49,6 +49,10 @@ export const WARDROBE_ITEMS: readonly WardrobeItem[] = Object.freeze([
   { id: "beret", slot: "hat", price: 18, currency: "bitAward" },
   { id: "party", slot: "hat", price: 2, currency: "cream" },
   { id: "viking", slot: "hat", price: 12, currency: "cream" },
+  { id: "headphones", slot: "hat", price: 4, currency: "cream" },
+  { id: "goggles", slot: "hat", price: 20, currency: "bitAward" },
+  { id: "graduate", slot: "hat", price: 6, currency: "cream" },
+  { id: "captain", slot: "hat", price: 8, currency: "cream" },
   // shoes
   { id: "rainboots", slot: "shoes", price: 15, currency: "bitAward" },
   { id: "sneakers", slot: "shoes", price: 2, currency: "cream" },
@@ -60,6 +64,7 @@ export const WARDROBE_ITEMS: readonly WardrobeItem[] = Object.freeze([
   { id: "sweater", slot: "outfit", price: 4, currency: "cream" },
   { id: "cape", slot: "outfit", price: 10, currency: "cream" },
   { id: "medal", slot: "outfit", price: 20, currency: "bitAward" },
+  { id: "backpack", slot: "outfit", price: 5, currency: "cream" },
 ]);
 
 const BY_ID = new Map(WARDROBE_ITEMS.map((i): [string, WardrobeItem] => [i.id, i]));

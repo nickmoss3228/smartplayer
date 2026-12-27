@@ -247,6 +247,8 @@ export const usePlayerControls = ({
         isSegmentTransitioningRef.current = false;
 
        applySequenceStartSpeed();
+        // The play button shows the session: without this it stayed on «play» while the sentence sounded.
+        if (isEnhancedModeRef.current) onEnhancedSessionChange?.(true);
 
         // Seek to the clicked time and start playback after a short delay to ensure the seek operation has completed.
         wavesurfer.current.seekTo(time / dur);
@@ -266,6 +268,7 @@ export const usePlayerControls = ({
       repeatCountRef,
       currentRepeatRef,
       isSegmentTransitioningRef,
+      isEnhancedModeRef,
       wavesurfer,
       onEnhancedSessionChange,
     ],

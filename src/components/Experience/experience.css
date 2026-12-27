@@ -1,0 +1,93 @@
+/* Experience in the player: the level bar, the XP that flies into it, and the
+   burst that takes the progress dot's place when a sentence is finished. */
+
+:root {
+  --xp-gold: #ffc42e;
+  --xp-gold-bright: #ffe169;
+}
+
+/* ── The bar ─────────────────────────────────────────────────────────────── */
+.xp-fill { transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1); }
+.xp-fill.is-reset { transition: none; }
+
+@keyframes xp-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  35% { transform: translateY(-5px) rotate(-4deg); }
+  65% { transform: translateY(0) rotate(3deg); }
+}
+.xp-hop { animation: xp-hop 460ms var(--ease-enter); }
+
+@keyframes xp-shine { from { transform: translateX(-100%); } to { transform: translateX(420%); } }
+.xp-shine { animation: xp-shine 720ms ease-out both; }
+
+/* A word's XP: small, over the bar, no flight. */
+@keyframes xp-pop {
+  0% { opacity: 0; transform: translateY(6px) scale(0.7); }
+  25% { opacity: 1; transform: translateY(0) scale(1.08); }
+  70% { opacity: 1; transform: translateY(-4px) scale(1); }
+  100% { opacity: 0; transform: translateY(-14px) scale(0.95); }
+}
+.xp-pop { animation: xp-pop 1000ms var(--ease-enter) both; }
+
+/* ── The flight ──────────────────────────────────────────────────────────── */
+@keyframes xp-fly-x { 0%, 42% { transform: translateX(0); } 100% { transform: translateX(var(--xp-dx)); } }
+@keyframes xp-fly-y {
+  0% { transform: translateY(8px); }
+  18%, 42% { transform: translateY(-20px); animation-timing-function: cubic-bezier(0.4, 0, 0.7, 1); }
+  100% { transform: translateY(var(--xp-dy)); }
+}
+@keyframes xp-fly-chip {
+  0% { opacity: 0; transform: scale(0.3); }
+  16% { opacity: 1; transform: scale(1.22); }
+  26%, 42% { opacity: 1; transform: scale(1); }
+  90% { opacity: 1; transform: scale(0.62); }
+  100% { opacity: 0; transform: scale(0.4); }
+}
+.xp-fly-x { animation: xp-fly-x var(--xp-ms) cubic-bezier(0.5, 0, 0.6, 1) both; }
+.xp-fly-y { animation: xp-fly-y var(--xp-ms) linear both; }
+.xp-fly-chip { animation: xp-fly-chip var(--xp-ms) ease-in-out both; }
+
+/* ── The burst on the progress dot ───────────────────────────────────────── */
+@keyframes xp-star {
+  0% { opacity: 0; transform: scale(0.2) rotate(-70deg); }
+  30% { opacity: 1; transform: scale(1.25) rotate(8deg); }
+  55%, 75% { opacity: 1; transform: scale(1) rotate(0); }
+  100% { opacity: 0; transform: scale(0.5) rotate(20deg); }
+}
+@keyframes xp-ring { 0% { opacity: 0.9; transform: scale(0.2); } 70%, 100% { opacity: 0; transform: scale(1.1); } }
+@keyframes xp-spark {
+  0%, 12% { opacity: 0; transform: rotate(var(--a)) translateY(-6px) scale(0.4); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(-25px) scale(0.6); }
+}
+.xp-star { animation: xp-star 1000ms var(--ease-enter) both; }
+.xp-ring { animation: xp-ring 800ms ease-out both; }
+.xp-spark { animation: xp-spark 760ms ease-out both; }
+/* The dot itself steps aside while the star is up. */
+@keyframes xp-dot-aside { 0%, 78% { opacity: 0; } 100% { opacity: 1; } }
+.xp-dot-aside { animation: xp-dot-aside 1000ms linear both; }
+
+/* A finished piece of the phone's bar flashes white and settles into its colour. */
+@keyframes xp-piece-done { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
+.xp-piece-done { animation: xp-piece-done 700ms ease-out both; }
+
+/* The finished sentence's stretch of the bar fills in. */
+@keyframes xp-segment { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.xp-segment-in { transform-origin: left; animation: xp-segment 480ms var(--ease-enter) both; }
+
+/* ── The penguin dropping by ─────────────────────────────────────────────── */
+@keyframes visit-in-left { from { opacity: 0; transform: translateX(-120%) rotate(-14deg); } }
+@keyframes visit-in-right { from { opacity: 0; transform: translateX(120%) rotate(14deg); } }
+@keyframes visit-in-below { from { opacity: 0; transform: translateY(120%); } }
+@keyframes visit-out { to { opacity: 0; transform: translateY(40%) scale(0.9); } }
+.visit-in-left { animation: visit-in-left 620ms cubic-bezier(0.2, 1.2, 0.35, 1) both; }
+.visit-in-right { animation: visit-in-right 620ms cubic-bezier(0.2, 1.2, 0.35, 1) both; }
+.visit-in-below { animation: visit-in-below 620ms cubic-bezier(0.2, 1.2, 0.35, 1) both; }
+.visit-out { animation: visit-out 260ms ease-in both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-hop, .xp-shine, .xp-segment-in, .xp-dot-aside, .visit-out,
+  .visit-in-left, .visit-in-right, .visit-in-below { animation: none; }
+  .xp-ring, .xp-spark, .xp-piece-done { display: none; }
+  .xp-fill { transition: none; }
+}

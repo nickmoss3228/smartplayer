@@ -15,7 +15,7 @@ export default function MascotPreview() {
   const [action, setAction] = useState<MascotAction>('idle');
   const [replay, setReplay] = useState(0);
   const [log, setLog] = useState<string[]>([]);
-  // the wardrobe (switched off in the app, WARDROBE_ON): dress him in anything from the catalog
+  // the wardrobe: dress him in anything from the catalog
   const [look, setLook] = useState<PenguinLook>({ ...DEFAULT_PENGUIN_LOOK });
 
   const pickAction = (a: MascotAction) => {
