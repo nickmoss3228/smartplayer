@@ -1,0 +1,12 @@
+{
+  "name": "santa-game",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "serve": "node --env-file=.env server.mjs",
+    "start": "npm run build && npm run serve"
+  }
+}
