@@ -1,54 +1,41 @@
 // helpers/ownerNotifications.ts
 //
 // What the owner is told on Telegram, one function per event. Add new events
-// here. Messages carry the username and nothing more identifying: no email,
-// phone number or IP address, because they leave for Google and Telegram.
+// here. Messages leave Russia for Google and Telegram, so they carry nothing a
+// person typed or can be named by: no username, feedback text, email, phone
+// number or IP address. They say that something happened; the admin panel says who.
 
 import type { Request } from "express";
 
-import { userDocs } from "../db/index.js";
 import type { PaymentWithItems } from "../db/repos/payments.repo.js";
 import { notify } from "../services/telegram.service.js";
+import { safePath } from "./errorAlerts.js";
 import { describeRequest } from "./sessionStore.js";
 
-export function notifySignup(username: string, req: Request): void {
-  notify(`New account: ${username}\nDevice: ${describeRequest(req).deviceLabel}`);
+export function notifySignup(req: Request): void {
+  notify(`New account\nDevice: ${describeRequest(req).deviceLabel}`);
 }
 
-export function notifyLogin(username: string, req: Request): void {
-  notify(`Login: ${username}\nDevice: ${describeRequest(req).deviceLabel}`);
+export function notifyLogin(req: Request): void {
+  notify(`Login\nDevice: ${describeRequest(req).deviceLabel}`);
 }
 
-export function notifyFeedback(
-  feedback: { name: string; message: string; page?: string | null },
-  username: string | null,
-): void {
-  const from = username ? `${feedback.name} (account: ${username})` : `${feedback.name} (not signed in)`;
-  const page = feedback.page ? `\nPage: ${feedback.page}` : "";
-  notify(`Feedback from ${from}${page}\n\n${feedback.message}`);
+export function notifyFeedback(page: string | null, signedIn: boolean): void {
+  const where = page ? `\nPage: ${safePath(page)}` : "";
+  notify(`New feedback (${signedIn ? "signed in" : "not signed in"})${where}\nRead it in the admin panel.`);
 }
 
-/** Never rejects: the money is already settled, whatever happens here. */
-export async function notifyPayment(
-  outcome: "granted" | "amount_mismatch",
-  payment: PaymentWithItems,
-): Promise<void> {
-  try {
-    const user = await userDocs.loadUser(payment.userId);
-    const title =
-      outcome === "granted"
-        ? "Purchase"
-        : "Payment needs checking: the amount paid does not match the order, nothing was granted";
-    notify(
-      [
-        title,
-        `User: ${user?.username ?? "deleted account"}`,
-        `Items: ${payment.items.map((item) => item.sku).join(", ")}`,
-        `Order total: ${(payment.amountMinor / 100).toFixed(2)} ${payment.currency}`,
-        `Order: ${payment.id}`,
-      ].join("\n"),
-    );
-  } catch (error) {
-    console.error("[telegram] payment notification failed:", (error as Error).message);
-  }
+export function notifyPayment(outcome: "granted" | "amount_mismatch", payment: PaymentWithItems): void {
+  const title =
+    outcome === "granted"
+      ? "Purchase"
+      : "Payment needs checking: the amount paid does not match the order, nothing was granted";
+  notify(
+    [
+      title,
+      `Items: ${payment.items.map((item) => item.sku).join(", ")}`,
+      `Order total: ${(payment.amountMinor / 100).toFixed(2)} ${payment.currency}`,
+      `Order: ${payment.id}`,
+    ].join("\n"),
+  );
 }

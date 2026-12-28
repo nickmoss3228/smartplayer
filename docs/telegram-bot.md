@@ -13,10 +13,10 @@ The relay exists because the production server is in Russia and cannot reach
 
 | Event | Message |
 |---|---|
-| New account | username, device type |
-| Login | username, device type. Sessions last 7 days, so an ordinary visit is not a login |
-| Feedback | the name and text typed into the form, the page, the username if signed in |
-| Purchase | username, items, order total, order id |
+| New account | device type |
+| Login | device type. Sessions last 7 days, so an ordinary visit is not a login |
+| Feedback | the page, and whether the person was signed in. Read the text in the admin panel |
+| Purchase | items, order total, order id |
 | Payment with a wrong amount | the same, marked "needs checking"; nothing was granted |
 | Server error | status, method and path (ids blanked), e.g. `500 POST /api/feedback` |
 | Crash, unhandled rejection, failed payment check | the error's type and place in the code |
@@ -28,9 +28,9 @@ because database errors quote people's data; read them with `docker logs smartpl
 Not covered: the server being completely down, or failing to start. Nothing is left
 running to send the alert. The GitHub uptime check emails about that.
 
-No email address, phone number or IP address is sent. Feedback text is passed on as
-written, so it contains whatever the person typed. Messages pass through Google and
-Telegram, both outside Russia.
+Messages pass through Google and Telegram, both outside Russia. So no username, email
+address, phone number, IP address or feedback text is sent: the message says that
+something happened, and the admin panel has the details.
 
 To add an event: a function in `backend/src/helpers/ownerNotifications.ts`, called
 after the thing has been saved.

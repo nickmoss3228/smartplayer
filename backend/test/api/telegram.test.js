@@ -71,11 +71,12 @@ async function pay(u, sim) {
 }
 
 describe("telegram notifications", () => {
-  it("reports a new account once, without the phone number", async () => {
+  it("reports a new account once, without the username or phone number", async () => {
     const u = await registerUser();
     const all = await texts();
     assert.equal(all.length, 1, JSON.stringify(all));
-    assert.match(all[0], new RegExp(`^New account: ${u.username}\n`));
+    assert.match(all[0], /^New account\nDevice: /);
+    assert.ok(!all[0].includes(u.username));
     assert.ok(!all[0].includes(u.phoneNumber.slice(1)));
     assert.equal(received[0].secret, SECRET);
   });
@@ -93,24 +94,27 @@ describe("telegram notifications", () => {
     assert.equal(good.status, 200, JSON.stringify(good.body));
     const all = await texts();
     assert.equal(all.length, 1, JSON.stringify(all));
-    assert.match(all[0], new RegExp(`^Login: ${u.username}\n`));
+    assert.match(all[0], /^Login\nDevice: /);
+    assert.ok(!all[0].includes(u.username));
   });
 
-  it("reports feedback from a guest and from an account", async () => {
+  it("reports feedback from a guest and from an account, without the name or the words", async () => {
     const u = await registerUser();
     const body = { name: "Anna", message: "Too <b>fast</b>", page: "/lessons?x=1" };
     assert.equal((await api("POST", "/api/feedback", { body })).status, 201);
     assert.equal((await api("POST", "/api/feedback", { token: u.token, body })).status, 201);
-    const all = (await texts()).slice(1);
-    assert.equal(all[0], "Feedback from Anna (not signed in)\nPage: /lessons\n\nToo <b>fast</b>");
-    assert.match(all[1], new RegExp(`^Feedback from Anna \\(account: ${u.username}\\)`));
+    assert.deepEqual((await texts()).slice(1), [
+      "New feedback (not signed in)\nPage: /lessons\nRead it in the admin panel.",
+      "New feedback (signed in)\nPage: /lessons\nRead it in the admin panel.",
+    ]);
   });
 
   it("reports a purchase once, even when the callback is delivered twice", async () => {
     const u = await registerUser();
     const order = await pay(u, { deliver: "twice" });
     const text = await waitForText(/^Purchase/);
-    assert.match(text, new RegExp(`User: ${u.username}\nItems: story-easy-leo\nOrder total: 290\\.00 `));
+    assert.match(text, /^Purchase\nItems: story-easy-leo\nOrder total: 290\.00 /);
+    assert.ok(!text.includes(u.username));
     assert.ok(text.includes(order.orderId));
     await new Promise((r) => setTimeout(r, 600)); // the duplicate lands ~200ms behind
     assert.equal((await texts()).filter((t) => t.startsWith("Purchase")).length, 1);

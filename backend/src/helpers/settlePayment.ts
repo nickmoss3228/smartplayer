@@ -219,7 +219,7 @@ export async function settlePayment(
         `acquirer says ${confirmed.amountMinor}, order says ${known.amountMinor}. NOT granting.`
     );
     await paymentsRepo.markFailed(known.id, confirmed.raw ?? null);
-    void notifyPayment("amount_mismatch", known);
+    notifyPayment("amount_mismatch", known);
     return { outcome: "amount_mismatch", payment: known };
   }
 
@@ -256,7 +256,7 @@ export async function settlePayment(
     return { outcome: "replay", payment: known };
   }
 
-  void notifyPayment("granted", payment);
+  notifyPayment("granted", payment);
   return { outcome: "granted", payment };
 }
 

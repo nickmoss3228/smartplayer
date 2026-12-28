@@ -51,7 +51,7 @@ export const createFeedback = async (req: Request, res: Response) => {
       page: cleanPage(page),
     });
 
-    notifyFeedback(toJson(feedback), req.user?.username ?? null);
+    notifyFeedback(feedback.page ?? null, Boolean(req.user));
     res.status(201).json({ success: true, feedback: toJson(feedback) });
   } catch (err) {
     console.error("createFeedback error:", err);

@@ -280,7 +280,7 @@ export async function signup(req: Request, res: Response) {
           devices: result.devices,
         });
       }
-      notifySignup(user.username, req);
+      notifySignup(req);
       // Same body verifyPhone returns on success, so the client has exactly
       // one shape to understand for "you are signed in".
       return res.status(201).json({
@@ -404,7 +404,7 @@ export async function login(req: Request, res: Response) {
       });
     }
 
-    notifyLogin(user.username, req);
+    notifyLogin(req);
     res.json({
       message: "Login successful",
       token: result.token,
@@ -518,7 +518,7 @@ export async function verifyPhone(req: Request, res: Response) {
       });
     }
 
-    (isNewAccount ? notifySignup : notifyLogin)(user.username, req);
+    (isNewAccount ? notifySignup : notifyLogin)(req);
     res.json({ token: result.token, user: { id: user._id, username: user.username, email: user.email, phoneNumber: user.phoneNumber, createdAt: user.createdAt, ...onboardingFields(user) } });
   } catch (error) {
     console.error("Phone verification error:", error);
