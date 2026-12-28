@@ -227,13 +227,13 @@ export async function signup(req: Request, res: Response) {
       await userDocs.deleteUser(existingUser._id, { pendingOnly: true });
     } else if (existingUser) {
       if (existingUser.username === username) {
-        return res.status(400).json({ message: "Username already exists" });
+        return res.status(400).json({ message: "Username already exists", code: "USERNAME_TAKEN" });
       }
       if (email && existingUser.email === email.toLowerCase()) {
-        return res.status(400).json({ message: "Email already exists" });
+        return res.status(400).json({ message: "Email already exists", code: "EMAIL_TAKEN" });
       }
       if (existingUser.phoneNumber === phoneNumber) {
-        return res.status(400).json({ message: "Phone number already exists" });
+        return res.status(400).json({ message: "Phone number already exists", code: "PHONE_TAKEN" });
       }
     }
 
@@ -322,7 +322,7 @@ export async function signup(req: Request, res: Response) {
     // Two accounts racing for the same username/phone lose the unique index
     // rather than the findOne above. Report the collision, not a server fault.
     if (userDocs.isUniqueViolation(error)) {
-      return res.status(400).json({ message: "That username or phone number is already taken" });
+      return res.status(400).json({ message: "That username or phone number is already taken", code: "IDENTITY_TAKEN" });
     }
     res.status(500).json({ message: "Server error" });
   }
@@ -351,7 +351,7 @@ export async function login(req: Request, res: Response) {
     // One check for both "no such account" and "wrong password", taking the
     // same time either way — see passwordMatches.
     if (!(await passwordMatches(user, password))) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      return res.status(401).json({ message: "Invalid credentials", code: "INVALID_CREDENTIALS" });
     }
 
     if (user.banned) {
@@ -561,7 +561,7 @@ export async function startPhoneVerification(req: Request, res: Response) {
       ? await userDocs.loadUserBy("email", usernameOrEmail)
       : await userDocs.loadUserBy("username", usernameOrEmail)) as UserDoc;
     if (!(await passwordMatches(user, password))) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      return res.status(401).json({ message: "Invalid credentials", code: "INVALID_CREDENTIALS" });
     }
     if (user.banned) {
       return res
@@ -581,7 +581,7 @@ export async function startPhoneVerification(req: Request, res: Response) {
       });
     }
     if (await userDocs.phoneTakenByOther(phoneNumber, user._id)) {
-      return res.status(400).json({ message: "Phone number already exists" });
+      return res.status(400).json({ message: "Phone number already exists", code: "PHONE_TAKEN" });
     }
     const ticket = makeTicket();
     // Cooldown is not a failure — see login. The ticket is live regardless, so

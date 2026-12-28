@@ -18,11 +18,15 @@
  * It appears only as the focus ring.
  */
 
-export const buttonBase =
-  'inline-flex items-center justify-center gap-2 rounded-[3px] text-[15px] font-semibold ' +
+const buttonShared =
+  'inline-flex items-center justify-center gap-2 text-[15px] font-semibold ' +
   'no-underline cursor-pointer transition ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal ' +
   'disabled:cursor-not-allowed disabled:opacity-45'
+
+export const buttonBase = `rounded-[3px] ${buttonShared}`
+/** For a button set inside a rounded card or sheet: the auth kit's forms. */
+export const buttonBaseTile = `rounded-tile ${buttonShared}`
 
 export const buttonTone = {
   primary: 'bg-ink text-white hover:opacity-90',

@@ -47,12 +47,12 @@ const DeviceLimitPanel = ({ limit, onFreed, onCancel }: DeviceLimitPanelProps) =
   };
 
   return (
-    <div className="mb-5 bg-white border border-line rounded-[3px] animate-fade-in">
+    <div className="mb-5 bg-white border border-line rounded-tile animate-fade-in">
       <div className="px-4 py-3.5 border-b border-line">
         <p className="m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-dim">
           {t("login.deviceLimit.title")}
         </p>
-        <p className="m-0 mt-2 text-sm leading-relaxed text-[#47586a]">
+        <p className="m-0 mt-2 text-sm leading-relaxed text-dim">
           {t("login.deviceLimit.description")}
         </p>
       </div>
@@ -61,7 +61,7 @@ const DeviceLimitPanel = ({ limit, onFreed, onCancel }: DeviceLimitPanelProps) =
         {limit.devices.map((device) => (
           <li
             key={device.deviceId}
-            className="flex items-center justify-between gap-3 px-4 py-3 border-b border-[#eef2f6] last:border-b-0"
+            className="flex items-center justify-between gap-3 px-4 py-3 border-b border-line last:border-b-0"
           >
             <div className="flex items-center gap-3 min-w-0">
               <svg
@@ -78,7 +78,7 @@ const DeviceLimitPanel = ({ limit, onFreed, onCancel }: DeviceLimitPanelProps) =
               </svg>
               <div className="min-w-0">
                 <p className="m-0 text-sm font-semibold text-ink truncate">{device.label}</p>
-                <p className="m-0 font-mono text-[12px] text-muted">
+                <p className="m-0 font-mono text-[12px] text-dim">
                   {t("login.deviceLimit.lastUsed", {
                     when: formatRelativeTime(device.lastSeenAt, i18n.language),
                   })}
@@ -89,7 +89,7 @@ const DeviceLimitPanel = ({ limit, onFreed, onCancel }: DeviceLimitPanelProps) =
               type="button"
               onClick={() => handleEvict(device.deviceId)}
               disabled={pendingId !== null}
-              className="flex-none h-9 px-3.5 flex items-center justify-center bg-transparent border border-line-strong rounded-[3px] text-[13px] text-ink cursor-pointer hover:border-ink disabled:opacity-50 disabled:cursor-not-allowed focus:outline-2 focus:outline-offset-2 focus:outline-signal"
+              className="flex-none h-11 px-3.5 flex items-center justify-center bg-transparent border border-line-strong rounded-tile text-[13px] text-ink cursor-pointer hover:border-ink disabled:opacity-50 disabled:cursor-not-allowed focus:outline-2 focus:outline-offset-2 focus:outline-signal"
             >
               {pendingId === device.deviceId ? (
                 <IoSyncOutline size={14} className="animate-spin" />

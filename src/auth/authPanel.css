@@ -11,3 +11,17 @@
 @media (prefers-reduced-motion: reduce) {
   .ap-dot > i { animation: none !important; }
 }
+
+/* ── the waterline (IcebergLanding/Wave.tsx). Its rules live in the landing's
+   stylesheet, which these pages do not load, so they are set here. ── */
+.ap-water .dv-wave { position: relative; overflow: hidden; margin: -1px 0; pointer-events: none; }
+/* wider than on the landing, because the panel is narrow: at 200% the waves stand too steep.
+   1px past the bottom, so no line shows between the water and the panel. */
+.ap-water .dv-wave svg { position: absolute; left: 0; bottom: -1px; width: 440%; height: calc(100% + 1px); display: block; }
+.ap-water .dv-wave-back { animation: ap-slide 44s linear infinite; }
+.ap-water .dv-wave-front { animation: ap-slide 30s linear infinite; }
+/* the landing's deep water, between the light water and the dark panel */
+.ap-water .dv-wave-back path { fill: #2a6390; opacity: 1; }
+@keyframes ap-slide { to { transform: translateX(-50%); } }
+/* the panel laps over the wave's last pixels, or a pale seam shows between them */
+.ap-water + .bg-ink { position: relative; margin-top: -3px; }

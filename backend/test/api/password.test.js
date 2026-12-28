@@ -105,6 +105,7 @@ describe("POST /api/change-password", () => {
 
     const reset = await api("POST", "/api/reset", { body: { token, newPassword: "attacker-pass" } });
     assert.equal(reset.status, 400);
+    assert.equal(reset.body.code, "INVALID_RESET_TOKEN"); // the page offers a new link on this
     assert.equal((await login(u.username, "a-brand-new-pass", u.device)).status, 200);
   });
 

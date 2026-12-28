@@ -9,8 +9,8 @@
  * quietly drift.
  *
  * The look follows the approved landing (docs/landing-instrument.html): a light
- * room with one solid dark panel in it, red used ONLY as a signal, 3px radii,
- * mono micro-labels. Red is deliberately not a button fill — #e5484d behind
+ * room with one solid dark panel in it, red used ONLY as a signal, a 12px card
+ * with 8px fields and buttons in it (manifest §4), mono micro-labels. Red is deliberately not a button fill — #e5484d behind
  * white 15px text is 3.9:1, which fails AA — so the primary button is the dark
  * panel colour and red is kept for focus, markers and errors.
  */
@@ -20,8 +20,11 @@ import { useGoBack } from '../hooks/useBackNav'
 import { useTranslation } from 'react-i18next'
 import { IoSyncOutline, IoChevronBack } from 'react-icons/io5'
 import { AuthPanel } from './AuthPanel'
-import { buttonBase, buttonTone } from '../components/ui/buttonStyles'
+import { buttonBaseTile, buttonTone } from '../components/ui/buttonStyles'
 import BrandMark from '../components/Brand/BrandMark'
+import { GREEN, WATER } from '../components/Guide/guideKit'
+import Wave from '../components/IcebergLanding/Wave'
+import penguin from '../assets/penguin/penguin_portrait.webp'
 
 /* ── tokens ────────────────────────────────────────────────────────────────
    The same values as the `@theme` block in App.css, which is the source of
@@ -40,7 +43,7 @@ const microLabel =
   'block font-mono text-[12px] tracking-[0.08em] uppercase text-dim'
 
 const fieldBase =
-  'w-full h-12 px-3.5 bg-white border border-line rounded-[3px] text-[15px] text-ink ' +
+  'w-full h-12 px-3.5 bg-white border border-line rounded-tile text-[15px] text-ink ' +
   'placeholder:text-muted transition-colors ' +
   'focus:outline-2 focus:outline-offset-2 focus:outline-signal focus:border-ink'
 
@@ -68,27 +71,36 @@ interface AuthShellProps {
  */
 export const AuthShell = ({ aside, asideFoot, children }: AuthShellProps) => (
   <div className="min-h-[100dvh] flex flex-col lg:flex-row bg-room text-ink">
-    <div className="lg:hidden flex-none bg-ink text-panel-text px-4 py-3 [@media(max-height:700px)]:py-2 sm:px-8">
+    <div className="lg:hidden flex-none px-4 py-1.5 [@media(max-height:700px)]:py-0.5 sm:px-8">
       <AuthShellHeader />
     </div>
-    <aside className="order-last lg:order-none flex-1 min-h-0 lg:flex-none lg:w-[42%] lg:max-w-[560px] bg-ink text-panel-text px-4 pt-4 pb-4 sm:px-8 lg:px-12 lg:py-14 flex flex-col gap-6 lg:gap-10">
-      <div className="hidden lg:block">
+    {/* The landing's water: the brand is in the air, the scenes are under the surface. */}
+    <aside className="order-last lg:order-none flex-1 min-h-0 lg:flex-none lg:w-[42%] lg:max-w-[560px] flex flex-col">
+      <div className="hidden lg:block flex-none px-12 pt-8 pb-4" style={{ background: WATER }}>
         <AuthShellHeader />
       </div>
+      <div className="ap-water lg:hidden"><Wave from="var(--color-room)" to="var(--color-ink)" /></div>
+      <div className="ap-water hidden lg:block"><Wave from={WATER} to="var(--color-ink)" tall /></div>
+      <div className="flex-1 min-h-0 bg-ink text-panel-text px-4 pb-4 sm:px-8 lg:px-12 lg:pt-4 lg:pb-12 flex flex-col gap-6 lg:gap-10">
       <div className="flex-1 min-h-0 flex flex-col justify-center gap-10">
         <AuthPanel />
         {aside && <div className="hidden lg:block">{aside}</div>}
       </div>
       {asideFoot && (
-        <p className="hidden lg:block m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-dim">
+        <p className="hidden lg:block m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-panel-dim">
           {asideFoot}
         </p>
       )}
+      </div>
     </aside>
 
-    <main className="flex-none lg:flex-1 flex items-start lg:items-center justify-center px-4 py-4 [@media(max-height:700px)]:py-2 sm:px-8 sm:py-10 lg:p-14">
-      <div className="w-full max-w-[460px] bg-white border border-line rounded-[3px] p-6 [@media(max-height:700px)]:p-5 sm:p-10 animate-fade-in">
-        {children}
+    <main className="flex-none lg:flex-1 flex items-start lg:items-center justify-center px-4 pt-14 pb-2 sm:px-8 lg:px-14 lg:pt-24 lg:pb-14">
+      <div className="relative w-full max-w-[460px] animate-fade-in">
+        {/* He looks over the card's edge; the card covers where the picture ends. */}
+        <img src={penguin} alt="" className="absolute right-6 bottom-full -mb-4 h-[76px] w-auto sm:right-10 lg:h-[104px]" />
+        <div className="relative bg-white border border-line rounded-[22px] p-6 [@media(max-height:700px)]:p-5 sm:p-10">
+          {children}
+        </div>
       </div>
     </main>
   </div>
@@ -112,19 +124,19 @@ const AuthShellHeader = () => {
   const { t } = useTranslation()
   const goBack = useGoBack()
   return (
-    <div className="flex-none flex items-center gap-4">
+    <div className="flex-none flex items-center gap-2.5">
       <button
         type="button"
         onClick={goBack}
         aria-label={t('auth.back')}
-        className="flex-none w-8 h-8 -ml-1.5 flex items-center justify-center rounded-[2px] text-panel-dim hover:text-panel-text hover:bg-white/5 cursor-pointer transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-signal"
+        className="flex-none w-11 h-11 -ml-3 flex items-center justify-center rounded-tile text-dim hover:text-ink hover:bg-ink/5 cursor-pointer transition-colors focus:outline-2 focus:outline-offset-2 focus:outline-signal"
       >
         <IoChevronBack size={18} />
       </button>
       <Link
         to="/"
         aria-label={t('brand')}
-        className="flex items-center gap-2 no-underline text-panel-text hover:opacity-80 transition-opacity"
+        className="flex items-center gap-2 no-underline text-ink hover:opacity-80 transition-opacity"
       >
         <BrandMark className="w-5 h-5" />
         <span className="text-[15px] font-extrabold lowercase tracking-tight">{t('brand')}</span>
@@ -133,10 +145,14 @@ const AuthShellHeader = () => {
   )
 }
 
-/** Step rail: details → code → first story. `done` steps show a tick. */
+/**
+ * Step rail: details → code → first story. `done` steps show a tick. The code
+ * step appears only once a code was really sent: the server decides that
+ * (PHONE_VERIFICATION_REQUIRED), and promising an SMS that never comes is worse.
+ */
 export const StepRail = ({ current }: { current: 1 | 2 | 3 }) => {
   const { t } = useTranslation()
-  const steps = [t('auth.steps.details'), t('auth.steps.code'), t('auth.steps.start')]
+  const steps = [t('auth.steps.details'), ...(current === 2 ? [t('auth.steps.code')] : []), t('auth.steps.start')]
 
   return (
     <ol className="hidden lg:flex flex-col m-0 p-0 list-none">
@@ -149,7 +165,7 @@ export const StepRail = ({ current }: { current: 1 | 2 | 3 }) => {
             {i > 0 && <span className="w-px h-[18px] ml-[15px] bg-panel-line" aria-hidden="true" />}
             <span className="flex items-center gap-4 h-[52px]">
               <span
-                className={`w-[30px] h-[30px] flex-none flex items-center justify-center rounded-[2px] font-mono text-[13px] ${
+                className={`w-[30px] h-[30px] flex-none flex items-center justify-center rounded-chip font-mono text-[13px] ${
                   active
                     ? 'bg-panel-text text-ink font-bold'
                     : 'border border-panel-line text-panel-dim'
@@ -178,13 +194,18 @@ export const StepRail = ({ current }: { current: 1 | 2 | 3 }) => {
 /* ── card header ───────────────────────────────────────────────────────── */
 
 export const Eyebrow = ({ children }: { children: ReactNode }) => (
-  <p className="m-0 mb-3.5 font-mono text-[12px] tracking-[0.08em] uppercase text-signal">
+  <p className="m-0 mb-3.5 font-mono text-[12px] tracking-[0.08em] uppercase text-signal-ink">
     {children}
   </p>
 )
 
 export const CardTitle = ({ children }: { children: ReactNode }) => (
-  <h1 className="m-0 mb-2 text-[26px] sm:text-[30px] font-extrabold tracking-[-0.03em] leading-tight">{children}</h1>
+  <h1 className="m-0 mb-2 text-[28px] sm:text-[34px] font-extrabold tracking-[-0.03em] leading-tight">{children}</h1>
+)
+
+/** The landing's highlighter under the words that matter. */
+export const Mark = ({ children }: { children?: ReactNode }) => (
+  <span className="box-decoration-clone" style={{ background: `linear-gradient(transparent 68%, ${GREEN}59 68%)` }}>{children}</span>
 )
 
 export const CardLede = ({ children }: { children: ReactNode }) => (
@@ -236,7 +257,7 @@ export const Notice = ({ kind, children }: { kind: NoticeKind; children: ReactNo
   return (
     <div
       role={kind === 'error' || kind === 'warn' ? 'alert' : 'status'}
-      className={`flex items-start gap-2.5 mb-5 px-3.5 py-3 border rounded-[3px] animate-fade-in ${s.box}`}
+      className={`flex items-start gap-2.5 mb-5 px-3.5 py-3 border rounded-tile animate-fade-in ${s.box}`}
     >
       <svg
         viewBox="0 0 24 24"
@@ -278,7 +299,7 @@ export const TextField = ({
   <div>
     <div className="flex items-baseline justify-between gap-3 mb-2">
       <label htmlFor={id} className={microLabel}>{label}</label>
-      {hint && <span className="text-xs text-muted">{hint}</span>}
+      {hint && <span className="text-xs text-dim">{hint}</span>}
     </div>
     {/* ym-disable-keys: Yandex Webvisor records this field's typing as asterisks. */}
     <input
@@ -326,7 +347,7 @@ export const PasswordField = ({
         <button
           type="button"
           onClick={onToggleShow}
-          className="font-mono text-[12px] tracking-[0.08em] uppercase text-dim hover:text-ink py-1 cursor-pointer"
+          className="font-mono text-[12px] tracking-[0.08em] uppercase text-dim hover:text-ink px-2 -mx-2 py-3 -my-2 cursor-pointer rounded-tile focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal"
         >
           {t(show ? 'auth.hidePassword' : 'auth.showPassword')}
         </button>
@@ -370,7 +391,7 @@ export const PhoneField = ({
 }) => (
   <div>
     <label htmlFor={id} className={`${microLabel} mb-2`}>{label}</label>
-    <div className="flex items-stretch h-12 bg-white border border-line rounded-[3px] overflow-hidden focus-within:border-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal">
+    <div className="flex items-stretch h-12 bg-white border border-line rounded-tile overflow-hidden focus-within:border-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal">
       <span
         className="w-[52px] flex-none flex items-center justify-center border-r border-line bg-room font-mono text-sm text-dim"
         aria-hidden="true"
@@ -461,7 +482,7 @@ export const OtpField = ({
             onChange={(e) => handleChange(i, e.target.value)}
             onKeyDown={(e) => handleKeyDown(i, e)}
             onFocus={(e) => e.target.select()}
-            className="w-full min-w-0 h-[60px] sm:h-[68px] border border-line-strong rounded-[3px] bg-white text-center font-mono text-[22px] sm:text-[26px] text-ink focus:outline-2 focus:outline-offset-2 focus:outline-signal focus:border-ink ym-disable-keys"
+            className="w-full min-w-0 h-[60px] sm:h-[68px] border border-line-strong rounded-tile bg-white text-center font-mono text-[22px] sm:text-[26px] text-ink focus:outline-2 focus:outline-offset-2 focus:outline-signal focus:border-ink ym-disable-keys"
           />
         ))}
       </div>
@@ -518,7 +539,7 @@ export const SubmitButton = ({
   <button
     type="submit"
     disabled={disabled || loading}
-    className={`${buttonBase} w-full h-[52px] gap-2.5 ${buttonTone.primary}`}
+    className={`${buttonBaseTile} w-full h-[52px] gap-2.5 ${buttonTone.primary}`}
   >
     {loading ? (
       <>
@@ -537,7 +558,7 @@ export const SecondaryButton = ({
   <button
     type="button"
     onClick={onClick}
-    className={`${buttonBase} w-full h-12 ${buttonTone.secondary}`}
+    className={`${buttonBaseTile} w-full h-12 ${buttonTone.secondary}`}
   >
     {children}
   </button>
@@ -547,7 +568,7 @@ export const OutlineLink = ({ to, state, children }: { to: string; state?: unkno
   <Link
     to={to}
     state={state}
-    className={`${buttonBase} w-full h-12 ${buttonTone.outline}`}
+    className={`${buttonBaseTile} w-full h-12 ${buttonTone.outline}`}
   >
     {children}
   </Link>
@@ -567,7 +588,7 @@ export const QuietLink = ({ to, children }: { to: string; children: ReactNode })
 export const Divider = ({ children }: { children: ReactNode }) => (
   <div className="flex items-center gap-3.5 my-7 [@media(max-height:700px)]:my-4">
     <span className="flex-1 h-px bg-line" />
-    <span className="font-mono text-[12px] tracking-[0.08em] uppercase text-muted">{children}</span>
+    <span className="font-mono text-[12px] tracking-[0.08em] uppercase text-dim">{children}</span>
     <span className="flex-1 h-px bg-line" />
   </div>
 )
