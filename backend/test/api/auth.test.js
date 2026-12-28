@@ -248,6 +248,7 @@ describe("POST /api/signup", () => {
     });
     assert.equal(res.status, 400);
     assert.equal(res.body.message, "Username already exists");
+    assert.equal(res.body.code, "USERNAME_TAKEN");
   });
 
   it("refuses a phone that belongs to a verified account", async () => {
@@ -257,6 +258,7 @@ describe("POST /api/signup", () => {
     });
     assert.equal(res.status, 400);
     assert.equal(res.body.message, "Phone number already exists");
+    assert.equal(res.body.code, "PHONE_TAKEN");
   });
 
   it("refuses an email that belongs to another account, case-insensitively", async () => {
@@ -267,6 +269,7 @@ describe("POST /api/signup", () => {
     });
     assert.equal(res.status, 400);
     assert.equal(res.body.message, "Email already exists");
+    assert.equal(res.body.code, "EMAIL_TAKEN");
   });
 
   it("lets an abandoned (never verified) signup be retried with the same username and phone", async () => {

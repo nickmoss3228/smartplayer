@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext'
 import { formatPhoneInput, isValidPhoneNumber } from '../../utils/phone'
 import { legalPdfPath } from '../../config/legal'
 import { reachGoal } from '../../lib/metrika'
+import { authErrorText } from '../authErrors'
 import { forwardedState, returnPathFrom } from '../returnTo'
 import {
   AuthShell,
@@ -13,6 +14,7 @@ import {
   CardTitle,
   Divider,
   Eyebrow,
+  Mark,
   Notice,
   OtpField,
   OutlineLink,
@@ -118,13 +120,7 @@ const SignUp = () => {
     } else if (result.error) {
       // A 429 from the signup throttle carries how long to wait — localize it
       // rather than showing the server's English string.
-      setError(
-        result.error.code === 'RATE_LIMITED'
-          ? t('signup.errors.tooManyAttempts', {
-              minutes: Math.ceil((result.error.retryAfterSeconds ?? 3600) / 60),
-            })
-          : result.error.message
-      )
+      setError(authErrorText(t, result.error, 'signup.errors.tooManyAttempts', 3600))
     }
 
     setIsLoading(false)
@@ -137,7 +133,7 @@ const SignUp = () => {
     setResendNotice('')
     setIsLoading(true)
     const result = await verifyPhone(verificationTicket, verificationCode)
-    if (result.error) setError(result.error.message)
+    if (result.error) setError(authErrorText(t, result.error, 'signup.errors.tooManyAttempts'))
     else reachGoal('signup_done') // the account only exists once the phone is verified
     // No navigate() on success: verifyPhone sets the user in AuthContext, and
     // the <Navigate to={from}> guard at the top of this component takes it from
@@ -150,7 +146,7 @@ const SignUp = () => {
     setError('')
     setResendNotice('')
     const { error: resendError, cooldown } = await resendPhoneCode(verificationTicket)
-    if (resendError) setError(resendError.message)
+    if (resendError) setError(authErrorText(t, resendError, 'signup.errors.tooManyAttempts'))
     else setResendNotice(t(cooldown ? 'signup.phoneVerification.alreadySent' : 'signup.phoneVerification.sent'))
   }
 
@@ -215,8 +211,7 @@ const SignUp = () => {
       aside={<StepRail current={1} />}
       asideFoot={t('auth.aside.signupFoot')}
     >
-      <Eyebrow>{t('auth.steps.details')}</Eyebrow>
-      <CardTitle>{t('signup.title')}</CardTitle>
+      <CardTitle><Trans i18nKey="signup.title" components={{ mark: <Mark /> }} /></CardTitle>
       <CardLede>{t('signup.subtitle')}</CardLede>
 
       {error && <Notice kind="error">{error}</Notice>}
@@ -299,8 +294,8 @@ const SignUp = () => {
             handleSubmit re-checks both flags rather than relying on the
             disabled button alone: `disabled` is a UI state, and
             the account is created by the request, not by the button. */}
-        <div className="flex flex-col gap-3 bg-room border border-line rounded-[3px] p-4">
-          <label htmlFor="privacy" className="flex items-start gap-3 text-[13px] leading-relaxed text-[#47586a] cursor-pointer">
+        <div className="flex flex-col gap-3 bg-room border border-line rounded-tile p-4">
+          <label htmlFor="privacy" className="flex items-start gap-3 text-[13px] leading-relaxed text-dim cursor-pointer">
             <input
               id="privacy"
               type="checkbox"
@@ -325,7 +320,7 @@ const SignUp = () => {
             </span>
           </label>
 
-          <label htmlFor="consent" className="flex items-start gap-3 text-[13px] leading-relaxed text-[#47586a] cursor-pointer">
+          <label htmlFor="consent" className="flex items-start gap-3 text-[13px] leading-relaxed text-dim cursor-pointer">
             <input
               id="consent"
               type="checkbox"

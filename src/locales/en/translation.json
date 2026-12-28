@@ -302,6 +302,18 @@
     "russianOnlyNotice": "This document is published in Russian only — it governs use of the service in the Russian Federation, and the Russian text is the binding one."
   },
   "auth": {
+    "errors": {
+      "invalidCredentials": "Wrong username or password. Check your keyboard layout and Caps Lock.",
+      "usernameTaken": "That username is taken. Try another one.",
+      "emailTaken": "There is already an account with this email. Sign in or set a new password.",
+      "phoneTaken": "There is already an account with this phone number.",
+      "identityTaken": "That username or phone number is taken.",
+      "wrongCode": "The code is wrong or has expired.",
+      "tooManyCodes": "Too many wrong codes. Request a new one.",
+      "phoneVerified": "This number is already verified. Just sign in.",
+      "emailNotSent": "The email could not be sent. Try again in a couple of minutes.",
+      "generic": "Something went wrong. Check your connection and try again."
+    },
     "showPassword": "Show",
     "hidePassword": "Hide",
     "codeDigit": "Digit {{n}}",
@@ -323,7 +335,7 @@
       "loginTitle": "Pick up where you left off.",
       "loginBody": "English by ear: a story in segments, repeated at three speeds.",
       "signupTitle": "Four fields and one code from an SMS.",
-      "signupFoot": "three parts free",
+      "signupFoot": "your progress is saved",
       "verifyTitle": "One number left to confirm.",
       "verifyFoot": "the code lives 10 minutes",
       "resetTitle": "A password is not the only door.",
@@ -438,10 +450,9 @@
     }
   },
   "login": {
-    "title": "Welcome!",
-    "subtitle": "Sign in to continue your listening journey.",
+    "title": "Welcome <mark>back!</mark>",
+    "subtitle": "Sign in and pick up where you left off.",
     "usernameOrEmail": "Username, phone or email",
-    "usernameOrEmailPlaceholder": "Username, phone or email",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
     "forgotPassword": "Forgot password?",
@@ -465,15 +476,15 @@
     }
   },
   "signup": {
-    "title": "Create Account",
-    "subtitle": "Join us and start your journey",
+    "title": "Create an <mark>account</mark>",
+    "subtitle": "It saves your progress and opens every part of the stories.",
     "username": "Username",
-    "usernamePlaceholder": "Choose a username",
+    "usernamePlaceholder": "What should we call you?",
     "phoneNumber": "Phone number",
     "phonePlaceholder": "+7 999 123-45-67",
     "email": "Email",
     "emailOptional": "Email (optional)",
-    "emailPlaceholder": "Enter your email",
+    "emailPlaceholder": "name@example.com",
     "password": "Password",
     "passwordPlaceholder": "Create a password",
     "confirmPassword": "Confirm Password",
@@ -601,33 +612,41 @@
     }
   },
   "forgotPassword": {
-    "title": "Forgot Password?",
-    "subtitle": "Enter the email address on your account and we will send you a reset link.",
+    "linkDead": {
+      "title": "This link <mark>doesn't work</mark>",
+      "body": "It works for 1 hour and only once. Request a new one, it's quick.",
+      "again": "Get a new link"
+    },
+    "title": "Forgot your <mark>password?</mark>",
+    "subtitle": "Enter your account's email. We'll send a link to set a new password.",
     "emailLabel": "Email Address",
-    "emailPlaceholder": "Enter your email",
-    "sendButton": "Send Reset Link",
+    "emailPlaceholder": "name@example.com",
+    "sendButton": "Send the link",
     "sending": "Sending...",
     "backToLogin": "Back to Login",
     "emailSent": {
-      "title": "Check Your Email",
-      "message": "We've sent a password reset link to",
-      "instructions": "Please check your inbox and click on the link to reset your password. The link will expire in 1 hour.",
-      "tryAnother": "Try Another Email"
+      "resent": "Sent again. Only the newest link works.",
+      "resend": "Send it again",
+      "title": "Check your <mark>email</mark>",
+      "message": "If there is an account with this email, the link is on its way:",
+      "instructions": "The link works for 1 hour. Nothing after a couple of minutes? Check your spam folder.",
+      "tryAnother": "Use another email"
     },
     "resetPassword": {
-      "title": "Reset Your Password",
-      "subtitle": "Enter your new password below.",
+      "title": "Choose a <mark>new password</mark>",
+      "subtitle": "At least 8 characters.",
       "newPasswordLabel": "New Password",
       "newPasswordPlaceholder": "Enter new password",
       "confirmPasswordLabel": "Confirm Password",
       "confirmPasswordPlaceholder": "Confirm new password",
-      "submitButton": "Reset Password",
-      "submitting": "Resetting Password..."
+      "submitButton": "Save password",
+      "submitting": "Saving...",
+      "signsOut": "After this you'll need to sign in again on every device."
     },
     "resetSuccess": {
-      "title": "Password Reset Successful!",
+      "title": "Password <mark>changed</mark>",
       "message": "Your password has been successfully reset.",
-      "redirecting": "Redirecting to login page...",
+      "redirecting": "Taking you to the sign-in page...",
       "goToLogin": "Go to Login",
       "signedOutEverywhere": "For safety, we signed this account out on every device. Sign in again with the new password."
     },

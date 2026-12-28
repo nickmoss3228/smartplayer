@@ -111,10 +111,10 @@ export const AuthPanel = () => {
       )}
 
       <div className="flex items-center justify-between gap-4">
-        <p className="m-0 font-mono text-[12px] lg:text-[12px] tracking-[0.08em] uppercase text-[#7d8d9c]">
+        <p className="m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-panel-dim">
           {t(`auth.panel.${scene.id}`)}
         </p>
-        {!reduce && (
+        {!reduce && showStage && (
           <div className="flex gap-1.5 flex-none">
             {SCENES.map((s, i) => (
               <span key={s.id} className="ap-dot">

@@ -88,6 +88,7 @@ export async function requestPasswordReset(req: Request, res: Response) {
       console.error("Email sending failed:", emailError);
       return res.status(500).json({
         message: "Error sending email. Please try again later.",
+        code: "EMAIL_NOT_SENT",
       });
     }
   } catch (error) {
@@ -124,6 +125,7 @@ export async function resetPassword(req: Request, res: Response) {
     if (!user) {
       return res.status(400).json({
         message: "Invalid or expired reset token",
+        code: "INVALID_RESET_TOKEN",
       });
     }
 

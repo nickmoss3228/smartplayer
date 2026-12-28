@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useAuth } from "../../context/AuthContext";
 import {
   SIGNED_OUT_REASON_KEY,
@@ -9,6 +9,7 @@ import {
 import { DeviceLimitError } from "../../types/Auth";
 import { formatPhoneInput, isValidPhoneNumber } from "../../utils/phone";
 import DeviceLimitPanel from "./DeviceLimitPanel";
+import { authErrorText } from "../authErrors";
 import { forwardedState, returnPathFrom } from "../returnTo";
 import {
   AuthShell,
@@ -17,6 +18,7 @@ import {
   CardTitle,
   Divider,
   Eyebrow,
+  Mark,
   Notice,
   OtpField,
   OutlineLink,
@@ -114,13 +116,7 @@ const Login = () => {
     if (result.error) {
       // A 429 from the login throttle carries a code plus how long to wait, so
       // show a localized countdown rather than the server's English string.
-      setError(
-        result.error.code === "RATE_LIMITED"
-          ? t("login.errors.tooManyAttempts", {
-              minutes: Math.ceil((result.error.retryAfterSeconds ?? 900) / 60),
-            })
-          : result.error.message
-      );
+      setError(authErrorText(t, result.error, "login.errors.tooManyAttempts"));
       setIsLoading(false);
       return;
     }
@@ -153,7 +149,7 @@ const Login = () => {
       setVerificationTicket(result.phoneVerification.ticket);
       setMaskedPhone(result.phoneVerification.phoneNumber);
     } else if (result.error) {
-      setError(result.error.message);
+      setError(authErrorText(t, result.error, 'login.errors.tooManyAttempts'));
     }
     setIsLoading(false);
   };
@@ -173,7 +169,7 @@ const Login = () => {
       setPhoneEnrollmentRequired(false);
       setDeviceLimit(result.deviceLimit);
     } else if (result.error) {
-      setError(result.error.message);
+      setError(authErrorText(t, result.error, 'login.errors.tooManyAttempts'));
     } else {
       navigate(from, { replace: true, state: returnState });
     }
@@ -185,7 +181,7 @@ const Login = () => {
     setError('');
     setResendNotice('');
     const { error: resendError, cooldown } = await resendPhoneCode(verificationTicket);
-    if (resendError) setError(resendError.message);
+    if (resendError) setError(authErrorText(t, resendError, 'login.errors.tooManyAttempts'));
     else setResendNotice(t(cooldown ? 'signup.phoneVerification.alreadySent' : 'signup.phoneVerification.sent'));
   };
 
@@ -288,10 +284,8 @@ const Login = () => {
   }
 
   return (
-    <AuthShell
-    >
-      <Eyebrow>{t('login.submit')}</Eyebrow>
-      <CardTitle>{t('login.title')}</CardTitle>
+    <AuthShell>
+      <CardTitle><Trans i18nKey="login.title" components={{ mark: <Mark /> }} /></CardTitle>
       <CardLede>{t('login.subtitle')}</CardLede>
 
       {notice && (
@@ -336,7 +330,6 @@ const Login = () => {
           // manager has nothing to key on, so a saved login never offers
           // itself and every visit is typed out by hand.
           autoComplete="username"
-          placeholder={t('login.usernameOrEmailPlaceholder')}
           required
         />
 
