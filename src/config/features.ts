@@ -56,6 +56,15 @@ export const HUB_ENABLED = true;
 export const PHONE_TOPBAR: boolean = false;
 
 /**
+ * The app's top bar on the landing (/).
+ *
+ * Off since 2026-12-28: the language and "Sign in" stand in the corners of the first
+ * screen (LandingCorners) and scroll away with it, and sign-in and feedback are among
+ * the links at the page's end. To go back, set it to true.
+ */
+export const LANDING_TOPBAR: boolean = false;
+
+/**
  * How the landing (/) is laid out. The blocks, their order and their texts are the same.
  *
  *   'dive'    every block a full-width band of colour (since 2026-12-26)

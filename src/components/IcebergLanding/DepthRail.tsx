@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
  * diver's depth line, with a dot per block, as far apart as the blocks are long
  * (never closer than a dot needs, see .dr li). The line fills as the page is read
  * and the block being read has its dot lit. Its name stands in the empty middle
- * of the navbar, where it covers no text; on the widest screens there is room for
+ * of the navbar (when the page has it), where it covers no text; on the widest screens there is room for
  * it beside the dot. With a mouse the dots are buttons, named on hover; on a phone
  * the page's margin has no room for a tap target, so the line only shows the place.
  *
@@ -35,7 +35,8 @@ function overDark() {
   }));
 }
 
-export default function DepthRail({ stops, label }: { stops: RailStop[]; label: string }) {
+/** `bar`: the page has the navbar, so the block's name stands in it and a jump stops under it. */
+export default function DepthRail({ stops, label, bar = true }: { stops: RailStop[]; label: string; bar?: boolean }) {
   const [active, setActive] = useState(-1);
   const [dark, setDark] = useState(false);
   const fill = useRef<HTMLSpanElement>(null);
@@ -88,13 +89,13 @@ export default function DepthRail({ stops, label }: { stops: RailStop[]; label: 
     const el = document.querySelector(at);
     if (!el) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 72, behavior: still ? 'auto' : 'smooth' });
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - (bar ? 72 : 24), behavior: still ? 'auto' : 'smooth' });
   };
 
   const on = active >= 0;
   return (
     <>
-    <p className={`dr-now${on ? ' on' : ''}`} aria-hidden="true">{stops[Math.max(active, 0)].label}</p>
+    {bar && <p className={`dr-now${on ? ' on' : ''}`} aria-hidden="true">{stops[Math.max(active, 0)].label}</p>}
     <nav className={`dr${on ? ' on' : ''}${dark ? ' is-dark' : ''}`} aria-label={label} aria-hidden={!on}>
       <span className="dr-line" aria-hidden="true"><span ref={fill} /></span>
       <ol ref={dots}>

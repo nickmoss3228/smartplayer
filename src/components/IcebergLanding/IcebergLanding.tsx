@@ -1,4 +1,5 @@
 import { lazy, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { ArrowDownIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/24/outline';
@@ -21,6 +22,9 @@ import Fish from './Fish';
 import Lazy3D, { prefersStill } from './Lazy3D';
 import StickyCta from './StickyCta';
 import HeroMark from './HeroMark';
+import LandingCorners from './LandingCorners';
+import FeedbackModal from '../Feedback/FeedbackModal';
+import { LANDING_TOPBAR } from '../../config/features';
 import DivingPenguin from './DivingPenguin';
 import penguinStill from '../Mascot/penguin-sit-still.webp';
 import { TRY_IT_PATH, TRY_IT_STATE } from './tryIt';
@@ -186,6 +190,7 @@ export default function IcebergLanding({ layout }: { layout?: LandingLayout }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const { heroClass, bergReady } = useHeroIntro();
   const [penguinLive, setPenguinLive] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const onPenguinLive = useCallback((live: boolean) => setPenguinLive(live), []);
 
   // Pause every band that is off screen (.dv-idle in the CSS), so the page never animates more than what is in view.
@@ -228,7 +233,8 @@ export default function IcebergLanding({ layout }: { layout?: LandingLayout }) {
 
   return (
     // data-skin="deep": the underwater cards as smoked glass (end of icebergLanding.css); drop it to get the white cards back
-    <div ref={rootRef} className={`ib ib-dive${layout ? ` ${layout.className}` : ''}`} data-skin="deep">
+    <div ref={rootRef} className={`ib ib-dive${LANDING_TOPBAR ? '' : ' ib-nobar'}${layout ? ` ${layout.className}` : ''}`} data-skin="deep">
+      {!LANDING_TOPBAR && <LandingCorners />}
       <header className={heroClass}>
         <div className="ib-wrap">
           {/* what malako is, read across the mark: «Твой Английский (mark) Аудио Тренажёр» */}
@@ -269,7 +275,7 @@ export default function IcebergLanding({ layout }: { layout?: LandingLayout }) {
         </div>
       </header>
 
-      <DepthRail stops={stops} label={t('iceberg.two.rail.label')} />
+      <DepthRail stops={stops} label={t('iceberg.two.rail.label')} bar={LANDING_TOPBAR} />
       <StickyCta label={t('iceberg.cta.button')} />
       <DivingPenguin onLive={onPenguinLive} />
 
@@ -331,6 +337,12 @@ export default function IcebergLanding({ layout }: { layout?: LandingLayout }) {
             <footer>
               <p className="ib-micro">{t('howToUse.footer')}</p>
               <nav className="ib-footer-nav" aria-label={t('iceberg.footer.label')}>
+                {!LANDING_TOPBAR && (
+                  <>
+                    <Link to="/login" className="ib-micro">{t('navbar.signIn')}</Link>
+                    <button type="button" className="ib-micro" onClick={() => setFeedbackOpen(true)}>{t('navbar.feedback')}</button>
+                  </>
+                )}
                 <Link to="/how-to-use" className="ib-micro">{t('iceberg.footer.howToUse')}</Link>
                 <Link to="/levels" className="ib-micro">{t('iceberg.footer.levels')}</Link>
                 <Link to="/legal/privacy" className="ib-micro">{t('iceberg.footer.privacy')}</Link>
@@ -340,6 +352,7 @@ export default function IcebergLanding({ layout }: { layout?: LandingLayout }) {
           </div>
         </div>
       </section>
+      {feedbackOpen && createPortal(<FeedbackModal onClose={() => setFeedbackOpen(false)} />, document.body)}
     </div>
   );
 }

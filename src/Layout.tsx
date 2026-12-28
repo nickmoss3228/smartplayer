@@ -1,7 +1,7 @@
 import { Navigate, useLocation, useNavigationType } from "react-router-dom";
 import Navbar from "./components/Navbar/Navbar";
 import TabBar from "./components/TabBar/TabBar";
-import { HUB_ENABLED, PHONE_TOPBAR } from "./config/features";
+import { HUB_ENABLED, LANDING_TOPBAR, PHONE_TOPBAR } from "./config/features";
 import { ReactNode, useEffect, useLayoutEffect } from "react";
 import { useAuth } from "./context/AuthContext";
 import { useBackNavRoot } from "./hooks/useBackNav";
@@ -91,6 +91,9 @@ export function Layout({ children }: { children: ReactNode }) {
   // the arrow in its top left corner (PenguinHouse.tsx).
   const isHouseRoute = location.pathname === "/house";
 
+  // The landing has its own corners in place of the bar (LandingCorners.tsx).
+  const isBareLanding = location.pathname === "/" && !LANDING_TOPBAR;
+
   // The hub's bottom bar: a signed-in student, wherever the navbar is, except
   // the admin panel (its own login, nothing to do with this account).
   const showTabBar =
@@ -102,7 +105,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {!isPlayerRoute && !isAuthRoute && !isHouseRoute && <Navbar desktopOnly={noPhoneBar && !location.pathname.startsWith("/admin")} />}
+      {!isPlayerRoute && !isAuthRoute && !isHouseRoute && !isBareLanding && <Navbar desktopOnly={noPhoneBar && !location.pathname.startsWith("/admin")} />}
       {children}
       {showTabBar && <TabBar />}
       {showExperience && (
