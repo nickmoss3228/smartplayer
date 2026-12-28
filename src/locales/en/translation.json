@@ -774,50 +774,6 @@
       }
     },
     "achievements": {
-      "title": "Achievements",
-      "maxAchieved": "All tiers earned",
-      "next": "Next: {{label}}",
-      "notStarted": "Not started",
-      "close": "Close",
-      "toGo": "to go until {{tier}}",
-      "allTiers": "All tiers · {{earned}} of {{total}} earned",
-      "cardSummary": "{{category}} — {{tier}}. {{value}}. {{earned}} of {{total}} tiers earned. Open for details.",
-      "tierCount": "{{earned}} of {{total}} tiers",
-      "tallyEarned": "{{earned}} of {{total}} earned",
-      "tiers": {
-        "bronze": "Bronze",
-        "silver": "Silver",
-        "gold": "Gold",
-        "platinum": "Platinum",
-        "crown": "Crown"
-      },
-      "rungState": {
-        "earned": "Earned",
-        "current": "In progress",
-        "locked": "Locked"
-      },
-      "categories": {
-        "listeningTime": {
-          "title": "Listening Time",
-          "unit": "of listening"
-        },
-        "questionsAnswered": {
-          "title": "Questions Done",
-          "unit": "questions answered"
-        },
-        "studyStreak": {
-          "title": "Study Streak",
-          "unit": "day streak"
-        },
-        "storiesListened": {
-          "title": "Stories Heard",
-          "unit": "stories completed"
-        },
-        "wordsLearned": {
-          "title": "Words Learned",
-          "unit": "words learned"
-        }
-      },
       "units": {
         "hours_one": "{{count}} hour",
         "hours_other": "{{count}} hours",
@@ -870,7 +826,6 @@
       "weeksHint": "Parts finished each week",
       "rankHint": "Your rank. Next: {{rank}}",
       "rankTop": "Your rank. It is the highest",
-      "achievementsHint": "{{earned}} of {{total}} · time, questions, streak, stories, words",
       "walletTitle": "Currency",
       "characterMade": "Your character",
       "characterNew": "Make yourself",
@@ -3730,8 +3685,27 @@
     "badges": {
       "title": "Badges",
       "all": "All: {{count}} of {{total}}",
-      "empty": "Your first badge is close: listen to a story or answer a quiz.",
-      "nextAria": "Next badge: {{percent}}% of the way",
+      "closest": "Closest: {{name}}",
+      "left": "{{amount}} to go",
+      "inARow": "{{amount}} in a row",
+      "toGo": "{{tier}}: {{left}}",
+      "record": "Record: {{amount}}",
+      "collected": "of {{total}} collected",
+      "ladderDone": "All five collected",
+      "allDone": "All {{total}} badges collected.",
+      "close": "Close",
+      "state": {
+        "earned": "Earned",
+        "current": "In progress",
+        "locked": "Still locked"
+      },
+      "short": {
+        "listeningTime": "Listening",
+        "questionsAnswered": "Answers",
+        "studyStreak": "Streak",
+        "storiesListened": "Stories",
+        "wordsLearned": "Words"
+      },
       "tiers": {
         "bronze": "I",
         "silver": "II",

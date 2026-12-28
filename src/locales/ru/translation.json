@@ -784,50 +784,6 @@
       }
     },
     "achievements": {
-      "title": "Достижения",
-      "maxAchieved": "Все уровни получены",
-      "next": "Далее: {{label}}",
-      "notStarted": "Не начато",
-      "close": "Закрыть",
-      "toGo": "до уровня «{{tier}}»",
-      "allTiers": "Все уровни · {{earned}} из {{total}} получено",
-      "cardSummary": "{{category}} — {{tier}}. {{value}}. Получено {{earned}} из {{total}} уровней. Открыть подробности.",
-      "tierCount": "{{earned}} из {{total}} уровней",
-      "tallyEarned": "{{earned}} из {{total}} получено",
-      "tiers": {
-        "bronze": "Бронза",
-        "silver": "Серебро",
-        "gold": "Золото",
-        "platinum": "Платина",
-        "crown": "Корона"
-      },
-      "rungState": {
-        "earned": "Получено",
-        "current": "В процессе",
-        "locked": "Закрыто"
-      },
-      "categories": {
-        "listeningTime": {
-          "title": "Время прослушивания",
-          "unit": "прослушивания"
-        },
-        "questionsAnswered": {
-          "title": "Вопросы",
-          "unit": "отвечено"
-        },
-        "studyStreak": {
-          "title": "Серия дней",
-          "unit": "подряд"
-        },
-        "storiesListened": {
-          "title": "Истории",
-          "unit": "прослушано"
-        },
-        "wordsLearned": {
-          "title": "Слова",
-          "unit": "выучено"
-        }
-      },
       "units": {
         "hours_one": "{{count}} час",
         "hours_few": "{{count}} часа",
@@ -850,9 +806,9 @@
         "words_many": "{{count}} слов",
         "words_other": "{{count}} слова"
       },
-      "compactHours": "{{count}}ч",
-      "compactMinutes": "{{count}}м",
-      "compactHoursMinutes": "{{hours}}ч {{minutes}}м"
+      "compactHours": "{{count}} ч",
+      "compactMinutes": "{{count}} мин",
+      "compactHoursMinutes": "{{hours}} ч {{minutes}} мин"
     },
     "profile": {
       "changeAvatar": "Сменить аватар",
@@ -892,7 +848,6 @@
       "weeksHint": "Пройденные части по неделям",
       "rankHint": "Твой ранг. Следующий: {{rank}}",
       "rankTop": "Твой ранг. Это высший",
-      "achievementsHint": "{{earned}} из {{total}} · время, вопросы, серия, истории, слова",
       "walletTitle": "Валюта",
       "characterMade": "Твой персонаж",
       "characterNew": "Создай себя",
@@ -3854,8 +3809,27 @@
     "badges": {
       "title": "Значки",
       "all": "Все: {{count}} из {{total}}",
-      "empty": "Первый значок совсем близко: послушай историю или ответь на квиз.",
-      "nextAria": "Следующий значок: {{percent}}% пути",
+      "closest": "Ближе всего: {{name}}",
+      "left": "ещё {{amount}}",
+      "inARow": "{{amount}} подряд",
+      "toGo": "До {{tier}}: {{left}}",
+      "record": "Рекорд: {{amount}}",
+      "collected": "из {{total}} собрано",
+      "ladderDone": "Все пять собраны",
+      "allDone": "Все {{total}} значков собраны.",
+      "close": "Закрыть",
+      "state": {
+        "earned": "Получен",
+        "current": "В процессе",
+        "locked": "Пока закрыт"
+      },
+      "short": {
+        "listeningTime": "Время",
+        "questionsAnswered": "Ответы",
+        "studyStreak": "Серия",
+        "storiesListened": "Истории",
+        "wordsLearned": "Слова"
+      },
       "tiers": {
         "bronze": "I",
         "silver": "II",

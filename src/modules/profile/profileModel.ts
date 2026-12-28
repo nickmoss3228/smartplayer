@@ -8,6 +8,7 @@ import {
   ACHIEVEMENT_CATEGORIES,
   getEarnedTiers,
   getNextTier,
+  getRungFills,
   getTierProgress,
   type AchievementCategory,
   type AchievementTier,
@@ -112,17 +113,49 @@ export function earnedBadges(values: BadgeValues): Badge[] {
   );
 }
 
-/** The unearned badge closest to done, for the shelf's "next" ring. */
+export interface BadgeLadder {
+  category: AchievementCategory;
+  value: number;
+  /** How many of the five are earned. */
+  earned: number;
+  rungs: ReturnType<typeof getRungFills>;
+  /** The badge being worked on, or null once all five are earned. */
+  next: NextBadge | null;
+}
+
+/** The five kinds of badge, each with its five tiers and how far along it is. */
+export function badgeLadders(values: BadgeValues): BadgeLadder[] {
+  return ACHIEVEMENT_CATEGORIES.map((category) => {
+    const value = valueOf(values, category.key);
+    const rungs = getRungFills(category.tiers, value);
+    return {
+      category,
+      value,
+      rungs,
+      earned: rungs.filter((rung) => rung.state === 'earned').length,
+      next: nextInCategory(category, value),
+    };
+  });
+}
+
+function nextInCategory(category: AchievementCategory, value: number): NextBadge | null {
+  const tier = getNextTier(category.tiers, value);
+  if (!tier) return null;
+  return {
+    id: `${category.key}:${tier.tier}`,
+    category,
+    tier,
+    percent: getTierProgress(category.tiers, value),
+    missing: tier.threshold - value,
+  };
+}
+
+/** The unearned badge closest to done. */
 export function nextBadge(values: BadgeValues): NextBadge | null {
   let best: NextBadge | null = null;
   for (const category of ACHIEVEMENT_CATEGORIES) {
-    const value = valueOf(values, category.key);
-    const tier = getNextTier(category.tiers, value);
-    if (!tier) continue;
-    const percent = getTierProgress(category.tiers, value);
-    if (!best || percent > best.percent) {
-      best = { id: `${category.key}:${tier.tier}`, category, tier, percent, missing: tier.threshold - value };
-    }
+    const next = nextInCategory(category, valueOf(values, category.key));
+    if (next && (!best || next.percent > best.percent)) best = next;
   }
   return best;
 }

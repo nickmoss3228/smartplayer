@@ -20,14 +20,13 @@ import { getTotalListeningSeconds } from "../../hooks/useListeningTimer";
 import { useListeningTimeSync } from "../../hooks/useListeningTimeSync";
 import type { DetailedProgressMap } from "../../types/Dashboard";
 import {
-  earnedBadges,
+  badgeLadders,
   nextBadge,
   partsByDay,
   weekRow,
 } from "../../modules/profile/profileModel";
 import { usePrefs } from "../../modules/settings/preferences";
-import Sheet from "../../components/Sheet/Sheet";
-import AchievementsRow from "./AchievementsRow";
+import BadgesSheet from "./BadgesSheet";
 import WardrobeDialog from "./WardrobeDialog";
 import {
   BadgeShelf,
@@ -121,7 +120,7 @@ const Dashboard: React.FC = () => {
     storiesListened: stats?.uniqueStoriesCount ?? 0,
     wordsLearned: stats?.wordsLearned ?? 0,
   };
-  const earned = earnedBadges(badgeValues);
+  const ladders = badgeLadders(badgeValues);
   const next = nextBadge(badgeValues);
 
   const week = useMemo(() => weekRow(partsByDay(progress)), [progress]);
@@ -177,7 +176,7 @@ const Dashboard: React.FC = () => {
             />
           </div>
           <div className="flex flex-col gap-3.5">
-            <BadgeShelf earned={earned} next={next} onOpenAll={() => setBadgesOpen(true)} />
+            <BadgeShelf ladders={ladders} next={next} loading={statsLoading} onOpenAll={() => setBadgesOpen(true)} />
             <WardrobeCard look={look} onOpen={() => setWardrobeOpen(true)} />
             <QuickStats
               hours={Math.floor(listeningSeconds / 3600)}
@@ -191,16 +190,7 @@ const Dashboard: React.FC = () => {
       </div>
 
       {xpOpen && <XpSheet onClose={() => setXpOpen(false)} />}
-      {badgesOpen && (
-        <Sheet onClose={() => setBadgesOpen(false)} labelledBy="badges-sheet-title" widthClass="sm:max-w-3xl">
-          <div className="p-5 overflow-y-auto">
-            <h2 id="badges-sheet-title" className="m-0 mb-4 text-[19px] font-black text-ink">
-              {t("profile.badges.title")}
-            </h2>
-            <AchievementsRow />
-          </div>
-        </Sheet>
-      )}
+      {badgesOpen && <BadgesSheet ladders={ladders} onClose={() => setBadgesOpen(false)} />}
       {wardrobeOpen && <WardrobeDialog onClose={() => setWardrobeOpen(false)} />}
       {guide.open && <ProfileGuide onClose={guide.close} />}
     </div>
