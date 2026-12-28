@@ -80,43 +80,6 @@
   animation: confetti-pop 1.1s var(--ease-enter) both;
 }
 
-/* ── Achievement ladder ─────────────────────────────────────────────────────
-   The rung track is the card's main element, so its entrance is the one place
-   motion is spent: each rung's fill grows from the left, staggered per rung and
-   per card, and the ladder draws itself. Plain CSS because the two animations
-   have to be declared together on the current rung (see below). */
-
-@keyframes rung-rise {
-  from { transform: scaleX(0); }
-  to   { transform: scaleX(1); }
-}
-
-/* The rung being worked on breathes, so "what's next" is findable without
-   reading. Earned and locked rungs stay still. */
-@keyframes tier-breathe {
-  0%, 100% { opacity: 1; }
-  50%      { opacity: 0.58; }
-}
-
-.animate-rung-rise {
-  transform-origin: left center;
-  animation: rung-rise 420ms var(--ease-enter) both;
-  animation-delay: var(--rung-delay, 0ms);
-}
-
-/* Both animations must be declared in one `animation` value — two classes each
-   setting the shorthand would leave only whichever wins the cascade, silently
-   dropping the other. The breathe starts after this rung has finished rising. */
-.animate-rung-rise.animate-tier-breathe {
-  animation:
-    rung-rise 420ms var(--ease-enter) both,
-    tier-breathe 2.4s ease-in-out 
-      infinite;
-  animation-delay:
-    var(--rung-delay, 0ms),
-    calc(var(--rung-delay, 0ms) + 420ms);
-}
-
 /* ── Story index entrance (src/pages/List.tsx) ──────────────────────────────
    A comic page is read panel by panel, so the story cards arrive in reading
    order rather than all at once: each panel lifts into place, then its progress

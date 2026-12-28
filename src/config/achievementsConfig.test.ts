@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   ACHIEVEMENT_CATEGORIES,
   TIER_ORDER,
-  TIER_COLORS,
   getEarnedTiers,
   getHighestEarnedTier,
   getNextTier,
@@ -137,10 +136,6 @@ describe('achievement config integrity', () => {
     expect(category.tiers.map((t) => t.tier)).toEqual(
       TIER_ORDER.slice(0, category.tiers.length),
     );
-  });
-
-  it('has a colour for every tier', () => {
-    for (const tier of TIER_ORDER) expect(TIER_COLORS[tier]).toBeTruthy();
   });
 
   it('has no duplicate category keys', () => {

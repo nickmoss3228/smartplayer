@@ -94,37 +94,6 @@ export const TIER_ORDER: TierKey[] = [
   "bronze", "silver", "gold", "platinum", "crown",
 ];
 
-export interface TierStyle {
-  /** Fill for an earned rung and the medallion ring. */
-  hex: string;
-  /** Wash behind the medallion icon. */
-  tint: string;
-}
-
-/**
- * The five metals, as hex rather than Tailwind classes so the medallion ring,
- * rung fill and tint can be derived from one value.
- *
- * These replaced amber-600 / slate-400 / yellow-400 / cyan-400 / purple-500,
- * which read as a rainbow rather than a ladder: yellow-400 (OKLCH L 0.86) and
- * cyan-400 (0.80) sat outside the legible lightness band and washed out on the
- * white card at 1.53:1 and 1.81:1. Every step here clears the band, and the
- * weakest contrast rose from 1.53:1 to 2.70:1 (gold 3.25, bronze 4.48,
- * crown 4.82).
- *
- * Silver and platinum are deliberately near-neutral — they are meant to read as
- * grey metals. A chroma floor would flag them, and that floor is about hue
- * carrying series identity; here identity comes from fixed rung position plus a
- * written tier name, never from color alone.
- */
-export const TIER_COLORS: Record<TierKey, TierStyle> = {
-  bronze:   { hex: "#a9673a", tint: "rgba(169, 103, 58, 0.12)" },
-  silver:   { hex: "#8e99a6", tint: "rgba(142, 153, 166, 0.16)" },
-  gold:     { hex: "#b8860b", tint: "rgba(184, 134, 11, 0.14)" },
-  platinum: { hex: "#5fa8b8", tint: "rgba(95, 168, 184, 0.14)" },
-  crown:    { hex: "#7c5cd6", tint: "rgba(124, 92, 214, 0.13)" },
-};
-
 /** Returns all tiers earned for a given value */
 export function getEarnedTiers(
   tiers: AchievementTier[],

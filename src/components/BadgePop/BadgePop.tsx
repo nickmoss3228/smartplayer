@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Mascot from '../Mascot/Mascot';
+import Medal from '../Badges/Medal';
 import { useAuth } from '../../context/AuthContext';
 import { useBackLayer } from '../../hooks/useBackNav';
 import { usePenguin } from '../../context/PenguinContext';
@@ -122,7 +123,6 @@ const BadgePop = () => {
 
   if (!shown) return null;
   const { badge, next } = shown;
-  const Icon = badge.category.icon;
   const name = t(`profile.badges.names.${badge.category.key}`, { tier: t(`profile.badges.tiers.${badge.tier.tier}`) });
 
   return createPortal(
@@ -140,12 +140,12 @@ const BadgePop = () => {
             className="absolute -inset-[120px] opacity-[0.12]"
             style={{ background: 'repeating-conic-gradient(#111 0 8deg, #fff 8deg 16deg)' }}
           />
-          <span
-            className="absolute left-1/2 top-[25px] -translate-x-1/2 w-[120px] h-[120px] rounded-full bg-ink flex items-center justify-center"
-            style={{ boxShadow: 'inset 0 0 0 4px #111, 0 0 0 4px #fff, 0 0 0 7px #111' }}
-          >
-            <Icon size={48} aria-hidden="true" className="text-white" />
-          </span>
+          <Medal
+            category={badge.category}
+            tier={badge.tier.tier}
+            state="earned"
+            className="absolute left-1/2 top-[17px] w-[130px] -translate-x-1/2"
+          />
         </div>
         <div className="px-[18px] pb-[18px]">
           <p className="m-0 text-[12px] font-extrabold uppercase tracking-[0.14em] text-dim">{t('profile.badgePop.eyebrow')}</p>

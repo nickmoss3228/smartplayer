@@ -13,10 +13,12 @@ import type { PenguinLook } from '../../config/wardrobeCatalog';
 import { WARDROBE_ITEMS } from '../../config/wardrobeCatalog';
 import {
   BADGE_TOTAL,
-  type Badge,
+  type BadgeLadder,
   type NextBadge,
   type WeekDay,
 } from '../../modules/profile/profileModel';
+import Medal from '../../components/Badges/Medal';
+import { badgeName, leftToEarn } from './badgeText';
 import FeedbackModal from '../../components/Feedback/FeedbackModal';
 import Sheet from '../../components/Sheet/Sheet';
 import { useExperience } from '../../context/ExperienceContext';
@@ -234,76 +236,66 @@ export const StreakCard: React.FC<StreakProps> = ({ current, longest, week, goal
 
 // ── Badges ──────────────────────────────────────────────────────────────────
 
-// Four to a row at any phone width: the cells share the card, so the shelf never
-// runs past its edge. From sm up each badge has a fixed place of its own.
-const badgeCell = 'min-w-0 text-center sm:w-[76px] sm:flex-none';
-const badgeName = 'block mt-1.5 text-[11px] sm:text-[12px] font-bold leading-tight [overflow-wrap:anywhere]';
-
-const BadgeMedal: React.FC<{ badge: Badge }> = ({ badge }) => {
-  const { t } = useTranslation();
-  const Icon = badge.category.icon;
-  return (
-    <li className={badgeCell}>
-      <span
-        className="relative mx-auto w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-ink flex items-center justify-center overflow-hidden"
-        style={{ boxShadow: 'inset 0 0 0 3px #fff, 0 0 0 2px #111' }}
-      >
-        {dots}
-        <Icon aria-hidden="true" className="relative w-5 h-5 sm:w-[26px] sm:h-[26px] text-white" />
-      </span>
-      <span className={`${badgeName} text-ink`}>
-        {t(`profile.badges.names.${badge.category.key}`, { tier: t(`profile.badges.tiers.${badge.tier.tier}`) })}
-      </span>
-    </li>
-  );
-};
-
 interface ShelfProps {
-  earned: Badge[];
+  ladders: BadgeLadder[];
   next: NextBadge | null;
+  loading: boolean;
   onOpenAll: () => void;
 }
 
-export const BadgeShelf: React.FC<ShelfProps> = ({ earned, next, onOpenAll }) => {
+/** One medal of each kind, the highest earned, and the badge that is closest. */
+export const BadgeShelf: React.FC<ShelfProps> = ({ ladders, next, loading, onOpenAll }) => {
   const { t } = useTranslation();
-  // The newest badges of each kind read best: highest tier last per category.
-  const shown = [...earned].reverse().slice(0, 3);
+  const earned = ladders.reduce((sum, ladder) => sum + ladder.earned, 0);
   return (
-    <section data-guide="badges" className={`${whiteCard} p-4`} aria-labelledby="badges-title">
-      <div className="flex items-baseline justify-between gap-3">
+    <section data-guide="badges" className={`${whiteCard} relative p-4`} aria-labelledby="badges-title">
+      <div className="flex items-center justify-between gap-3">
         <h2 id="badges-title" className="m-0 text-[18px] font-extrabold text-ink">{t('profile.badges.title')}</h2>
+        {/* Its ::after covers the card, so the whole card opens the window. */}
         <button
           type="button"
           onClick={onOpenAll}
+          disabled={loading}
           aria-haspopup="dialog"
-          className="min-h-[44px] -my-2.5 px-1 text-[13px] font-bold text-ink underline underline-offset-2"
+          className="-my-2.5 flex min-h-[44px] cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[13px] font-bold text-ink tabular-nums outline-none after:absolute after:inset-0 after:rounded-[20px] after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-signal"
         >
-          {t('profile.badges.all', { count: earned.length, total: BADGE_TOTAL })}
+          {!loading && t('profile.badges.all', { count: earned, total: BADGE_TOTAL })}
+          <IoChevronForward size={16} aria-hidden="true" className="text-muted" />
         </button>
       </div>
-      <ul className="m-0 mt-3 p-0 list-none grid grid-cols-4 gap-1.5 sm:flex sm:gap-2.5">
-        {shown.map((b) => (
-          <BadgeMedal key={b.id} badge={b} />
-        ))}
-        {next && (
-          <li className={badgeCell}>
-            <span
-              className="mx-auto w-12 h-12 sm:w-16 sm:h-16 rounded-full flex items-center justify-center"
-              style={{ background: `conic-gradient(#111 0 ${next.percent}%, #e4e1da ${next.percent}% 100%)` }}
-              role="img"
-              aria-label={t('profile.badges.nextAria', { percent: next.percent })}
-            >
-              <span className="w-[38px] h-[38px] sm:w-[50px] sm:h-[50px] rounded-full bg-white flex items-center justify-center text-[11px] sm:text-[13px] font-black text-ink">
-                {next.percent}%
-              </span>
-            </span>
-            <span className={`${badgeName} text-dim`}>
-              {t(`profile.badges.names.${next.category.key}`, { tier: t(`profile.badges.tiers.${next.tier.tier}`) })}
-            </span>
-          </li>
-        )}
+      <ul className="m-0 mt-3 grid list-none grid-cols-5 gap-1 p-0">
+        {ladders.map((ladder) => {
+          const top = ladder.earned > 0 ? ladder.rungs[ladder.earned - 1] : null;
+          const { tier, fill } = top ?? ladder.rungs[0];
+          return (
+            <li key={ladder.category.key} className="flex min-w-0 flex-col items-center gap-1.5 text-center text-[12px] font-bold text-ink">
+              <Medal
+                category={ladder.category}
+                tier={tier.tier}
+                state={loading ? 'locked' : top ? 'earned' : 'next'}
+                percent={fill}
+                className="w-full max-w-[68px]"
+              />
+              <span>{t(`profile.badges.short.${ladder.category.key}`)}</span>
+              {top && !loading && <span className="sr-only">{badgeName(t, ladder.category, tier)}</span>}
+            </li>
+          );
+        })}
       </ul>
-      {earned.length === 0 && <p className="m-0 mt-2 text-[13px] text-dim">{t('profile.badges.empty')}</p>}
+      <div className="mt-3.5 min-h-[53px] border-t border-line pt-3.5 text-[13px] font-semibold text-ink">
+        {!loading && next && (
+          <>
+            <p className="m-0 flex flex-wrap justify-between gap-x-3">
+              <span>{t('profile.badges.closest', { name: badgeName(t, next.category, next.tier) })}</span>
+              <span className="text-dim tabular-nums">{leftToEarn(t, next)}</span>
+            </p>
+            <span aria-hidden="true" className="mt-1.5 block h-3 overflow-hidden rounded-full border-2 border-ink">
+              <span className="block h-full bg-ink transition-[width] duration-700 ease-out" style={{ width: `${next.percent}%` }} />
+            </span>
+          </>
+        )}
+        {!loading && !next && <p className="m-0">{t('profile.badges.allDone', { total: BADGE_TOTAL })}</p>}
+      </div>
     </section>
   );
 };
