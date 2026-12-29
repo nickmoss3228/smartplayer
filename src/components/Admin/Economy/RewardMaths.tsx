@@ -104,6 +104,7 @@ const RewardMaths = ({ economy: e }: { economy: Economy }) => {
           {(["audio", "vocab", "comic"] as const).map((k) =>
             fixed(`xp-${k}`, t(`economy.quiz.${k}`), e.quizXp[k]),
           )}
+          {fixed("xp-sos", t("economy.fields.sosXp"), e.sos.xp)}
           {row("xp-word", t("economy.maths.fixedXp.word"), () => n(e.wordXp))}
         </tbody>
       </Table>
@@ -117,6 +118,7 @@ const RewardMaths = ({ economy: e }: { economy: Economy }) => {
           {fixed("milk-first", t("economy.fields.listenFirst"), e.listenMilk.first)}
           {fixed("milk-second", t("economy.fields.listenSecond"), e.listenMilk.second)}
           {fixed("milk-recording", t("economy.fields.recordingMilk"), e.recording.milk)}
+          {fixed("milk-sos", t("economy.fields.sosMilk"), e.sos.milk)}
           {fixed("milk-set", t("economy.fields.setMilk"), e.setMilk)}
         </tbody>
       </Table>

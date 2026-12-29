@@ -33,6 +33,7 @@ export type RewardKind =
   | "comicQuizXp"
   | "comicQuizMilk"
   | "recording"
+  | "sos"
   /** The whole story: part number 0. */
   | "set"
   /** A guest's XP carried into the account: no part at all. */
@@ -109,6 +110,17 @@ export async function saveListening(
     .onConflictDoUpdate({
       target: [partListening.userId, partListening.difficulty, partListening.storyId, partListening.partNumber],
       set: { ...state, updatedAt: sql`now()` },
+    });
+}
+
+/** Apart from saveListening, which knows nothing of the SOS clips and leaves them be. */
+export async function saveSosHeard(userId: string, k: PartKey, sosHeard: number[], tx: Tx): Promise<void> {
+  await tx
+    .insert(partListening)
+    .values({ userId, ...k, sosHeard })
+    .onConflictDoUpdate({
+      target: [partListening.userId, partListening.difficulty, partListening.storyId, partListening.partNumber],
+      set: { sosHeard, updatedAt: sql`now()` },
     });
 }
 

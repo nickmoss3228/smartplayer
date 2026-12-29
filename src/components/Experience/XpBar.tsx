@@ -5,15 +5,18 @@
 // finished sentence pops up over that sentence on the progress bar and flies
 // in here; the bar grows as it lands. A word's +1 pops over the bar itself.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { IoInformationCircleOutline } from "react-icons/io5";
 import { useExperience, type Gain } from "../../context/ExperienceContext";
 import { levelInfo } from "../../modules/experience/math";
 import { useLevelName } from "../../modules/experience/useLevelName";
 import { getPrefs } from "../../modules/settings/preferences";
 import { levelPortraitUrl } from "../Penguin/portraits";
 import "./experience.css";
+
+const XpSheet = lazy(() => import("./XpSheet"));
 
 const FLIGHT_MS = 1250;
 const POP_MS = 1000;
@@ -49,12 +52,15 @@ interface XpBarProps {
   /** The tour's name for this copy of the bar (PlayerGuide). */
   guide?: string;
   className?: string;
+  /** Tapping the bar says what XP is (XpSheet). */
+  explains?: boolean;
 }
 
-export default function XpBar({ markers, duration, guide, className = "" }: XpBarProps) {
+export default function XpBar({ markers, duration, guide, className = "", explains = false }: XpBarProps) {
   const { t, i18n } = useTranslation();
   const { economy, xp, gain } = useExperience();
   const levelName = useLevelName();
+  const [explaining, setExplaining] = useState(false);
 
   const barRef = useRef<HTMLDivElement>(null);
   const seen = useRef<number | null>(gain?.id ?? null);
@@ -160,7 +166,7 @@ export default function XpBar({ markers, duration, guide, className = "" }: XpBa
       role="group"
       aria-label={label}
       title={label}
-      className={`flex items-center gap-2.5 text-left ${xp === null ? "opacity-60" : ""} ${className}`}
+      className={`relative flex items-center gap-2.5 text-left ${xp === null ? "opacity-60" : ""} ${className}`}
     >
       <span key={`p${landings}`} className={`relative shrink-0 ${landings > 0 ? "xp-hop" : ""}`}>
         <img
@@ -178,7 +184,10 @@ export default function XpBar({ markers, duration, guide, className = "" }: XpBa
 
       <div className="min-w-0 flex-1">
         <div className="mb-1 flex items-baseline justify-between gap-2 text-[12px] font-semibold leading-none text-white">
-          <span className="truncate">{levelName(level)}</span>
+          <span className="flex min-w-0 items-center gap-1">
+            <span className="truncate">{levelName(level)}</span>
+            {explains && <IoInformationCircleOutline size={15} aria-hidden="true" className="-my-0.5 shrink-0 opacity-80" />}
+          </span>
           <span className="shrink-0 tabular-nums">
             {info.isMax ? `${number((xp ?? 0) - inAir)} XP` : `${number(info.into)} / ${number(info.needed)} XP`}
           </span>
@@ -249,6 +258,21 @@ export default function XpBar({ markers, duration, guide, className = "" }: XpBa
           </div>,
           document.body,
         )}
+
+      {explains && (
+        <button
+          type="button"
+          onClick={() => setExplaining(true)}
+          aria-haspopup="dialog"
+          aria-label={t("profile.xp.open")}
+          className="absolute -inset-1.5 cursor-pointer rounded-[14px] border-0 bg-transparent transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
+        />
+      )}
+      {explaining && (
+        <Suspense fallback={null}>
+          <XpSheet onClose={() => setExplaining(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 // pages/PenguinHouse.tsx: the penguin's room (/house).
 //
-// The house as drawn in ArchiCAD (components/Room/archicadLiving.tsx) with the live
-// penguin in it (components/Room/RoomScene). The cabin room it replaced is kept, on
-// the dev page /house-cabin (components/Room/cabinLiving.tsx).
+// The home he lives in, with the live penguin in it (components/Room/RoomScene): the
+// small log cabin with whatever has been bought for it (components/Room/cabinLiving.tsx),
+// or the big house drawn in ArchiCAD (components/Room/archicadLiving.tsx).
+// Both and everything in the cabin come from the shop on the home page (pages/Shop.tsx).
 // In it:
 // tap the floor and he walks there, tap the armchair and he sits, the fridge and
 // he has a glass of milk, him and he jumps for joy. The buttons along the bottom
@@ -19,7 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useGoBack } from '../hooks/useBackNav';
 import { useTranslation } from 'react-i18next';
-import { IoArrowBack, IoChevronDown, IoClose, IoHeadsetOutline } from 'react-icons/io5';
+import { IoArrowBack, IoCartOutline, IoChevronDown, IoClose, IoHeadsetOutline } from 'react-icons/io5';
 import { MilkIcon } from '../components/ui/MilkIcon';
 import { LuChefHat } from 'react-icons/lu';
 import { CHURN_COST, CURRENCIES, ICE_CREAM, ICE_CREAM_META, SHELF_LIFE_DAYS } from '../config/currencies';
@@ -31,6 +32,9 @@ import { useAuth } from '../context/AuthContext';
 import type { MascotAction, MascotExpression } from '../components/Mascot/mascotClips';
 import RoomScene from '../components/Room/RoomScene';
 import { ARCHICAD_LIVING } from '../components/Room/archicadLiving';
+import { cabinLiving } from '../components/Room/cabinLiving';
+import HouseLoading from '../components/Room/HouseLoading';
+import { readHome, rememberHome } from '../modules/house/savedHome';
 import RoomLookPicker from '../components/Room/RoomLookPicker';
 import { roomLook, savedRoomLook, saveRoomLook, setRoomLook } from '../components/Room/roomLooks';
 import { usePageTint } from '../hooks/usePageTint';
@@ -61,6 +65,7 @@ const PenguinHouse = () => {
   const { look } = usePenguin();
   const { user } = useAuth();
   const [house, setHouse] = useState<HouseState | null>(null);
+  const [failed, setFailed] = useState(false);
   const [refundClosed, setRefundClosed] = useState(false);
   const [cheer, setCheer] = useState(0);
   const [cheering, setCheering] = useState(false);
@@ -76,6 +81,7 @@ const PenguinHouse = () => {
         setWalletDirect(res.wallet);
       } catch {
         // the room still shows; only the balances and his hunger are missing
+        if (alive) setFailed(true);
       }
     })();
     return () => {
@@ -183,6 +189,17 @@ const PenguinHouse = () => {
     }
   };
 
+  // Which home: the server's word, or, until it answers, the one he had here last time. Seen here
+  // for the first time, the room waits for the server, so it never starts as the wrong house.
+  const [savedHome] = useState(() => readHome(user?.id));
+  const home = house ? { owned: house.owned ?? [], placed: house.placed ?? { home: 'bigHouse' } } : savedHome;
+  useEffect(() => {
+    if (house) rememberHome(user?.id, house);
+  }, [house, user?.id]);
+  const big = home?.placed.home === 'bigHouse';
+  const living = !home ? (failed ? ARCHICAD_LIVING : null) : big ? ARCHICAD_LIVING : cabinLiving(home.placed, home.owned);
+  const homeKey = home ? JSON.stringify(home.placed) : '';
+
   const hungry = Boolean(house?.hungry);
   const penguin = useMemo<{ action: MascotAction; expression: MascotExpression; replay: number }>(() => {
     if (cheering) return hungry ? { action: 'cheer', expression: 'surprised', replay: cheer } : { action: 'jump', expression: 'happy', replay: cheer };
@@ -209,7 +226,8 @@ const PenguinHouse = () => {
   return (
     // the whole screen: Layout draws no navbar and no tab bar here, the arrow leads out
     <div className="fixed inset-0 overflow-hidden bg-[#140c08]">
-      <RoomScene key={colours} penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls controlsClassName="house-controls" living={ARCHICAD_LIVING} />
+      {!living && <HouseLoading className="absolute inset-0" />}
+      {living && <RoomScene key={`${colours}|${homeKey}`} penguin={penguin} look={look} wander={!hungry} hungry={hungry} daysOfMilk={house?.daysOfMilk} milk={house ? house.milk : undefined} onDrink={onDrink} onPenguinTap={onPenguinTap} controls controlsClassName="house-controls" living={living} />}
 
       {/* over the room's top edge: back, title, the balances */}
       <div className="pointer-events-none house-top absolute inset-x-3 z-20 flex items-center gap-2 [&>*]:pointer-events-auto">
@@ -224,7 +242,16 @@ const PenguinHouse = () => {
         <h1 className="m-0 hidden rounded-full bg-white/90 px-4 py-2 text-[16px] font-extrabold leading-tight tracking-[-0.02em] text-ink shadow-sm backdrop-blur sm:block">
           {t('house.card.title')}
         </h1>
-        {house && <RoomLookPicker current={colours} busy={lookBusy} failed={lookFailed} onPick={pickLook} />}
+        <Link
+          to="/home/shop"
+          state={{ tab: 'home' }}
+          className="flex h-10 flex-none items-center gap-1.5 rounded-full bg-white/90 px-3 text-[14px] font-extrabold text-ink no-underline shadow-sm backdrop-blur hover:bg-white"
+        >
+          <IoCartOutline size={19} aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">{t('penguinShop.title')}</span>
+        </Link>
+        {/* the colours paint the big house; the cabin is bare logs */}
+        {house && big && <RoomLookPicker current={colours} busy={lookBusy} failed={lookFailed} onPick={pickLook} />}
         {house && (
           <div className="ml-auto flex flex-col items-end gap-1.5">
           <button

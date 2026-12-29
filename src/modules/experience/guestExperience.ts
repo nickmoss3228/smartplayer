@@ -6,7 +6,7 @@
 // Milk is only announced: a guest has no wallet, and the server pays the milk of
 // these parts when the account appears.
 
-import type { GuestExperience, ListeningBody, ListeningResult, MilkReason, PartListening, Reward } from "@api/economy";
+import type { GuestExperience, ListeningBody, ListeningResult, MilkReason, PartListening, Reward, SosHeardResult } from "@api/economy";
 import {
   XP_SOURCES,
   applySentences,
@@ -14,6 +14,7 @@ import {
   levelInfo,
   scaled,
   sentenceSeconds,
+  sosXp,
   type Economy,
   type EconomyDifficulty,
   type ListeningState,
@@ -34,6 +35,8 @@ interface GuestData {
   /** Paid apart: the server works it out again from the saved quiz results. */
   audioQuizXp: number;
   parts: Record<string, ListeningState>;
+  /** Sentences whose SOS clip was heard, by part. */
+  sos: Record<string, number[]>;
   /** "<reward>|<part key>", so each is announced once. */
   paid: string[];
 }
@@ -42,6 +45,7 @@ const empty = (): GuestData => ({
   xp: { listening: 0, words: 0, quizzes: 0, recording: 0 },
   audioQuizXp: 0,
   parts: {},
+  sos: {},
   paid: [],
 });
 
@@ -57,6 +61,7 @@ const read = (): GuestData => {
       xp: { ...base.xp, ...saved.xp },
       audioQuizXp: saved.audioQuizXp ?? 0,
       parts: saved.parts ?? {},
+      sos: saved.sos ?? {},
       paid: Array.isArray(saved.paid) ? saved.paid : [],
     };
   } catch {
@@ -112,6 +117,8 @@ const describe = (d: GuestData, part: GuestPart, sentenceCount: number): PartLis
     best: Array.from({ length: sentenceCount }, (_, i) => state.best[i] ?? 0),
     recorded: state.recorded.filter((i) => i < sentenceCount),
     recordingPaid: has("recording"),
+    sosHeard: (d.sos[keyOf(part)] ?? []).filter((i) => i < sentenceCount),
+    sosPaid: has("sos"),
     quizMilkPaid: { audio: has("audioQuiz"), vocab: has("vocabQuiz"), comic: has("comicQuiz") },
     quizXpPaid: { audio: has("audioXp"), vocab: has("vocabXp"), comic: has("comicXp") },
   };
@@ -141,6 +148,20 @@ export const guestListen = (e: Economy, body: ListeningBody, markers: readonly n
     listening: describe(d, body, seconds.length),
     finished: last ? { ...last, setComplete: false } : null,
   };
+};
+
+/** One SOS clip heard to its end; `clips` are the sentences that have one. */
+export const guestSos = (e: Economy, part: GuestPart, index: number, clips: readonly number[]): SosHeardResult => {
+  const d = read();
+  const before = total(d);
+  const key = keyOf(part);
+  const was = d.sos[key] ?? [];
+  d.xp.listening += sosXp(e, { difficulty: part.difficulty, first: !was.includes(index) });
+  const sosHeard = [...new Set([...was, index])].sort((a, b) => a - b);
+  d.sos[key] = sosHeard;
+  const all = clips.length > 0 && clips.every((i) => sosHeard.includes(i));
+  const reward = settle(e, before, d, all ? milkOnce(d, e, part, "sos", e.sos.milk) : []);
+  return { reward, sosHeard, sosPaid: d.paid.includes(`sos|${key}`) };
 };
 
 export const guestWords = (e: Economy, count: number): Reward => {
@@ -187,9 +208,10 @@ export const guestExperiencePayload = (): GuestExperience => {
   const d = read();
   return {
     xp: d.xp,
-    parts: Object.entries(d.parts)
+    parts: [...new Set([...Object.keys(d.parts), ...Object.keys(d.sos)])]
       .slice(0, 100)
-      .map(([key, s]) => {
+      .map((key) => {
+        const s = d.parts[key] ?? freshListening();
         const [difficulty, storyId, partNumber] = key.split(":");
         return {
           difficulty: difficulty as EconomyDifficulty,
@@ -198,6 +220,7 @@ export const guestExperiencePayload = (): GuestExperience => {
           fullListens: s.fullListens,
           heard: s.heard,
           best: s.best,
+          sosHeard: d.sos[key] ?? [],
         };
       }),
   };

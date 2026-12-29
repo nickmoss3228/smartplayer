@@ -9,8 +9,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ListeningBody, ListeningResult, PartListening } from "@api/economy";
 import { useExperience, useExperienceActions } from "../../context/ExperienceContext";
-import { fetchPartListening, recordListening, recordRecordingHeard } from "../../services/experienceServices";
-import { guestListen, guestPartListening, guestReplay } from "./guestExperience";
+import { fetchPartListening, recordListening, recordRecordingHeard, recordSosHeard } from "../../services/experienceServices";
+import { guestListen, guestPartListening, guestReplay, guestSos } from "./guestExperience";
 import type { EconomyDifficulty, Repeats } from "./math";
 
 const RETRY_MS = 4000;
@@ -33,6 +33,14 @@ export interface FinishedListen {
   setComplete: boolean;
 }
 
+/** What hearing one SOS clip has just paid. */
+export interface SosPaid {
+  id: number;
+  index: number;
+  xp: number;
+  milk: number;
+}
+
 interface Options {
   /** False for a preview, or while the story is still loading: nothing is counted. */
   enabled: boolean;
@@ -42,6 +50,8 @@ interface Options {
   partNumber: number;
   /** Where each sentence starts, in seconds. */
   markers: readonly number[];
+  /** The sentences that have an SOS clip. */
+  sosClips: readonly number[];
   onListenFinished: (finished: FinishedListen) => void;
 }
 
@@ -60,6 +70,10 @@ export interface PartListeningState {
   settled: () => Promise<void>;
   /** «Диктор и я» was played to its end. */
   recordingHeard: () => Promise<void>;
+  /** The SOS clip of this sentence was played to its end. */
+  sosClipHeard: (index: number) => void;
+  /** What the last one paid, for the SOS window. */
+  lastSos: SosPaid | null;
   reload: () => void;
 }
 
@@ -75,6 +89,7 @@ export function usePartListening({
   storyId,
   partNumber,
   markers,
+  sosClips,
   onListenFinished,
 }: Options): PartListeningState {
   const { economy } = useExperience();
@@ -84,11 +99,12 @@ export function usePartListening({
   const [listening, setListening] = useState<PartListening | null>(null);
   const [best, setBest] = useState<number[]>([]);
   const [last, setLast] = useState<FinishedSentence | null>(null);
+  const [lastSos, setLastSos] = useState<SosPaid | null>(null);
   const [reloads, setReloads] = useState(0);
 
   // Read when a sentence ends, which is outside React's rendering.
-  const latest = useRef({ economy, markers, onListenFinished });
-  latest.current = { economy, markers, onListenFinished };
+  const latest = useRef({ economy, markers, sosClips, onListenFinished });
+  latest.current = { economy, markers, sosClips, onListenFinished };
 
   /** Everything about the part on screen; a new part gets a new one. */
   const part = useMemo(
@@ -117,6 +133,7 @@ export function usePartListening({
     setListening(null);
     setBest([]);
     setLast(null);
+    setLastSos(null);
   }, [part]);
 
   useEffect(() => {
@@ -247,8 +264,30 @@ export function usePartListening({
     }
   }, [enabled, part, count, settled, applyReward, reload]);
 
+  const sosClipHeard = useCallback(
+    (index: number) => {
+      if (!enabled) return;
+      const pay = async () => {
+        try {
+          const result = part.signedIn
+            ? await recordSosHeard({ ...part.key, index })
+            : guestSos(latest.current.economy, part.key, index, latest.current.sosClips);
+          applyReward(result.reward, { kind: "sos" });
+          if (!part.open) return;
+          setListening((l) => l && { ...l, sosHeard: result.sosHeard, sosPaid: result.sosPaid });
+          const milk = result.reward.milk.reduce((n, m) => n + m.amount, 0);
+          setLastSos({ id: ++part.ids, index, xp: result.reward.xp, milk });
+        } catch {
+          // Not counted this time; playing it again asks again.
+        }
+      };
+      void pay();
+    },
+    [enabled, part, applyReward],
+  );
+
   return useMemo(
-    () => ({ listening, best, last, sentenceDone, completesListen, missing, settled, recordingHeard, reload }),
-    [listening, best, last, sentenceDone, completesListen, missing, settled, recordingHeard, reload],
+    () => ({ listening, best, last, sentenceDone, completesListen, missing, settled, recordingHeard, sosClipHeard, lastSos, reload }),
+    [listening, best, last, sentenceDone, completesListen, missing, settled, recordingHeard, sosClipHeard, lastSos, reload],
   );
 }

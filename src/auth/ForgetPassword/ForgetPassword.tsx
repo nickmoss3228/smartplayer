@@ -135,7 +135,7 @@ const ForgotPassword = () => {
       // meant a visitor who pressed "go to login" themselves was navigated a
       // second time three seconds later, from a component that was gone.
       redirectTimer.current = window.setTimeout(() => {
-        navigate('/login')
+        navigate('/login', { state: { passwordReset: true } })
       }, 3000)
     }
 
@@ -162,6 +162,7 @@ const ForgotPassword = () => {
           </p>
           <Link
             to="/login"
+            state={{ passwordReset: true }}
             className="w-full h-[52px] flex items-center justify-center bg-ink text-white rounded-tile text-[15px] font-semibold no-underline hover:opacity-90"
           >
             {t('forgotPassword.resetSuccess.goToLogin')}

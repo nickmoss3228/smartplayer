@@ -4,25 +4,28 @@ import RoomDoor from './RoomDoor';
 import KitchenGlimpse from './KitchenGlimpse';
 import Garlands from './Garlands';
 import { pitchOf } from './roomGeometry';
-import { PLACED } from './furniture';
+import { PLACED, type PlacedFurniture } from './furniture';
+import { cleanPlaced, type Placed } from '../../config/houseShop';
+import type { CabinHas } from './Cabin';
 import { BACK_Z, CABIN_CAMERA, CAMERA_X, CAMERA_Z, DOOR, DOOR_ENTRY, DOOR_OPEN, FIRE_AT, FIREPLACE, HOME, onLeftWall, RIGHT_X, SPOTS, WALK, WINDOW } from './cabinLayout';
 import type { LivingShellProps, LivingSpec } from './livingLayout';
 
 /**
- * The log cabin (Cabin.tsx) as a living room for RoomScene: the room on /house.
+ * The log cabin (Cabin.tsx) as a living room for RoomScene: the small house everyone starts in.
+ * `cabinLiving` is the cabin with what has been bought for it; CABIN_LIVING has everything.
  */
 
 /** The cabin itself, the open kitchen door with its glimpse of the kitchen, and the string lights. */
-function CabinShell({ onFloor, onSpot, onDoor, still, snowing, fire, time }: LivingShellProps) {
+function CabinShell({ onFloor, onSpot, onDoor, still, snowing, fire, time, has, garland = true }: LivingShellProps & { has?: CabinHas; garland?: boolean }) {
   return (
     <>
-      <Cabin onFloor={onFloor} onSpot={onSpot} still={still} snowing={snowing} fire={fire} />
+      <Cabin onFloor={onFloor} onSpot={onSpot} still={still} snowing={snowing} fire={fire} has={has} />
       {/* the kitchen door in the right wall, standing open onto a glimpse of the kitchen */}
       <group position={[RIGHT_X, 0, DOOR.z]} rotation-y={-Math.PI / 2}>
         <RoomDoor w={DOOR.w} h={DOOR.h} wreath open={DOOR_OPEN} onTap={onDoor} />
       </group>
       <KitchenGlimpse time={time} still={still} onTap={onDoor} />
-      <Garlands still={still} />
+      {garland && <Garlands still={still} mantel={!has || has.heat === 'fireplace'} />}
     </>
   );
 }
@@ -59,3 +62,40 @@ export const CABIN_LIVING: LivingSpec = {
   basket: { at: { x: 0.0, z: -4.16 }, facing: 0, stand: { x: 0.2, z: -3.6 } },
   Shell: CabinShell,
 };
+
+const deg = Math.PI / 180;
+/** Beside the seat, away from the fire: clear of the ways to the door and to the window (cabinPaths.test.ts). */
+const TABLE_AT = { x: 1.95, z: -2.98 };
+
+const known = new Map<string, LivingSpec>();
+
+/**
+ * The cabin with what stands in it (house.placed). One spec per choice: RoomScene works the paths
+ * out once for each, so the same choice must give the same object.
+ */
+export function cabinLiving(placed: Placed, owned: readonly string[]): LivingSpec {
+  const own = cleanPlaced(owned, placed);
+  const key = [own.heat, own.seat, own.rug, own.table, own.picture, own.garland, own.tree].join('|');
+  const before = known.get(key);
+  if (before) return before;
+  const [armchair, tree] = PLACED;
+  const pieces: PlacedFurniture[] = [];
+  if (own.seat === 'armchair') pieces.push(armchair);
+  if (own.seat === 'chair') pieces.push({ id: 'chair', kind: 'woodenChair', x: 0.98, z: -3.2, rot: -48 * deg });
+  if (own.table === 'crate') pieces.push({ id: 'table', kind: 'crate', ...TABLE_AT, rot: -20 * deg });
+  if (own.table === 'coffeeTable') pieces.push({ id: 'table', kind: 'coffeeTable', ...TABLE_AT, rot: 0 });
+  if (own.tree) pieces.push(tree);
+  const has: CabinHas = {
+    heat: own.heat === 'fireplace' || own.heat === 'stove' ? own.heat : null,
+    rug: own.rug === 'rug' || own.rug === 'mat' ? own.rug : null,
+    picture: !!own.picture,
+  };
+  const spec: LivingSpec = {
+    ...CABIN_LIVING,
+    pieces,
+    hearth: has.heat !== null,
+    Shell: (props) => <CabinShell {...props} has={has} garland={!!own.garland} />,
+  };
+  known.set(key, spec);
+  return spec;
+}

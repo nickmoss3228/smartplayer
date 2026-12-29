@@ -84,6 +84,8 @@ export interface LivingSpec {
    * nowhere, and the milk is in a fridge (a `fridge` piece) in this room. Unset: the kitchen.
    */
   kitchen?: boolean;
+  /** false: nothing in the room burns (a cabin before its first stove): no fire to die down, no logs, no warming up. */
+  hearth?: boolean;
   /** The room itself: walls, fire, window, lights, decorations (not the furniture, the basket or the presents). */
   Shell: (props: LivingShellProps) => React.JSX.Element;
 }
@@ -132,7 +134,7 @@ export function deriveLiving(spec: LivingSpec): Living {
   if (known) return known;
   // the small things on the floor he walks round too, not through: the log basket and the present
   const props = [
-    { at: spec.basket.at, r: BASKET_R },
+    ...(spec.hearth === false ? [] : [{ at: spec.basket.at, r: BASKET_R }]),
     { at: spec.gift.at, r: GIFT_R },
   ];
   const paths = makePaths(

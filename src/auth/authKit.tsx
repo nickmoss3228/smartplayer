@@ -62,10 +62,8 @@ interface AuthShellProps {
  * right. The machine shows AuthPanel — the method, animated — and nothing
  * else beside it: no headline competing with the card's own heading.
  *
- * Under lg the screen is one column that fits a phone without scrolling: the
- * header row on a slim dark strip, then the form, then the panel filling
- * whatever height is left at the bottom (AuthPanel hides its drawing when
- * that is too little, as on a long sign-up form). Layout.tsx hides the site
+ * Under lg there is no machine: the header row, then the form, and nothing
+ * under it. Layout.tsx hides the site
  * navbar on these routes, so the header row is the only identity and way out
  * these screens have — see `AuthShellHeader` below.
  */
@@ -75,26 +73,25 @@ export const AuthShell = ({ aside, asideFoot, children }: AuthShellProps) => (
       <AuthShellHeader />
     </div>
     {/* The landing's water: the brand is in the air, the scenes are under the surface. */}
-    <aside className="order-last lg:order-none flex-1 min-h-0 lg:flex-none lg:w-[42%] lg:max-w-[560px] flex flex-col">
-      <div className="hidden lg:block flex-none px-12 pt-8 pb-4" style={{ background: WATER }}>
+    <aside className="hidden lg:flex flex-none w-[42%] max-w-[560px] flex-col">
+      <div className="flex-none px-12 pt-8 pb-4" style={{ background: WATER }}>
         <AuthShellHeader />
       </div>
-      <div className="ap-water lg:hidden"><Wave from="var(--color-room)" to="var(--color-ink)" /></div>
-      <div className="ap-water hidden lg:block"><Wave from={WATER} to="var(--color-ink)" tall /></div>
-      <div className="flex-1 min-h-0 bg-ink text-panel-text px-4 pb-4 sm:px-8 lg:px-12 lg:pt-4 lg:pb-12 flex flex-col gap-6 lg:gap-10">
+      <div className="ap-water"><Wave from={WATER} to="var(--color-ink)" tall /></div>
+      <div className="flex-1 min-h-0 bg-ink text-panel-text px-12 pt-4 pb-12 flex flex-col gap-10">
       <div className="flex-1 min-h-0 flex flex-col justify-center gap-10">
         <AuthPanel />
-        {aside && <div className="hidden lg:block">{aside}</div>}
+        {aside}
       </div>
       {asideFoot && (
-        <p className="hidden lg:block m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-panel-dim">
+        <p className="m-0 font-mono text-[12px] tracking-[0.08em] uppercase text-panel-dim">
           {asideFoot}
         </p>
       )}
       </div>
     </aside>
 
-    <main className="flex-none lg:flex-1 flex items-start lg:items-center justify-center px-4 pt-14 pb-2 sm:px-8 lg:px-14 lg:pt-24 lg:pb-14">
+    <main className="flex-1 flex items-start sm:items-center justify-center px-4 pt-14 pb-8 sm:px-8 lg:px-14 lg:pt-24 lg:pb-14">
       <div className="relative w-full max-w-[460px] animate-fade-in">
         {/* He looks over the card's edge; the card covers where the picture ends. */}
         <img src={penguin} alt="" className="absolute right-6 bottom-full -mb-4 h-[76px] w-auto sm:right-10 lg:h-[104px]" />

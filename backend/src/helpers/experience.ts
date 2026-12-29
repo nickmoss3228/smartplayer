@@ -14,6 +14,7 @@ import {
   freshListening,
   levelInfo,
   scaled,
+  sosXp,
   type Economy,
   type ListeningState,
   type QuizKind,
@@ -92,6 +93,34 @@ export async function payRecording(pot: Pot, e: Economy, userId: string, key: Pa
 }
 
 /**
+ * One SOS clip heard to its end. `clips` are the sentences that have one. The
+ * milk comes once every clip of the part was heard, and once only.
+ */
+export async function paySos(
+  pot: Pot,
+  e: Economy,
+  o: { userId: string; key: PartKey; clips: readonly number[]; before: readonly number[]; index: number },
+  tx: Tx,
+): Promise<number[]> {
+  const { userId, key, clips, before, index } = o;
+  addXp(pot, "listening", sosXp(e, { difficulty: key.difficulty, first: !before.includes(index) }));
+  const heard = [...new Set([...before, index])].sort((a, b) => a - b);
+  await paySosMilk(pot, e, { userId, key, clips, heard }, tx);
+  return heard;
+}
+
+export async function paySosMilk(
+  pot: Pot,
+  e: Economy,
+  o: { userId: string; key: PartKey; clips: readonly number[]; heard: readonly number[] },
+  tx: Tx,
+): Promise<void> {
+  const { userId, key, clips, heard } = o;
+  if (clips.length > 0 && clips.every((i) => heard.includes(i)))
+    await milkOnce(pot, e, { userId, key, kind: "sos", reason: "sos", amount: e.sos.milk }, tx);
+}
+
+/**
  * The whole story: every part heard in full and every audio quiz passed, in
  * whichever order. Call it after either. True when it was completed just now.
  */
@@ -141,12 +170,18 @@ export function sentencesPot(outcome: SentencesOutcome): Pot {
 
 // ── reading ─────────────────────────────────────────────────────────────────
 
-/** A part's markers and whether it has a comic quiz; a built-in story keeps only its markers in the database. */
-export async function partShape(key: PartKey): Promise<{ markers: number[]; hasComicQuiz: boolean }> {
+/**
+ * A part's markers, its SOS clips and whether it has a comic quiz. A built-in
+ * story keeps only its markers in the database, so there any sentence may have a clip.
+ */
+export async function partShape(
+  key: PartKey,
+): Promise<{ markers: number[]; hasComicQuiz: boolean; sosClips: number[] }> {
   const shape = await stories.loadPublishedPartShape(key.difficulty, key.storyId, key.partNumber);
   if (shape) return shape;
   const remembered = await stories.recallMarkers(key.difficulty, key.storyId);
-  return { markers: (remembered[key.partNumber] ?? []).map((m) => m.time), hasComicQuiz: false };
+  const markers = (remembered[key.partNumber] ?? []).map((m) => m.time);
+  return { markers, hasComicQuiz: false, sosClips: markers.map((_, i) => i) };
 }
 
 export async function describeListening(
@@ -165,6 +200,8 @@ export async function describeListening(
     best: Array.from({ length: sentenceCount }, (_, i) => state.best[i] ?? 0),
     recorded: state.recorded.filter((i) => i < sentenceCount),
     recordingPaid: paid.has("recording"),
+    sosHeard: (row?.sosHeard ?? []).filter((i) => i < sentenceCount),
+    sosPaid: paid.has("sos"),
     quizMilkPaid: {
       audio: paid.has("audioQuizMilk"),
       vocab: paid.has("vocabQuizMilk"),

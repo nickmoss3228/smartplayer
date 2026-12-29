@@ -47,6 +47,10 @@ export const HouseState = z.object({
   furnitureRefund: z.number().int(),
   /** The colours of the room: "classic", or one a level opened. */
   roomLook: z.string().optional(),
+  /** Ids from ./houseShop.ts bought for the home. */
+  owned: z.array(z.string()).optional(),
+  /** Slot -> the item standing in it (houseShop.ts Placed). */
+  placed: z.record(z.string(), z.string().nullable()).optional(),
 });
 export type HouseState = z.infer<typeof HouseState>;
 
@@ -74,6 +78,14 @@ export const SaveHouseLayoutBody = z.object({
   layout: z.array(HouseEntry),
 });
 export type SaveHouseLayoutBody = z.infer<typeof SaveHouseLayoutBody>;
+
+/** POST /api/progress/house/shop: buys the item and puts it in its slot. */
+export const BuyShopItemBody = z.object({ itemId: z.string().max(40) });
+export type BuyShopItemBody = z.infer<typeof BuyShopItemBody>;
+
+/** PUT /api/progress/house/placed: what stands in a slot, or null to clear it. */
+export const PlaceShopItemBody = z.object({ slot: z.string().max(20), itemId: z.string().max(40).nullable() });
+export type PlaceShopItemBody = z.infer<typeof PlaceShopItemBody>;
 
 /** PUT /api/progress/house/look */
 export const RoomLookBody = z.object({ look: z.string().max(40) });

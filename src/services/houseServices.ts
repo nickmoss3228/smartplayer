@@ -63,6 +63,18 @@ export const stokeFire = async (token: string): Promise<HouseResponse> => {
   return res.data;
 };
 
+/** Buy something for his home (backend api/houseShop.ts); it is put in its place at once. */
+export const buyShopItem = async (token: string, itemId: string): Promise<HouseResponse> => {
+  const res = await axios.post(`${API_BASE}/api/progress/house/shop`, { itemId }, auth(token));
+  return res.data;
+};
+
+/** Put an owned thing in its slot, or clear the slot (null). */
+export const placeShopItem = async (token: string, slot: string, itemId: string | null): Promise<HouseResponse> => {
+  const res = await axios.put(`${API_BASE}/api/progress/house/placed`, { slot, itemId }, auth(token));
+  return res.data;
+};
+
 /** Change the colours of the room (components/Room/roomLooks.ts). 403 while a level still holds them. */
 export const saveHouseLook = async (token: string, look: string): Promise<HouseResponse> => {
   const res = await axios.put(`${API_BASE}/api/progress/house/look`, { look }, auth(token));

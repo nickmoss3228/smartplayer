@@ -8,6 +8,7 @@ import Armchair from './Armchair';
 import ChristmasTree from './ChristmasTree';
 import Fridge from './Fridge';
 import CoffeeTable from './CoffeeTable';
+import { Crate } from './cabinExtras';
 import WindowSeat from './WindowSeat';
 import HallStand from './HallStand';
 import BlobShadow from './BlobShadow';
@@ -45,12 +46,16 @@ const SHAPES: Partial<Record<FurnitureKind, (props: FurnitureState) => React.JSX
   cornerFridge: ({ fridgeOpen, still }) => <Fridge open={fridgeOpen} still={still} />,
   table: () => <KitchenTable />,
   chair: () => <Chair />,
+  woodenChair: () => <Chair />,
+  crate: () => <Crate />,
 };
 
 /** The soft shade under each (BlobShadow.tsx); `y` clears the rug for what stands on it. */
 const SHADES: Partial<Record<FurnitureKind, { w: number; d: number; y?: number; z?: number; opacity?: number }>> = {
   greenArmchair: { w: 1.02, d: 0.86, y: 0.018 },
   coffeeTable: { w: 0.56, d: 0.56, y: 0.018, opacity: 0.42 },
+  crate: { w: 0.58, d: 0.5 },
+  woodenChair: { w: 0.48, d: 0.48, y: 0.018 },
   cornerFridge: { w: 0.72, d: 0.72, z: 0.06 },
   windowSeat: { w: 2.92, d: 0.56, z: 0.08 },
   hallStand: { w: 0.84, d: 0.42, z: 0.05 },

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { AxiosError } from 'axios';
 import { reachGoal } from '../lib/metrika';
+import { rememberSignIn } from '../auth/signedInBefore';
 import {
   api,
   AUTH_UNAUTHORIZED_EVENT,
@@ -127,6 +128,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setLoading(false);
     }
   }, []);
+
+  // For the greeting on /login (auth/signedInBefore.ts).
+  useEffect(() => {
+    if (user) rememberSignIn();
+  }, [user]);
 
   // Everything signOut does locally, minus the server round-trips. The forced
   // path below reuses this but must NOT call /api/logout — that request would

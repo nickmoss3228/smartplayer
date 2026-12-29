@@ -61,11 +61,13 @@ const CertificatePage = lazy(() => import("./pages/Certificate"));
 const Onboarding = lazy(() => import("./modules/onboarding/OnboardingPage"));
 // The signed-in hub, behind HUB_ENABLED (config/features.ts).
 const Home = lazy(() => import("./pages/Home"));
+const Shop = lazy(() => import("./pages/Shop"));
 
 const Stories = lazy(() => import("./pages/Stories"));
 // Dev-only playground for the penguin mascot.
 // dev-only playground: not even bundled in production
 const MascotPreview = import.meta.env.DEV ? lazy(() => import("./pages/MascotPreview")) : null;
+const ShopPictures = import.meta.env.DEV ? lazy(() => import("./pages/ShopPictures")) : null;
 const RoomPreview = import.meta.env.DEV ? lazy(() => import("./pages/RoomPreview")) : null;
 const Room2DPreview = import.meta.env.DEV ? lazy(() => import("./pages/Room2DPreview")) : null;
 const HousePreview = import.meta.env.DEV ? lazy(() => import("./pages/HousePreview")) : null;
@@ -153,6 +155,7 @@ function App() {
                 {import.meta.env.DEV && <Route path="/landing-old" element={<OldLanding />} />}
                 {import.meta.env.DEV && MascotPreview && <Route path="/mascot-preview" element={<MascotPreview />} />}
                 {import.meta.env.DEV && RoomPreview && <Route path="/room-preview" element={<RoomPreview />} />}
+                {import.meta.env.DEV && ShopPictures && <Route path="/shop-pictures" element={<ShopPictures />} />}
                 {import.meta.env.DEV && Room2DPreview && <Route path="/room2d-preview" element={<Room2DPreview />} />}
                 {import.meta.env.DEV && HousePreview && <Route path="/house-archicad" element={<HousePreview />} />}
                 {/* the cabin room /house showed before the ArchiCAD house, kept to look back at */}
@@ -214,6 +217,11 @@ function App() {
                       ? <ProtectedRoute><Home /></ProtectedRoute>
                       : <Navigate to="/levels" replace />
                   }
+                />
+                {/* clothes and furniture for the penguin, for milk and cream */}
+                <Route
+                  path="/home/shop"
+                  element={<ProtectedRoute><Shop /></ProtectedRoute>}
                 />
                 <Route
                   path="/dashboard"

@@ -88,6 +88,8 @@ export interface RoomSceneProps {
   milk?: number;
   /** He took a glass out of the fridge: the page charges it. */
   onDrink?: () => void;
+  /** Nobody home: the room alone, for taking its picture. */
+  empty?: boolean;
   /** The living room (unset: the log cabin). */
   living?: LivingSpec;
   /** A button to switch the camera between following him (the game) and free (drag to turn, scroll to zoom): for developing. */
@@ -485,7 +487,7 @@ function SceneIn({ onIn }: { onIn: (v: boolean) => void }) {
   return null;
 }
 
-export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady, controls = false, controlsClassName = 'bottom-3', snowAfter, giftAfter, fireAfter, hungry = false, daysOfMilk, milk, onDrink, living = CABIN_LIVING, devCamera = false }: RoomSceneProps) {
+export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady, controls = false, controlsClassName = 'bottom-3', snowAfter, giftAfter, fireAfter, hungry = false, daysOfMilk, milk, onDrink, living = CABIN_LIVING, devCamera = false, empty = false }: RoomSceneProps) {
   // the living room worked out (once per layout): its paths, seats and the goals with a place
   const L = deriveLiving(living);
   const rooms = useMemo<Record<RoomId, RoomPlace>>(
@@ -496,6 +498,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     [L],
   );
   const hasKitchen = L.spec.kitchen !== false;
+  const hearth = L.spec.hearth !== false;
   const pastimes = useMemo(() => {
     const all: RoomGoal[] = [L.warm, L.window, DOINGS.stretch, DOINGS.music, DOINGS.dance].map((d) => ({ ...d, n: 0 }));
     // nobody warms up at a dead fire
@@ -586,10 +589,10 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     }, secs * 1000);
   }, []);
   useEffect(() => {
-    if (still) return;
+    if (still || !hearth) return;
     dieDown(fireAfter ?? between(FIRE_FIRST));
     return () => window.clearTimeout(fireTimer.current);
-  }, [fireAfter, still, dieDown]);
+  }, [fireAfter, still, hearth, dieDown]);
   /** Off for a log (from the button, a tap, or his own idea). */
   const fetchLog = useCallback(() => {
     if (fireRef.current === 'burning') return false;
@@ -646,7 +649,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     },
     [dieDown, L],
   );
-  const fireLevel = fireState === 'burning' ? (flare ? 1.4 : 1) : EMBERS;
+  const fireLevel = !hearth ? 0 : fireState === 'burning' ? (flare ? 1.4 : 1) : EMBERS;
   const cold = room === 'living' && (fireState === 'cold' || fireState === 'fetching' || fireState === 'carrying');
 
   // the surprise present: none, there (waiting), being fetched (he walks over to open it), open
@@ -757,8 +760,8 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
     onPenguinTap();
   }, [cheer, onPenguinTap]);
   const status = useMemo<RoomStatusData>(
-    () => ({ fire: fireState, fireDies: FIRE_DIES, glasses, full: FULL, hungry, daysOfMilk, mood: moodOf({ fire: fireState, glasses, hungry, fun }), notes }),
-    [fireState, glasses, hungry, daysOfMilk, fun, notes],
+    () => ({ fire: hearth ? fireState : null, fireDies: FIRE_DIES, glasses, full: FULL, hungry, daysOfMilk, mood: moodOf({ fire: hearth ? fireState : null, glasses, hungry, fun }), notes }),
+    [hearth, fireState, glasses, hungry, daysOfMilk, fun, notes],
   );
 
   // sound: made on the first tap (browsers allow no sound before one), quiet while the page is hidden
@@ -886,10 +889,13 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       // no milk, no glass: he stays put, and the note says why
       if (c === 'drink' && fridgeEmpty()) return note('fridgeEmpty');
       const need: RoomId | undefined = c === 'warm' ? 'living' : c === 'drink' ? (rooms[roomRef.current].fridge ? roomRef.current : rooms.living.fridge ? 'living' : 'kitchen') : undefined;
-      if (need && need !== roomRef.current) goRoom(need, () => act(c));
+      // nowhere to sit in a cabin without a chair: the kitchen has two
+      const noSeat = (c === 'sit' || c === 'sleep') && !rooms[roomRef.current].seats.length && hasKitchen;
+      if (noSeat) goRoom('kitchen', () => act(c));
+      else if (need && need !== roomRef.current) goRoom(need, () => act(c));
       else act(c);
     },
-    [goRoom, act, fridgeEmpty, note, rooms],
+    [goRoom, act, fridgeEmpty, note, rooms, hasKitchen],
   );
 
   const walkTo = useCallback(
@@ -1007,7 +1013,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
           {room === 'living' ? (
             <>
               <Shell onFloor={onFloor} onSpot={onSpot} onPiece={onPiece} onDoor={hasKitchen ? onRoomButton : onDoorNowhere} still={still} snowing={snowing} fire={fireLevel} time={time} />
-              <LogBasket at={L.spec.basket.at} facing={L.spec.basket.facing} logs={fireState === 'carrying' ? 2 : 3} onTap={onBasket} />
+              {hearth && <LogBasket at={L.spec.basket.at} facing={L.spec.basket.facing} logs={fireState === 'carrying' ? 2 : 3} onTap={onBasket} />}
               {gift.state !== 'none' && (
                 <SurprisePresent key={gift.n} at={L.spec.gift.at} state={gift.state === 'open' ? 'open' : 'waiting'} onTap={onGiftTap} onDone={onGiftDone} still={still} />
               )}
@@ -1017,7 +1023,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
           )}
           <RoomFurniture key={`f-${room}`} pieces={shownPieces} onPiece={onPiece} fridgeOpen={fridgeOpen} still={still} />
           {placing && room === 'living' && <PlacementFloor pieces={shownPieces} selected={picked} onMove={(x, z) => movePicked({ x, z })} />}
-          <RoomPenguin
+          {!empty && <RoomPenguin
             key={room}
             home={start.at}
             facing={start.facing}
@@ -1034,16 +1040,16 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
             route={here.paths.route}
             free={roomFree}
             onFridge={onFridge}
-            pastimes={room === 'kitchen' ? K_PASTIMES : cold || fireState === 'dying' ? pastimes.cold : pastimes.all}
+            pastimes={room === 'kitchen' ? K_PASTIMES : !hearth || cold || fireState === 'dying' ? pastimes.cold : pastimes.all}
             carrying={room === 'living' && fireState === 'carrying'}
-            fireAt={room === 'living' ? L.spec.fire.at : undefined}
+            fireAt={room === 'living' && hearth ? L.spec.fire.at : undefined}
             cold={cold}
             onFull={setFull}
             onGlasses={onGlasses}
             onDrink={onDrink}
             onCue={onCue}
             onSound={play}
-          />
+          />}
           <SceneIn onIn={setSceneIn} />
         </Suspense>
       </Canvas>
@@ -1120,7 +1126,7 @@ export default function RoomScene({ penguin, look, wander, onPenguinTap, onReady
       <div className={`pointer-events-none absolute inset-0 bg-[#140c08] transition-opacity duration-300 ${fading ? 'opacity-100' : 'opacity-0'}`} />
       {controls && (
         <div className={`pointer-events-none absolute inset-x-3 z-10 flex justify-center ${controlsClassName}`}>
-          <RoomActions onCommand={onCommand} full={full} sound={soundPanel} status={status} room={hasKitchen ? { to: otherRoom, onGo: onRoomButton } : undefined} className="pointer-events-auto" />
+          <RoomActions onCommand={onCommand} full={full} without={hearth ? undefined : ['warm']} sound={soundPanel} status={status} room={hasKitchen ? { to: otherRoom, onGo: onRoomButton } : undefined} className="pointer-events-auto" />
         </div>
       )}
     </div>

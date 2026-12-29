@@ -79,6 +79,87 @@ function answers({ difficulty, storyId, partNumber }, wrong = 0) {
 const quiz = (u, part = FREE, wrong = 0) =>
   api("POST", "/api/progress/complete", { token: u.token, body: { ...part, answers: answers(part, wrong) } });
 
+describe("SOS clips", () => {
+  const sos = (u, index, part = FREE) => api("POST", "/api/progress/listening/sos", { token: u.token, body: { ...part, index } });
+
+  it("pay XP once each in full, then a little, and milk when the part's are all heard", async () => {
+    const u = await registerUser();
+    const first = ok(await sos(u, 1));
+    assert.equal(first.reward.xp, 10);
+    assert.deepEqual(first.reward.milk, []);
+    assert.deepEqual(first.sosHeard, [1]);
+    assert.equal(first.sosPaid, false);
+
+    const again = ok(await sos(u, 1));
+    assert.ok(again.reward.xp >= 2 && again.reward.xp <= 4, `a repeat paid ${again.reward.xp}`);
+
+    ok(await sos(u, 0));
+    const last = ok(await sos(u, 2));
+    assert.deepEqual(last.reward.milk, [{ reason: "sos", amount: 1 }]);
+    assert.equal(last.reward.wallet.bitAward, 1);
+    assert.equal(last.sosPaid, true);
+    assert.deepEqual(ok(await sos(u, 2)).reward.milk, [], "the milk is paid once");
+
+    // counted as listening, and a normal listen leaves what was heard alone
+    ok(await hearAll(u));
+    const { listening } = ok(await listeningOf(u));
+    assert.deepEqual(listening.sosHeard, [0, 1, 2]);
+    assert.equal(listening.sosPaid, true);
+    assert.ok((await experienceOf(u)).sources.listening >= 30);
+  });
+
+  it("two at once never pay the first-time XP or the milk twice", async () => {
+    const u = await registerUser();
+    ok(await sos(u, 0));
+    ok(await sos(u, 1));
+    const both = await Promise.all([sos(u, 2), sos(u, 2)]);
+    const rewards = both.map((r) => ok(r).reward);
+    assert.equal(rewards.filter((r) => r.milk.length > 0).length, 1);
+    assert.equal(rewards.filter((r) => r.xp === 10).length, 1);
+  });
+
+  it("refuses a sentence that is not there, a locked part and a guest", async () => {
+    const u = await registerUser();
+    assert.equal((await sos(u, 3)).status, 400);
+    assert.equal((await sos(u, -1)).status, 400);
+    assert.equal((await sos(u, 0, LOCKED)).status, 403);
+    assert.equal((await api("POST", "/api/progress/listening/sos", { body: { ...FREE, index: 0 } })).status, 401);
+  });
+
+  it("in a Story Builder story only the sentences with a clip count", async () => {
+    const token = await adminToken();
+    const storyId = `sos-${Date.now().toString(36)}`;
+    const create = await api("POST", "/api/admin/stories", {
+      token,
+      body: { difficulty: "medium", storyId, storyName: "SOS pays", totalParts: 1 },
+    });
+    assert.equal(create.status, 201, JSON.stringify(create.body));
+    const base = `/api/admin/stories/${create.body.story._id}`;
+    ok(
+      await api("PATCH", `${base}/parts/1/markers`, {
+        token,
+        body: { timeMarkers: MARKERS, audioUrl: "https://example.test/a.mp3" },
+      }),
+    );
+    ok(
+      await api("PUT", `${base}/parts/1/help-audio`, {
+        token,
+        body: { helpAudio: ["https://example.test/1.mp3", "", "https://example.test/3.mp3"] },
+      }),
+    );
+    ok(await api("PATCH", `${base}/publish`, { token, body: { published: true } }));
+    const part = { difficulty: "medium", storyId, partNumber: 1 };
+    const u = await registerUser();
+    ok(
+      await api("POST", "/api/admin/grant-entitlement", { token, body: { userId: u.id, sku: `story-medium-${storyId}` } }),
+    );
+    assert.equal((await sos(u, 1, part)).status, 400);
+    assert.equal(ok(await sos(u, 0, part)).reward.xp, 15);
+    assert.deepEqual(ok(await sos(u, 2, part)).reward.milk, [{ reason: "sos", amount: 2 }]);
+    ok(await api("PATCH", `${base}/publish`, { token, body: { published: false } }));
+  });
+});
+
 describe("GET /api/economy", () => {
   it("is public and gives the defaults", async () => {
     const res = await api("GET", "/api/economy");
@@ -374,8 +455,8 @@ describe("guest experience", () => {
   it("caps the claimed XP at what the parts can pay", async () => {
     const u = await registerUser();
     await migrate(u, guest({ listening: 100_000, quizzes: 100_000 }));
-    // twice the most of three long easy sentences: (2 x 180 + 500 + 180)
-    assert.equal((await userRow(u.id)).xp, 2 * 1040);
+    // twice the most of three long easy sentences: (2 x 180 + 500 + 180), and their SOS clips
+    assert.equal((await userRow(u.id)).xp, 2 * (1040 + 30));
   });
 
   it("completes a story whose last part was heard as a guest", async () => {
@@ -400,6 +481,19 @@ describe("guest experience", () => {
     });
     // one glass for the listen, five for the whole story
     assert.equal((await userRow(u.id)).bitAward, before + 6);
+  });
+
+  it("carries the SOS clips heard, and pays their milk once", async () => {
+    const u = await registerUser();
+    const { xp, parts } = guest();
+    const all = { xp, parts: [{ ...parts[0], fullListens: 0, sosHeard: [0, 1, 2, 7] }] };
+    await migrate(u, all);
+    assert.equal((await userRow(u.id)).bitAward, 1);
+    const { listening } = ok(await listeningOf(u));
+    assert.deepEqual(listening.sosHeard, [0, 1, 2]);
+    assert.equal(listening.sosPaid, true);
+    await migrate(u, all);
+    assert.equal((await userRow(u.id)).bitAward, 1);
   });
 
   it("takes nothing for a part a guest cannot open", async () => {
@@ -470,6 +564,17 @@ describe("admin economy", () => {
     assert.ok(saved.updatedAt);
     assert.equal(ok(await api("GET", "/api/economy")).economy.wordXp, 7);
     assert.equal(await words(), 14);
+  });
+
+  it("numbers saved before SOS paid still count, with the default for it", async () => {
+    const { sos: _sos, ...old } = DEFAULT_ECONOMY;
+    await db().delete(schema.economySettings);
+    await db().insert(schema.economySettings).values({ id: 1, economy: { ...old, wordXp: 9 } });
+    invalidateEconomy();
+    const { economy } = ok(await api("GET", "/api/economy"));
+    assert.equal(economy.wordXp, 9);
+    assert.deepEqual(economy.sos, DEFAULT_ECONOMY.sos);
+    await resetEconomy();
   });
 
   it("lists published parts with their sentence lengths", async () => {

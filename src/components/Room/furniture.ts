@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { Floor } from './roomGeometry';
 import type { SeatSpot } from './RoomPenguin';
 
-export type FurnitureKind = 'armchair' | 'greenArmchair' | 'bigHearth' | 'tree' | 'smallTree' | 'fridge' | 'cornerFridge' | 'table' | 'coffeeTable' | 'chair' | 'sofa' | 'wingChair' | 'tallFridge' | 'hearth' | 'windowSeat' | 'hallStand';
+export type FurnitureKind = 'armchair' | 'greenArmchair' | 'bigHearth' | 'tree' | 'smallTree' | 'fridge' | 'cornerFridge' | 'table' | 'coffeeTable' | 'crate' | 'chair' | 'woodenChair' | 'sofa' | 'wingChair' | 'tallFridge' | 'hearth' | 'windowSeat' | 'hallStand';
 
 export interface FurnitureSpec {
   /** The footprint: a box w x d, or a round one w across. */
@@ -55,6 +55,10 @@ export const FURNITURE: Record<FurnitureKind, FurnitureSpec> = {
   hallStand: { shape: 'box', w: 0.84, d: 0.32 },
   // a wooden kitchen chair with a cushion; he hops on from its side, as the table is in front
   chair: { shape: 'box', w: 0.42, d: 0.42, seat: { y: 0.4, x: 0, z: 0.02 }, from: { x: -0.62, z: 0.1 } },
+  // the same chair in the cabin's living room, with nothing in front of it: he hops on from there
+  woodenChair: { shape: 'box', w: 0.42, d: 0.42, seat: { y: 0.4, x: 0, z: 0.02 }, from: { x: 0, z: 0.62 } },
+  // an apple crate for a table (cabinExtras.tsx)
+  crate: { shape: 'box', w: 0.5, d: 0.4 },
   // the ArchiCAD house's furniture (HouseModel.tsx draws it; sizes from the model, 1.2 m a penguin):
   // the sofa "Диван 02" (1.8 × 0.84 m, seat 0.42 m up), wide enough to sit him between its arms
   sofa: { shape: 'box', w: 1.5, d: 0.7, seat: { y: 0.35, x: 0, z: 0.04 }, from: { x: 0, z: 0.75 }, inShell: true },

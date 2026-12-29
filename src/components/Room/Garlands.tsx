@@ -16,7 +16,8 @@ function fromFireplace(x: number, y: number, z: number) {
   return new THREE.Vector3(at.x + x * c + z * s, y, at.z - x * s + z * c);
 }
 
-export default function Garlands({ still }: { still?: boolean }) {
+/** `mantel`: there is a fireplace to hang the middle string on. */
+export default function Garlands({ still, mantel = true }: { still?: boolean; mantel?: boolean }) {
   const strings = useMemo(() => {
     // back wall: hung from the top plate, swagging between nails
     const y = CEILING - 0.16;
@@ -49,7 +50,7 @@ export default function Garlands({ still }: { still?: boolean }) {
   return (
     <>
       <FairyLights points={strings.back} palette={WARM_MULTI} pattern="twinkle" wire bulb={0.011} halo={0.1} seed={3} still={still} />
-      <FairyLights points={strings.mantelPts} palette={WARM_WHITE} pattern="twinkle" wire bulb={0.01} halo={0.09} seed={11} still={still} />
+      {mantel && <FairyLights points={strings.mantelPts} palette={WARM_WHITE} pattern="twinkle" wire bulb={0.01} halo={0.09} seed={11} still={still} />}
       <FairyLights points={strings.ring} palette={WARM_MULTI} pattern="chase" wire bulb={0.011} halo={0.1} seed={21} still={still} />
     </>
   );

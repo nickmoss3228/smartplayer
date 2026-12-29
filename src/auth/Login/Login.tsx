@@ -11,7 +11,8 @@ import { formatPhoneInput, isValidPhoneNumber } from "../../utils/phone";
 import DeviceLimitPanel from "./DeviceLimitPanel";
 import TesterLogin from "./TesterLogin";
 import { authErrorText } from "../authErrors";
-import { forwardedState, returnPathFrom } from "../returnTo";
+import { forwardedState, returnPathFrom, type AuthReturnState } from "../returnTo";
+import { hasSignedInBefore } from "../signedInBefore";
 import {
   AuthShell,
   BackButton,
@@ -60,6 +61,16 @@ const Login = () => {
 
   const from = returnPathFrom(location.state);
   const returnState = forwardedState(location.state);
+
+  // «С возвращением!» only for someone we know has been here: a first visit gets
+  // a plain sign-in title, and a fresh password gets said so.
+  const [greeting] = useState(() =>
+    (location.state as AuthReturnState | null)?.passwordReset
+      ? "login.afterReset"
+      : hasSignedInBefore()
+        ? "login.back"
+        : "login",
+  );
 
   // A forced logout (expired or banned token) leaves a one-shot flag behind —
   // see the auth:unauthorized handler in AuthContext. Read and clear it so the
@@ -286,8 +297,8 @@ const Login = () => {
 
   return (
     <AuthShell>
-      <CardTitle><Trans i18nKey="login.title" components={{ mark: <Mark /> }} /></CardTitle>
-      <CardLede>{t('login.subtitle')}</CardLede>
+      <CardTitle><Trans i18nKey={`${greeting}.title`} components={{ mark: <Mark /> }} /></CardTitle>
+      <CardLede>{t(`${greeting}.subtitle`)}</CardLede>
 
       {notice && (
         <Notice
