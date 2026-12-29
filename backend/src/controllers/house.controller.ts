@@ -23,7 +23,8 @@ import { CHURN_COST, FEED_DAYS, ICE_CREAM } from "../config/currency.js";
 import { ROOM_LOOKS, roomLookOpen } from "../config/unlocks.js";
 import { getEconomy } from "../helpers/economyStore.js";
 import { levelInfo } from "../api/economyMath.js";
-import { RoomLookBody, type HouseResponse, type HouseState } from "../api/house.js";
+import { BuyShopItemBody, PlaceShopItemBody, RoomLookBody, type HouseResponse, type HouseState } from "../api/house.js";
+import { FURNITURE_SLOTS, cleanPlaced, missingFor, ownsShopItem, shopItem } from "../api/houseShop.js";
 import type { StaleSoon, Wallet } from "../api/wallet.js";
 
 function serializeHouse(row: UserHouse, wallet: Wallet, hungry: boolean, stale: Partial<Record<"bitAward" | "cream", StaleSoon | null>> | null | undefined) {
@@ -47,6 +48,8 @@ function serializeHouse(row: UserHouse, wallet: Wallet, hungry: boolean, stale: 
     // milk given back for the old house's furniture (migration 0016), 0 if none
     furnitureRefund: row.furnitureRefund ?? 0,
     roomLook: row.roomLook,
+    owned: row.ownedItemIds,
+    placed: cleanPlaced(row.ownedItemIds, row.placed),
   } satisfies HouseState;
 }
 
@@ -306,6 +309,65 @@ export async function setRoomLook(req: AuthedRequest, res: Response) {
     res.status(out.status).json(out.body);
   } catch (error) {
     console.error("setRoomLook error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+// POST /progress/house/shop  { itemId }
+// Buys a piece of the home (api/houseShop.ts) and puts it in its slot at once.
+// The price is the catalog's, never the request's.
+export async function buyShopItem(req: AuthedRequest, res: Response) {
+  try {
+    const userId = req.user._id;
+    const parsed = BuyShopItemBody.safeParse(req.body);
+    const item = parsed.success ? shopItem(parsed.data.itemId) : null;
+    if (!item || item.starter) return res.status(404).json({ message: "No such item" });
+    const out = await db().transaction(async (tx) => {
+      const open = await openHouse(userId, tx);
+      if (!open) return { status: 404, body: { message: "User not found" } };
+      const owned = open.row.ownedItemIds;
+      if (ownsShopItem(owned, item.id)) return { status: 409, body: { message: "Already owned", code: "OWNED" } };
+      const missing = missingFor(owned, item);
+      if (missing.length > 0) return { status: 409, body: { message: "Something has to be bought first", code: "NEEDS", missing } };
+      const wallet = await walletRepo.spendFrom(userId, item.currency, item.price, tx);
+      if (!wallet) return { status: 402, body: { message: "Not enough yet", currency: item.currency, wallet: open.wallet } };
+      const ownedItemIds = [...owned, item.id];
+      const placed = { ...open.row.placed, [item.slot]: item.id };
+      await house.save(userId, { ownedItemIds, placed }, tx);
+      Object.assign(open.row, { ownedItemIds, placed });
+      return { status: 200, body: await houseBody(userId, open.row, wallet, open.hungry, tx) };
+    });
+    res.status(out.status).json(out.body);
+  } catch (error) {
+    console.error("buyShopItem error:", error);
+    res.status(500).json({ message: "Server error" });
+  }
+}
+
+// PUT /progress/house/placed  { slot, itemId | null }
+// Changes what stands in a slot, or clears it. He always lives somewhere, so
+// the home slot cannot be emptied.
+export async function placeShopItem(req: AuthedRequest, res: Response) {
+  try {
+    const userId = req.user._id;
+    const parsed = PlaceShopItemBody.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: "Invalid request body" });
+    const { slot, itemId } = parsed.data;
+    const item = shopItem(itemId);
+    if (itemId === null ? !FURNITURE_SLOTS.some((s) => s === slot) : item?.slot !== slot) {
+      return res.status(400).json({ message: "That does not go there" });
+    }
+    const out = await db().transaction(async (tx) => {
+      const open = await openHouse(userId, tx);
+      if (!open) return { status: 404, body: { message: "User not found" } };
+      if (item && !ownsShopItem(open.row.ownedItemIds, item.id)) return { status: 403, body: { message: "Not owned" } };
+      const placed = { ...open.row.placed, [slot]: itemId };
+      await house.save(userId, { placed }, tx);
+      open.row.placed = placed;
+      return { status: 200, body: await houseBody(userId, open.row, open.wallet, open.hungry, tx) };
+    });
+    res.status(out.status).json(out.body);
+  } catch (error) {
+    console.error("placeShopItem error:", error);
     res.status(500).json({ message: "Server error" });
   }
 }

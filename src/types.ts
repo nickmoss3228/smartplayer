@@ -42,6 +42,20 @@ export interface PlayerXp {
   endsListen: (index: number) => boolean;
   /** An order from a window over the player; a new `id` is a new order. */
   order: { id: number; kind: "restart" } | { id: number; kind: "only"; sentences: number[] } | null;
+  sos: PlayerSos;
+}
+
+/** The rewards of the SOS window (HelpModal/SosProgress.tsx). */
+export interface PlayerSos {
+  /** Sentences whose SOS clip was heard to its end. */
+  heard: readonly number[];
+  /** The milk for hearing them all has been paid. */
+  paid: boolean;
+  /** What that milk is worth in this part. */
+  milk: number;
+  /** What the last clip paid; a new `id` is a new one. */
+  last: { id: number; index: number; xp: number; milk: number } | null;
+  onHeard: (index: number) => void;
 }
 
 export interface WaveformPlayerProps {

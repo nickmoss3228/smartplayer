@@ -93,6 +93,10 @@ const SettingsForm = ({ economy: e, update }: { economy: Economy; update: Update
         {field("recordingMultiplier", e.recording.xpMultiplier, LIMITS.rate, (d, v) => { d.recording.xpMultiplier = v; })}
         {field("recordingMilk", e.recording.milk, LIMITS.amount, (d, v) => { d.recording.milk = v; })}
       </>)}
+      {group("sos", <>
+        {field("sosXp", e.sos.xp, LIMITS.amount, (d, v) => { d.sos.xp = v; })}
+        {field("sosMilk", e.sos.milk, LIMITS.amount, (d, v) => { d.sos.milk = v; })}
+      </>)}
       {group("set", field("setMilk", e.setMilk, LIMITS.amount, (d, v) => { d.setMilk = v; }))}
     </div>
   );

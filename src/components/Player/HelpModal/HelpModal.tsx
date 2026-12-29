@@ -1,9 +1,10 @@
-import React, { useRef, useState, useEffect, useCallback } from "react";
+import React, { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { IoChevronBack, IoChevronForward, IoClose, IoPause, IoPlay, IoReload } from "react-icons/io5";
 import { MdSos } from "react-icons/md";
-import { TimeMarker } from "../../../types";
+import type { PlayerSos, TimeMarker } from "../../../types";
+import SosProgress, { SosBurst } from "./SosProgress";
 import { useBackLayer } from "../../../hooks/useBackNav";
 
 interface HelpModalProps {
@@ -12,6 +13,8 @@ interface HelpModalProps {
   helpAudioUrls?: string[];
   timeMarkers: TimeMarker[];
   initialMarkerIndex: number;
+  /** What the clips pay; left out where nothing is counted. */
+  sos?: PlayerSos;
 }
 
 const fmt = (s: number): string => {
@@ -25,12 +28,14 @@ const fmt = (s: number): string => {
 // short phrases at normal speed (one clip per marker, uploaded in the Story
 // Builder's SOS tab). It plays as soon as it opens, since pressing SOS already
 // says "play me this sentence", and again on every Previous / Next.
+// A clip heard to its end pays XP, and all of a part's clips a glass of milk.
 const HelpModal: React.FC<HelpModalProps> = ({
   isOpen,
   onClose,
   helpAudioUrls,
   timeMarkers,
   initialMarkerIndex,
+  sos,
 }) => {
   const { t } = useTranslation();
   useBackLayer(isOpen, onClose);
@@ -49,9 +54,16 @@ const HelpModal: React.FC<HelpModalProps> = ({
 
   const total = timeMarkers.length;
   const currentUrl = helpAudioUrls?.[markerIdx] || "";
+  const clips = useMemo(() => (helpAudioUrls ?? []).slice(0, total).flatMap((url, i) => (url ? [i] : [])), [helpAudioUrls, total]);
+  // The burst belongs to this visit: a clip paid before the window opened is old news.
+  const [seenSos, setSeenSos] = useState<number | null>(null);
+  const lastSos = sos?.last && sos.last.id !== seenSos ? sos.last : null;
 
+  const lastSosId = useRef<number | null>(null);
+  lastSosId.current = sos?.last?.id ?? null;
   useEffect(() => {
     if (isOpen) {
+      setSeenSos(lastSosId.current);
       setMarkerIdx(initialMarkerIndex);
       autoplayRef.current = true;
     } else {
@@ -203,6 +215,7 @@ const HelpModal: React.FC<HelpModalProps> = ({
               }
             }}
             onEnded={() => {
+              sos?.onHeard(markerIdx);
               setIsPlaying(false);
               setProgress(0);
               setElapsed(0);
@@ -232,6 +245,8 @@ const HelpModal: React.FC<HelpModalProps> = ({
             </div>
           </div>
 
+          {sos && clips.length > 0 && <SosProgress sos={{ ...sos, last: lastSos }} clips={clips} current={markerIdx} />}
+
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => go(-1)} disabled={!canPrev} aria-label={t("helpModal.prev")} className={navButton}>
               <IoChevronBack aria-hidden />
@@ -247,6 +262,8 @@ const HelpModal: React.FC<HelpModalProps> = ({
               <IoReload size={18} aria-hidden />
             </button>
 
+            <span className="relative">
+            <SosBurst last={lastSos} />
             <button
               type="button"
               onClick={handlePlayPause}
@@ -256,6 +273,7 @@ const HelpModal: React.FC<HelpModalProps> = ({
             >
               {isPlaying ? <IoPause size={24} aria-hidden /> : <IoPlay size={24} className="ml-0.5" aria-hidden />}
             </button>
+            </span>
 
             <button type="button" onClick={() => go(1)} disabled={!canNext} aria-label={t("helpModal.next")} className={navButton}>
               <IoChevronForward aria-hidden />

@@ -17,6 +17,7 @@ import {
   EconomySchema,
   ListeningBody,
   RecordingHeardBody,
+  SosHeardBody,
   WordsHeardBody,
   type AdminEconomyResponse,
   type EconomyPart,
@@ -26,6 +27,7 @@ import {
   type ListeningResult,
   type PartListeningResponse,
   type RewardResponse,
+  type SosHeardResult,
 } from "../api/economy.js";
 import { DEFAULT_ECONOMY, levelInfo, sentenceSeconds } from "../api/economyMath.js";
 import { isUnlockable } from "../config/unlocks.js";
@@ -43,6 +45,7 @@ import {
   payQuiz,
   payRecording,
   paySet,
+  paySos,
   sentencesPot,
   settle,
   wordsPot,
@@ -222,6 +225,29 @@ export const recordRecordingHeard = (req: AuthedRequest, res: Response) =>
       }
       const reward = await settle(userId, xp, pot, economy, tx);
       return { status: 200, body: { reward } satisfies RewardResponse };
+    });
+  });
+
+// POST /progress/listening/sos  { difficulty, storyId, partNumber, index }
+// The SOS clip of one sentence was played to its end.
+export const recordSosHeard = (req: AuthedRequest, res: Response) =>
+  reply(res, "recordSosHeard", async () => {
+    const parsed = SosHeardBody.safeParse(req.body);
+    if (!parsed.success) return badBody;
+    const { index, ...key } = parsed.data;
+    const userId = req.user._id;
+    const problem = await partProblem(req, key);
+    if (problem) return problem;
+    const [economy, { sosClips }] = await Promise.all([getEconomy(), partShape(key)]);
+    if (!sosClips.includes(index)) return { status: 400, body: { message: "This sentence has no SOS clip" } };
+    return withXp(userId, async (xp, tx) => {
+      const pot = emptyPot();
+      const before = (await experience.findListening(userId, key, tx))?.sosHeard ?? [];
+      const sosHeard = await paySos(pot, economy, { userId, key, clips: sosClips, before, index }, tx);
+      await experience.saveSosHeard(userId, key, sosHeard, tx);
+      const reward = await settle(userId, xp, pot, economy, tx);
+      const sosPaid = (await experience.paidFor(userId, key, tx)).has("sos");
+      return { status: 200, body: { reward, sosHeard, sosPaid } satisfies SosHeardResult };
     });
   });
 

@@ -25,7 +25,8 @@ export interface RoomNote {
 export type MoodReason = 'warm' | 'cold' | 'fed' | 'hungry' | 'fun';
 
 export interface RoomStatusData {
-  fire: FireState;
+  /** null: there is nothing to burn a fire in yet. */
+  fire: FireState | null;
   /** Seconds the fire takes to die down (the bar drains over it). */
   fireDies: number;
   glasses: number;
@@ -40,13 +41,13 @@ export interface RoomStatusData {
 }
 
 /** 0–100 from what he feels right now; the reasons say why. */
-export function moodOf({ fire, glasses, hungry, fun }: { fire: FireState; glasses: number; hungry: boolean; fun: boolean }) {
+export function moodOf({ fire, glasses, hungry, fun }: { fire: FireState | null; glasses: number; hungry: boolean; fun: boolean }) {
   let score = 60;
   const reasons: MoodReason[] = [];
   if (fire === 'burning') {
     score += 15;
     reasons.push('warm');
-  } else if (fire !== 'dying') {
+  } else if (fire !== null && fire !== 'dying') {
     score -= 25;
     reasons.push('cold');
   }
@@ -147,9 +148,11 @@ function StatusPanel({ s }: { s: RoomStatusData }) {
         : t('house.status.milk.none');
   return (
     <div className="w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-white/95 p-3 shadow-lg backdrop-blur" role="group" aria-label={t('house.status.title')}>
-      <Row icon={LuFlame} color={fireColor} title={t('house.status.fire.title')} value={t(`house.status.fire.${s.fire}`)}>
-        <Bar value={FIRE_LEVEL[s.fire]} color={fireColor} seconds={s.fire === 'dying' ? s.fireDies : 0.6} />
-      </Row>
+      {s.fire && (
+        <Row icon={LuFlame} color={fireColor} title={t('house.status.fire.title')} value={t(`house.status.fire.${s.fire}`)}>
+          <Bar value={FIRE_LEVEL[s.fire]} color={fireColor} seconds={s.fire === 'dying' ? s.fireDies : 0.6} />
+        </Row>
+      )}
       <Row icon={LuMilk} color={milkColor} title={t('house.status.milk.title')} value={milkText}>
         <div className="flex gap-1" aria-hidden="true">
           {Array.from({ length: s.full }, (_, i) => (

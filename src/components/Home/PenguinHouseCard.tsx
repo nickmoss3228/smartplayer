@@ -4,7 +4,7 @@
 // lives at full height in his living room (a picture of the 3D room of /house,
 // fire and tree). HomePenguin greets the learner and puts on a show for his
 // mood; a tag at the top says how he feels. The corner across from it stays
-// empty: his speech bubble opens there. At the bottom two buttons: into the house and to the wardrobe. When the milk runs low or out
+// empty: his speech bubble opens there. At the bottom two buttons: into the house and to the shop. When the milk runs low or out
 // he is sad, and the first button becomes "listen to a story" instead, since a
 // story is what earns him milk.
 //
@@ -13,14 +13,14 @@
 
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { IoHeadsetOutline, IoHomeOutline } from 'react-icons/io5';
-import { LuFrown, LuIceCreamCone, LuLaugh, LuShirt } from 'react-icons/lu';
+import { IoCartOutline, IoHeadsetOutline, IoHomeOutline } from 'react-icons/io5';
+import { LuFrown, LuIceCreamCone, LuLaugh } from 'react-icons/lu';
 import HomePenguin from './HomePenguin';
 import { isSad, moodOf } from './penguinGreeting';
 import { useAuth } from '../../context/AuthContext';
 import { useProfile } from '../../context/ProfileContext';
 import { useHubHouse } from './useHubData';
-import houseRoom from '../../assets/house/house_room.webp';
+import { homePictureUrl } from './homePictures';
 
 const primary =
   'pointer-events-auto flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3 text-[14px] font-extrabold text-ink no-underline shadow-sm transition-colors hover:bg-white/85 ' +
@@ -46,7 +46,7 @@ const PenguinHouseCard = () => {
     >
       {/* His living room fills the card: it leans in a little when the card is hovered, as if stepping closer. */}
       <img
-        src={houseRoom}
+        src={homePictureUrl(house)}
         alt=""
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_60%] transition-transform duration-500 group-hover:scale-[1.04]"
@@ -98,17 +98,11 @@ const PenguinHouseCard = () => {
                 {t('house.card.goInside')}
               </Link>
             )}
-            {sad ? (
-              <Link to="/house" className={secondary}>
-                <IoHomeOutline size={17} aria-hidden="true" />
-                {t('house.card.goInside')}
-              </Link>
-            ) : (
-              <Link to="/dashboard#wardrobe" className={secondary}>
-                <LuShirt size={17} aria-hidden="true" />
-                {t('house.card.dress')}
-              </Link>
-            )}
+            {/* clothes for him and furniture for the house; the card itself leads into the house */}
+            <Link to="/home/shop" className={secondary}>
+              <IoCartOutline size={18} aria-hidden="true" />
+              {t('penguinShop.title')}
+            </Link>
           </div>
         </div>
       </div>

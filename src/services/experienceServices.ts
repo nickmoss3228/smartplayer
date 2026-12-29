@@ -11,6 +11,8 @@ import type {
   RecordingHeardBody,
   Reward,
   RewardResponse,
+  SosHeardBody,
+  SosHeardResult,
 } from "@api/economy";
 import type { Economy } from "../modules/experience/math";
 import { api } from "./apiClient";
@@ -47,6 +49,9 @@ export const recordWordsHeard = async (count: number): Promise<Reward> =>
 
 export const recordRecordingHeard = async (body: RecordingHeardBody): Promise<Reward> =>
   (await api.post<RewardResponse>("/api/progress/listening/replay", body)).data.reward;
+
+export const recordSosHeard = async (body: SosHeardBody): Promise<SosHeardResult> =>
+  (await api.post<SosHeardResult>("/api/progress/listening/sos", body)).data;
 
 export const completeComicQuiz = async (body: ComicQuizBody): Promise<Reward> =>
   (await api.post<RewardResponse>("/api/progress/comic-quiz", body)).data.reward;

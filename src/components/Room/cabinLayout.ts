@@ -68,7 +68,12 @@ export const POSTS: readonly number[] = [CORNER.x + 0.06, 2.75, RIGHT_X - 0.06];
 /** Ceiling beams, running from the back wall toward us. */
 export const BEAMS: readonly number[] = [-1.3, 0.55, 2.45];
 
+/** The framed picture, along the left wall between the corner and the chimney. */
+export const PICTURE = { s: 0.22, y: 1.5, w: 0.3, h: 0.38 };
+
 export const RUG = { x: 0.2, z: -3.05, r: 0.95 };
+/** The small mat that lies there before the rug does. */
+export const MAT = { x: 0.2, z: -2.95, r: 0.55 };
 
 /** Where he can be: clear of the walls, the hearth and the window seat. */
 export const WALK: readonly Floor[] = (() => {

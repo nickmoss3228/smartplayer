@@ -25,6 +25,7 @@
     "quizMilk": { "title": "Quiz milk", "description": "For a quiz without a mistake, once per part and quiz." },
     "listenMilk": { "title": "Listen milk", "description": "For hearing every sentence of a part, the first and the second time." },
     "recording": { "title": "Recording", "description": "A recorded sentence pays its sentence XP times the multiplier, on top of listening. The milk is paid once per part." },
+    "sos": { "title": "SOS phrases", "description": "XP for an SOS clip heard to its end for the first time; replays pay a random number, like later listens. The milk is paid once per part, when all of its clips are heard." },
     "set": { "title": "Story milk", "description": "When every part of a story is heard and its audio quiz passed." }
   },
   "fields": {
@@ -39,7 +40,9 @@
     "listenSecond": "Milk, second listen",
     "recordingMultiplier": "XP multiplier",
     "recordingMilk": "Recording milk",
-    "setMilk": "Story milk"
+    "setMilk": "Story milk",
+    "sosXp": "SOS clip XP",
+    "sosMilk": "Milk for all of a part's clips"
   },
   "quiz": { "audio": "Audio quiz", "vocab": "Vocabulary quiz", "comic": "Comic quiz" },
   "ladder": {

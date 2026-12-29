@@ -1,6 +1,6 @@
 // auth/Dashboard/WardrobeDialog.tsx
 //
-// The penguin's wardrobe, opened from the Dashboard's portrait and «Персонаж»
+// The penguin's wardrobe, opened from the shop (/home/shop), the Dashboard's portrait and «Персонаж»
 // card (and from /dashboard#character). A large live 3D penguin on one side,
 // tabs of colours, hats, shoes and clothes on the other. Tapping an item puts
 // it on the draft at once; an item the learner does not own yet can be tried
@@ -29,6 +29,8 @@ import { useBackLayer } from "../../hooks/useBackNav";
 
 interface WardrobeDialogProps {
   onClose: () => void;
+  /** Open on this piece, already tried on (from the shop). */
+  initialItem?: string;
 }
 
 const CURRENCY_BY_KEY = Object.fromEntries(CURRENCIES.map((c) => [c.key, c]));
@@ -46,7 +48,7 @@ function CurrencyPrice({ item, className = "" }: { item: WardrobeItem; className
   );
 }
 
-const WardrobeDialog: React.FC<WardrobeDialogProps> = ({ onClose }) => {
+const WardrobeDialog: React.FC<WardrobeDialogProps> = ({ onClose, initialItem }) => {
   const { t } = useTranslation();
   const { look, ownedItemIds, loading, buy, wear } = usePenguin();
   const { wallet } = useWallet();
@@ -54,8 +56,11 @@ const WardrobeDialog: React.FC<WardrobeDialogProps> = ({ onClose }) => {
   /** The level that gives this piece, or 0 when it is for sale. */
   const giftLevel = (id: string) => economy.levels.findIndex((l) => l.unlocks.includes(id)) + 1;
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [tab, setTab] = useState<WardrobeSlot>("color");
-  const [draft, setDraft] = useState<PenguinLook>(look);
+  const [tab, setTab] = useState<WardrobeSlot>(() => getWardrobeItem(initialItem)?.slot ?? "color");
+  const [draft, setDraft] = useState<PenguinLook>(() => {
+    const first = getWardrobeItem(initialItem);
+    return first ? { ...look, [first.slot]: first.id } : look;
+  });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);

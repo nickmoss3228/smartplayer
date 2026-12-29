@@ -31,6 +31,8 @@ const ACTION_WORD = 'max-w-full truncate text-[10px] font-semibold leading-tight
 
 interface Props {
   onCommand: (c: RoomCommand) => void;
+  /** Buttons this home has no use for (nothing to warm up at yet). */
+  without?: readonly RoomCommand[];
   /** He has had his fill of milk: the milk button greys out and says so. */
   full?: boolean;
   className?: string;
@@ -129,7 +131,7 @@ function SoundButton({ mix, onMix }: { mix: SoundMix; onMix: (mix: SoundMix) => 
   );
 }
 
-export default function RoomActions({ onCommand, full = false, className = '', sound, status, room }: Props) {
+export default function RoomActions({ onCommand, full = false, without = [], className = '', sound, status, room }: Props) {
   const { t } = useTranslation();
   const RoomIcon = room?.to === 'kitchen' ? LuUtensils : LuSofa;
   return (
@@ -153,7 +155,7 @@ export default function RoomActions({ onCommand, full = false, className = '', s
         aria-label={t('house.actions.label')}
         className="order-last flex w-full items-stretch rounded-2xl bg-white/90 p-1 shadow-sm backdrop-blur sm:order-none sm:w-auto"
       >
-        {SHOWN_COMMANDS.map((c) => {
+        {SHOWN_COMMANDS.filter((c) => !without.includes(c)).map((c) => {
           const Icon = ICONS[c];
           const off = c === 'drink' && full;
           const label = off ? t('house.actions.full') : t(`house.actions.${c}`);

@@ -36,8 +36,8 @@ import {
   SettingsLinks,
   StreakCard,
   WardrobeCard,
-  XpSheet,
 } from "./ProfileCards";
+import XpSheet from "../../components/Experience/XpSheet";
 import { useGuide } from "../../components/PenguinGuide/useGuide";
 import GuideButton from "../../components/PenguinGuide/GuideButton";
 import ProfileGuide from "../../components/PenguinGuide/ProfileGuide";

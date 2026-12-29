@@ -39,7 +39,7 @@ export const HUB_TABS: HubTab[] = [
     labelKey: 'tabs.home',
     icon: IoHomeOutline,
     to: () => '/home',
-    isActive: (p) => p === '/home',
+    isActive: (p) => startsWith(p, '/home'),
   },
   {
     id: 'levels',

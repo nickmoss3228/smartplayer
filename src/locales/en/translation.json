@@ -450,8 +450,16 @@
     }
   },
   "login": {
-    "title": "Welcome <mark>back!</mark>",
-    "subtitle": "Sign in and pick up where you left off.",
+    "title": "Sign in to <mark>malako</mark>",
+    "subtitle": "Enter your account details. If you don't have an account yet, sign up: it's free.",
+    "back": {
+      "title": "Welcome <mark>back!</mark>",
+      "subtitle": "Sign in and pick up where you left off."
+    },
+    "afterReset": {
+      "title": "Password <mark>changed</mark>",
+      "subtitle": "Now sign in with your new password."
+    },
     "usernameOrEmail": "Username, phone or email",
     "password": "Password",
     "passwordPlaceholder": "Enter your password",
@@ -1832,6 +1840,7 @@
     "freeParts_one": "{{count}} part free",
     "freeParts_other": "{{count}} parts free",
     "freePreview": "{{seconds}} seconds free",
+    "nextPart": "Part {{n}}",
     "previewBadge": "{{seconds}} sec",
     "parts_one": "{{count}} part",
     "parts_other": "{{count}} parts",
@@ -2570,7 +2579,7 @@
         {
           "title": "Let’s reload your brain with an audio vocabulary instead of a written one",
           "short": "Audio vocabulary",
-          "text": "In the malako player you won’t see how English words are written, <b>only how they sound</b>."
+          "text": "In the malako trainer you won’t see how English words are written, <b>only how they sound</b>."
         },
         {
           "title": "Break it into fragments, slow it down, hear it three times",
@@ -2579,15 +2588,15 @@
           "parts": [
             {
               "title": "Split into fragments",
-              "text": "A solid stream breaks into sentences and phrases you can take one at a time."
+              "text": "The solid stream of speech is already split into phrases, so you can take them one at a time."
             },
             {
               "title": "Slow down",
-              "text": "At a slow speed you hear every sound and every link between words."
+              "text": "At a slow speed your brain has time to catch every combination of sounds and feel confident."
             },
             {
               "title": "Listen to the fragment 3 times in a row",
-              "text": "Each time, the jumble of sounds falls into words a little more clearly."
+              "text": "3 times, like the chorus of a song: it always sticks."
             }
           ]
         },
@@ -2751,6 +2760,10 @@
     "title": "SOS",
     "subtitle": "Sentence {{n}} of {{total}}, in short phrases",
     "noClip": "No SOS clip for this sentence yet.",
+    "stars": "Heard to the end: {{done}} of {{total}}",
+    "milkWaits": "Hear every SOS clip and the penguin gets {{milk}}.",
+    "milkNow": "Every SOS clip heard! {{milk}} for the penguin.",
+    "milkPaid": "Every SOS clip heard, and the milk is yours.",
     "loadError": "Could not load this clip.",
     "loading": "Loading…",
     "prev": "Previous sentence",
@@ -2839,6 +2852,59 @@
       "backpack": "Backpack"
     }
   },
+  "penguinShop": {
+    "title": "Shop",
+    "balance": "Your milk and cream",
+    "earn": "You get milk for the parts you listen to and for quizzes. {{milk}} glasses of milk make one bottle of cream.",
+    "churned": "Done: one more bottle of cream",
+    "tabs": { "clothes": "Clothes", "home": "House and furniture" },
+    "clothesHint": "Pick something to see it on the penguin. Trying things on is free.",
+    "wear": "Put on",
+    "furniture": "Furniture for the cabin",
+    "furnitureHint": "What you buy appears in the room at once. Start simple and swap it for something better later: the old one stays yours.",
+    "furnitureBig": "The big house already has all its furniture. These things stand in the small cabin, and you can move back there any time.",
+    "slots": {
+      "home": "Where the penguin lives",
+      "heat": "Warmth",
+      "seat": "Somewhere to sit",
+      "rug": "On the floor",
+      "table": "A table",
+      "picture": "On the wall",
+      "garland": "String lights",
+      "tree": "Christmas tree"
+    },
+    "items": {
+      "cabin": { "name": "Small cabin", "about": "One room and a kitchen. Furnish it any way you like." },
+      "bigHouse": { "name": "Big house", "about": "A large living room with a big window, a sofa and a fireplace." },
+      "stove": { "name": "Small stove", "about": "Cast iron, on short legs. It makes the cabin warm." },
+      "fireplace": { "name": "Fireplace", "about": "Stone, right up to the ceiling, with a wide mantelpiece." },
+      "chair": { "name": "Chair", "about": "Wooden, with a soft cushion." },
+      "armchair": { "name": "Armchair", "about": "Leather, with a blanket. Just right for a nap." },
+      "mat": { "name": "Woven mat", "about": "A small one, made of straw and wool." },
+      "rug": { "name": "Big rug", "about": "Soft, and half the size of the room." },
+      "crate": { "name": "Crate", "about": "An apple crate that does for a table." },
+      "coffeeTable": { "name": "Coffee table", "about": "Round, in warm wood." },
+      "picture": { "name": "Picture", "about": "In a brass frame, next to the window." },
+      "garland": { "name": "Lights", "about": "Many colours, along the ceiling and round the window." },
+      "tree": { "name": "Christmas tree", "about": "With a star, baubles and presents." }
+    },
+    "livesHere": "Lives here",
+    "standsHere": "In the cabin",
+    "put": "Put it in",
+    "move": "Move in",
+    "remove": "Take away",
+    "removeItem": "Take away: {{item}}",
+    "needs": "Buy first: {{items}}",
+    "short": "You need",
+    "bought": "{{item}}: bought",
+    "placed": "{{item}}: done",
+    "cleared": "Taken away. It is still yours.",
+    "see": "Have a look",
+    "failed": "That did not work. Try again.",
+    "loading": "Opening the shop…",
+    "loadFailed": "The shop did not load.",
+    "retry": "Try again"
+  },
   "house": {
     "looks": {
       "title": "Room colours",
@@ -2875,7 +2941,7 @@
     "actions": {
       "label": "What should he do?",
       "drink": "Drink milk",
-      "sit": "Sit in the armchair",
+      "sit": "Sit down for a rest",
       "sleep": "Take a nap",
       "warm": "Warm up by the fire",
       "window": "Look out of the window",
@@ -2883,17 +2949,6 @@
       "music": "Listen to music",
       "stretch": "Stretch",
       "wave": "Wave",
-      "short": {
-        "drink": "Milk",
-        "sit": "Chair",
-        "sleep": "Nap",
-        "warm": "Fire",
-        "window": "Window",
-        "dance": "Dance",
-        "music": "Music",
-        "stretch": "Stretch",
-        "wave": "Wave"
-      },
       "full": "He's full — no more milk for now",
       "sound": {
         "title": "Sound",
@@ -2908,7 +2963,6 @@
       "title": "Penguin's house",
       "enter": "Open the penguin's house",
       "goInside": "Go inside",
-      "dress": "Dress up",
       "hungry": "The fridge is empty and he's hungry. Listen to a story to feed him.",
       "listen": "Listen to a story",
       "running": "The milk is running out soon",
@@ -2958,8 +3012,8 @@
         "dayBreakPlain": "Just the time for a story break",
         "dayFive": "High five, {{name}}! The day is in full swing",
         "dayFivePlain": "High five! The day is in full swing",
-        "eveningFire": "Come in, {{name}}! It's warm by the fire tonight",
-        "eveningFirePlain": "Come in! It's warm by the fire tonight",
+        "eveningFire": "Come in, {{name}}! It's cosy at home tonight",
+        "eveningFirePlain": "Come in! It's cosy at home tonight",
         "eveningBed": "{{name}}, shall we listen to something before bed?",
         "eveningBedPlain": "Shall we listen to something before bed?",
         "nightShort": "{{name}}, one short part, then sleep?",
@@ -3059,6 +3113,38 @@
       "toKitchen": "Go to the kitchen",
       "toLiving": "Go to the living room"
     },
+    "actions": {
+      "label": "What should he do?",
+      "drink": "Drink milk",
+      "sit": "Sit down for a rest",
+      "sleep": "Take a nap",
+      "warm": "Warm up by the fire",
+      "window": "Look out of the window",
+      "dance": "Dance",
+      "music": "Listen to music",
+      "stretch": "Stretch",
+      "wave": "Wave",
+      "short": {
+        "drink": "Milk",
+        "sit": "Chair",
+        "sleep": "Nap",
+        "warm": "Fire",
+        "window": "Window",
+        "dance": "Dance",
+        "music": "Music",
+        "stretch": "Stretch",
+        "wave": "Wave"
+      },
+      "full": "He's full — no more milk for now",
+      "sound": {
+        "title": "Sound",
+        "music": "Music",
+        "ambience": "Fire and wind",
+        "penguin": "Penguin",
+        "mute": "Turn off: {{name}}",
+        "unmute": "Turn on: {{name}}"
+      }
+    },
     "refund": {
       "text": "The furniture from his old house came back to you as milk: +{{count}}",
       "ok": "Got it"
@@ -3066,7 +3152,7 @@
     "status": {
       "title": "How he's doing",
       "fire": {
-        "title": "Fireplace",
+        "title": "Fire",
         "burning": "Burning",
         "dying": "Dying down",
         "cold": "Out, he's cold",
@@ -3111,7 +3197,7 @@
         "drank": "He drank a glass of milk",
         "full": "He's full of milk",
         "snow": "It's snowing outside",
-        "gift": "A present under the tree",
+        "gift": "A present for the penguin",
         "giftOpen": "He opened the present",
         "hungry": "His milk ran out: he's hungry",
         "fridgeEmpty": "The fridge is empty: listen to a story for more milk"
@@ -3509,8 +3595,8 @@
     },
     "player": {
       "xp": {
-        "title": "Your level",
-        "body": "Every sentence gives XP. Repeat it two or three times for more XP, and the sentence turns gold."
+        "title": "Your level and XP",
+        "body": "XP means experience points. Every sentence gives some, and repeating it two or three times gives more and turns the sentence gold. Tap this bar any time to find out more."
       },
       "again": "Let the penguin show how to listen",
       "start": "Show me",
@@ -3537,7 +3623,7 @@
       },
       "sos": {
         "title": "Missed it? SOS",
-        "body": "SOS plays the sentence as a separate clip. You can flip through the sentences and listen again."
+        "body": "SOS plays the sentence as a separate clip. Every clip you hear to the end gives you XP, and all the clips of a part give the penguin some milk."
       },
       "words": {
         "title": "Words of this part",
@@ -3600,7 +3686,7 @@
       },
       "house": {
         "title": "And this is me",
-        "body": "My house. The milk you earn is my food, and it's also how you furnish my house."
+        "body": "My house. The milk you earn is my food. In the shop it also buys me clothes and furniture."
       },
       "levels": {
         "title": "Levels",
@@ -3651,8 +3737,13 @@
       "total": "{{xp}} XP in all. Tap to see where it comes from."
     },
     "xp": {
-      "title": "Where XP comes from",
-      "levelLine": "Level {{level}}, {{xp}} XP in all",
+      "title": "What XP is",
+      "what": "XP means experience points. They show how much English you have heard and said aloud.",
+      "why": "The more XP you have, the higher your level. New levels bring the penguin presents: clothes, and colours for the room.",
+      "levelLine": "Right now: level {{level}}, {{xp}} XP in all",
+      "sourcesTitle": "Where XP comes from",
+      "open": "What are XP and levels?",
+      "sos": "{{xp}} XP for an SOS clip heard to the end for the first time",
       "source": {
         "listening": "Sentences",
         "words": "Words you hear",
@@ -3668,7 +3759,7 @@
       "difficulty": "Medium stories multiply it all by {{medium}}, hard ones by {{hard}}.",
       "levels": "Levels",
       "reached": "Reached",
-      "neverDrops": "Your level never goes down."
+      "neverDrops": "XP never runs out and is never spent, so your level never goes down. Things in the shop cost milk and cream."
     },
     "streak": {
       "days_one": "{{count}} day in a row",
@@ -3880,7 +3971,12 @@
       "body": "A new title is yours. You hear English better and better.",
       "opened": "Now open",
       "ok": "Great",
-      "wear": "Dress the penguin",
+      "wear": "Put it on the penguin",
+      "worn": "Done, the penguin has it on! Take it off or change it in the shop on the home page, under Clothes.",
+      "whereClothes": "It is a present for the penguin, and it is already yours. Put it on now or later: the shop on the home page, under Clothes.",
+      "whereRoom": "You can turn on the new room colours in the penguin's house.",
+      "guest": "Create an account and the present goes straight to the penguin.",
+      "shop": "Open the shop",
       "house": "See the room"
     },
     "setDone": {
@@ -3892,12 +3988,13 @@
       "body": "Every sentence said aloud and heard next to the narrator. This is how speaking starts."
     },
     "note": {
+      "what": "XP means experience points: how much English you have heard and said aloud. Gather XP and your level goes up, and the penguin gets presents.",
       "title": "Levels are new",
       "body_one": "There is now {{count}} level, and the last is “{{last}}”. Every sentence gives XP: the more you repeat, the more you get.",
       "body_other": "There are now {{count}} levels, and the last is “{{last}}”. Every sentence gives XP: the more you repeat, the more you get.",
       "reset": "Everyone starts from zero. Your milk, your words and the parts you passed are all still here.",
       "ok": "Got it",
-      "more": "See the levels"
+      "more": "Where XP comes from"
     },
     "unlock": {
       "room": "the “{{look}}” room",

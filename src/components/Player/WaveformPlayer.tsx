@@ -541,7 +541,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
               hasHelpAudio={hasHelpAudio}
               onOpenFeedback={feedback.open}
             />
-            {xp && <XpBar guide="xp-m" markers={markerStarts} duration={durationSeconds} className="mt-4" />}
+            {xp && <XpBar explains guide="xp-m" markers={markerStarts} duration={durationSeconds} className="mt-4" />}
           </div>
         </div>
 
@@ -609,7 +609,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
                   hasHelpAudio={hasHelpAudio}
                   volumeControl={volumeControl}
                 />
-                {xp && <XpBar guide="xp-d" markers={markerStarts} duration={durationSeconds} className="mt-4" />}
+                {xp && <XpBar explains guide="xp-d" markers={markerStarts} duration={durationSeconds} className="mt-4" />}
               </div>
             </div>
 
@@ -638,6 +638,7 @@ const WaveformPlayer: React.FC<WaveformPlayerProps> = React.memo(
           helpAudioUrls={helpAudioUrls}
           timeMarkers={timeMarkers}
           initialMarkerIndex={currentMarkerIndex}
+          sos={xp?.sos}
         />
 
         {feedback.isOpen && <FeedbackModal onClose={feedback.close} />}

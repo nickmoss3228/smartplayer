@@ -8,6 +8,7 @@ import {
   guestPartListening,
   guestQuiz,
   guestReplay,
+  guestSos,
   guestWords,
   guestXp,
   hasGuestExperience,
@@ -83,13 +84,28 @@ describe("a guest's experience", () => {
     expect(guestReplay(E, part, 3).milk).toEqual([{ reason: "recording", amount: 5 }]);
   });
 
+  it("pays each SOS clip in full once, and milk when all the clips there are were heard", () => {
+    const clips = [0, 2];
+    expect(guestSos(E, part, 0, clips).reward).toMatchObject({ xp: 10, milk: [] });
+    const again = guestSos(E, part, 0, clips).reward.xp;
+    expect(again).toBeGreaterThanOrEqual(2);
+    expect(again).toBeLessThanOrEqual(4);
+    const last = guestSos(E, part, 2, clips);
+    expect(last).toMatchObject({ sosHeard: [0, 2], sosPaid: true });
+    expect(last.reward.milk).toEqual([{ reason: "sos", amount: 1 }]);
+    expect(guestSos(E, part, 2, clips).reward.milk).toEqual([]);
+    expect(guestPartListening(part, 3)).toMatchObject({ sosHeard: [0, 2], sosPaid: true });
+    // a part where only the clips were heard is sent along too
+    expect(guestExperiencePayload().parts).toEqual([{ ...part, fullListens: 0, heard: [], best: [], sosHeard: [0, 2] }]);
+  });
+
   it("is sent along at sign-up and then forgotten", () => {
     expect(hasGuestExperience()).toBe(false);
     guestListen(E, { ...part, duration: 20, sentences: heard(1) }, markers);
     expect(hasGuestExperience()).toBe(true);
     const sent = guestExperiencePayload();
     expect(sent.xp.listening).toBe(50);
-    expect(sent.parts).toEqual([{ ...part, fullListens: 1, heard: [], best: [1, 1, 1] }]);
+    expect(sent.parts).toEqual([{ ...part, fullListens: 1, heard: [], best: [1, 1, 1], sosHeard: [] }]);
     clearGuestExperience();
     expect(guestXp().xp).toBe(0);
   });

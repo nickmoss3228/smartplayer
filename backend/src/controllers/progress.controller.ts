@@ -28,7 +28,7 @@ import {
 import { awardCurrency } from "../helpers/awardCurrency.js";
 import { streakWeekCream } from "../helpers/creamRewards.js";
 import { getEconomy } from "../helpers/economyStore.js";
-import { emptyPot, partShape, payListens, payQuiz, paySet, settle } from "../helpers/experience.js";
+import { emptyPot, partShape, payListens, payQuiz, paySet, paySosMilk, settle } from "../helpers/experience.js";
 import { partitionVocabKeys } from "../helpers/vocabKeyCatalog.js";
 import { LEGACY_VOCAB_KEYS } from "../config/vocabKeys.js";
 import { spendCurrency } from "../helpers/spendCurrency.js";
@@ -52,7 +52,7 @@ import { getCatalog } from "../helpers/catalogStore.js";
 import { config } from "../config/env.js";
 import { advanceStreak, liveStreak } from "../helpers/moscowDay.js";
 import { PhraseRepeatBody, type PhraseRepeatResponse, type WalletResponse } from "../api/wallet.js";
-import { XP_SOURCES, partMaths, type Economy } from "../api/economyMath.js";
+import { XP_SOURCES, partMaths, scaled, type Economy } from "../api/economyMath.js";
 import { GuestExperience, VocabRound, type Reward } from "../api/economy.js";
 import type { LearnedWordsResponse, VocabBookmarksResponse, VocabCompleteResponse, VocabLookupResponse } from "../api/vocab.js";
 import type {
@@ -717,7 +717,7 @@ const MAX_GUEST_WORDS = 500;
  */
 async function migrateGuestExperience(userId: string, guest: GuestExperience, economy: Economy) {
   const catalog = await getCatalog();
-  const shapes: { key: PartKey; part: GuestExperience["parts"][number]; count: number; totalParts: number }[] = [];
+  const shapes: { key: PartKey; part: GuestExperience["parts"][number]; count: number; totalParts: number; clips: number[] }[] = [];
   let cap = 0;
   for (const part of guest.parts) {
     const { difficulty, storyId, partNumber } = part;
@@ -726,18 +726,19 @@ async function migrateGuestExperience(userId: string, guest: GuestExperience, ec
     const access = accessFor(null, difficulty, storyId, { authenticated: false, catalog });
     if (!isPartVisible(access, partNumber) || isPreviewPart(access, partNumber)) continue;
     const key = { difficulty, storyId, partNumber };
-    const { markers } = await partShape(key);
+    const { markers, sosClips: clips } = await partShape(key);
     const count = Math.max(1, markers.length);
     const quizzes = { audio: false, vocab: true, comic: true };
     cap += 2 * partMaths(economy, { difficulty, short: 0, long: count, quizzes }).mostXp;
-    shapes.push({ key, part, count, totalParts: meta.totalParts });
+    cap += 2 * clips.length * scaled(economy, economy.sos.xp, difficulty);
+    shapes.push({ key, part, count, totalParts: meta.totalParts, clips });
   }
 
   await db().transaction(async (tx) => {
     const xp = await experience.lockXp(userId, tx);
     if (xp === null) return;
     const pot = emptyPot();
-    for (const { key, part, count } of shapes) {
+    for (const { key, part, count, clips } of shapes) {
       const mine = await experience.findListening(userId, key, tx);
       const within = (list: number[]) => list.filter((i) => i < count);
       await experience.saveListening(
@@ -754,6 +755,11 @@ async function migrateGuestExperience(userId: string, guest: GuestExperience, ec
         tx,
       );
       await payListens(pot, economy, { userId, key, fullListens: part.fullListens }, tx);
+      const sosHeard = [...new Set([...(mine?.sosHeard ?? []), ...part.sosHeard.filter((i) => clips.includes(i))])];
+      if (sosHeard.length > 0) {
+        await experience.saveSosHeard(userId, key, sosHeard, tx);
+        await paySosMilk(pot, economy, { userId, key, clips, heard: sosHeard }, tx);
+      }
     }
     // A short free story may have been finished whole before signing up; its
     // quizzes were folded in above. Paid once per story, like any other reward.

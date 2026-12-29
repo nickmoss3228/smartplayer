@@ -17,6 +17,8 @@ export interface AuthReturnState {
   openPaywall?: boolean;
   /** Scroll the shop to this item. */
   highlightSku?: string;
+  /** Came from setting a new password: Login says so instead of "welcome back". */
+  passwordReset?: boolean;
 }
 
 // With the hub on, a plain sign-in lands on it; a first sign-up still goes

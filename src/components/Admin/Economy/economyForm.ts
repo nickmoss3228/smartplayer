@@ -49,6 +49,7 @@ export function isValid(e: Economy): boolean {
         e.sentenceXp.short, e.sentenceXp.long, e.laterListenXp.min, e.laterListenXp.max, e.wordXp,
         e.quizXp.audio, e.quizXp.vocab, e.quizXp.comic, e.quizMilk.audio, e.quizMilk.vocab, e.quizMilk.comic,
         e.listenMilk.first, e.listenMilk.second, e.recording.milk, e.setMilk,
+        e.sos.xp, e.sos.milk,
       ],
     ],
     [LIMITS.levelXp, e.levels.map((level) => level.xp)],

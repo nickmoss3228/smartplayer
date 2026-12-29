@@ -112,9 +112,8 @@ const Badge = ({ number, state, previewSeconds }: { number: number; state: PartS
     );
   }
   return (
-    <span className={`${base} gap-1 whitespace-nowrap bg-white text-ink ${state === 'open' ? '' : 'px-2'}`}>
+    <span className={`${base} gap-1 whitespace-nowrap bg-white text-ink ${state === 'preview' ? 'px-2' : ''}`}>
       {number}
-      {state === 'next' && <IoPlay size={10} aria-hidden="true" />}
       {state === 'preview' && <> · {t('shelf.previewBadge', { seconds: previewSeconds })}</>}
     </span>
   );

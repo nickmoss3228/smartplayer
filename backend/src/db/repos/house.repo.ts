@@ -9,6 +9,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "../client.js";
 import { userHouse } from "../schema.js";
 import type { Tx } from "../client.js";
+import type { Placed } from "../../api/houseShop.js";
 import type { HouseEntry, UserHouse } from "../schema.js";
 
 /** The house, locked for the rest of the transaction; made with `fresh` the first time. */
@@ -28,7 +29,7 @@ export async function loadForUpdate(
 
 export async function save(
   userId: string,
-  patch: { layout?: HouseEntry[]; fedThrough?: string; warmThrough?: string; treatDay?: string; roomLook?: string },
+  patch: { layout?: HouseEntry[]; fedThrough?: string; warmThrough?: string; treatDay?: string; roomLook?: string; ownedItemIds?: string[]; placed?: Placed },
   tx: Tx = db(),
 ): Promise<void> {
   await tx

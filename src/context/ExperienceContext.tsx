@@ -27,7 +27,7 @@ const ECONOMY_KEY = "malako.economy";
 const WORDS_WAIT_MS = 1200;
 const WORDS_PER_REQUEST = 50;
 
-export type GainKind = "sentence" | "word" | "quiz" | "recording";
+export type GainKind = "sentence" | "word" | "quiz" | "recording" | "sos";
 
 /** XP or milk that has just arrived, for the things that fly and pop. */
 export interface Gain {
@@ -94,6 +94,7 @@ const SOURCE_OF: Record<GainKind, XpSource> = {
   word: "words",
   quiz: "quizzes",
   recording: "recording",
+  sos: "listening",
 };
 
 const savedEconomy = (): Economy => {
@@ -131,7 +132,8 @@ export const ExperienceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       try {
         const fresh = await fetchEconomy();
         if (cancelled) return;
-        setEconomy(fresh);
+        // Over the defaults, as below: the server may not know a newer number yet.
+        setEconomy({ ...DEFAULT_ECONOMY, ...fresh });
         localStorage.setItem(ECONOMY_KEY, JSON.stringify(fresh));
       } catch {
         // Offline: the last known numbers, or the defaults, stand.

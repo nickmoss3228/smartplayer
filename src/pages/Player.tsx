@@ -481,6 +481,10 @@ const Player = React.memo(() => {
   }, [level, difficulty, storySlug]);
 
   const markerStarts = useMemo(() => (audioTrack.timeMarkers ?? []).map((m) => m.time), [audioTrack]);
+  const sosClips = useMemo(
+    () => (audioTrack.helpAudio ?? []).flatMap((url, i) => (url ? [i] : [])),
+    [audioTrack],
+  );
   // A part the server would not pay for (locked, or a timed preview) counts nothing.
   const xpOn = partPlays && !authLoading && !entitlementsLoading && previewSeconds === null;
 
@@ -509,9 +513,10 @@ const Player = React.memo(() => {
     storyId: String(resolvedStorySlug),
     partNumber: level,
     markers: markerStarts,
+    sosClips,
     onListenFinished: handleListenFinished,
   });
-  const { sentenceDone, completesListen, missing, settled, recordingHeard, listening, best, last: lastSentence, reload: reloadListening } = part;
+  const { sentenceDone, completesListen, missing, settled, recordingHeard, listening, best, last: lastSentence, sosClipHeard, lastSos, reload: reloadListening } = part;
 
   useEffect(() => {
     if (lastSentence) setMissedMarks((list) => (list.length > 0 ? list.filter((i) => i !== lastSentence.index) : list));
@@ -551,9 +556,16 @@ const Player = React.memo(() => {
             onSentence: sentenceDone,
             endsListen: completesListen,
             order: playerOrder,
+            sos: {
+              heard: listening?.sosHeard ?? [],
+              paid: listening?.sosPaid ?? false,
+              milk: scaled(economy, economy.sos.milk, difficulty),
+              last: lastSos,
+              onHeard: sosClipHeard,
+            },
           }
         : undefined,
-    [xpOn, best, missedMarks, lastSentence, sentenceDone, completesListen, playerOrder],
+    [xpOn, best, missedMarks, lastSentence, sentenceDone, completesListen, playerOrder, listening, economy, difficulty, lastSos, sosClipHeard],
   );
 
   /** What a quiz of this part still pays; milk only for no mistakes. */

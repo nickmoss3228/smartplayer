@@ -48,6 +48,8 @@ export interface Economy {
   listenMilk: { first: number; second: number };
   /** Recording yourself: a sentence pays sentenceXp x this, on top of listening. */
   recording: { xpMultiplier: number; milk: number };
+  /** The SOS clips: XP for each one heard for the first time, milk once a part's are all heard. */
+  sos: { xp: number; milk: number };
   /** Milk when every part of a story is heard and its audio quiz passed. */
   setMilk: number;
   /** The name before level 1. */
@@ -73,6 +75,7 @@ export const DEFAULT_ECONOMY: Economy = {
   quizMilk: { audio: 1, vocab: 1, comic: 1 },
   listenMilk: { first: 1, second: 1 },
   recording: { xpMultiplier: 3, milk: 5 },
+  sos: { xp: 10, milk: 1 },
   setMilk: 5,
   newcomer: { nameRu: "Новичок", nameEn: "Newcomer" },
   levels: [
@@ -126,6 +129,17 @@ export function recordingXp(
   const { min, max } = e.laterListenXp;
   const base = o.fullPay ? sentenceBase(e, o.seconds) : min + Math.floor(random() * (max - min + 1));
   return roundUp(base * e.recording.xpMultiplier * e.multiplier[o.difficulty]);
+}
+
+/** XP for hearing one SOS clip to its end: the full amount once, the small random after that. */
+export function sosXp(
+  e: Economy,
+  o: { difficulty: EconomyDifficulty; first: boolean },
+  random: () => number = Math.random,
+): number {
+  if (o.first) return scaled(e, e.sos.xp, o.difficulty);
+  const { min, max } = e.laterListenXp;
+  return scaled(e, min + Math.floor(random() * (max - min + 1)), o.difficulty);
 }
 
 /** Any fixed amount (a quiz's XP, a glass of milk) at a difficulty. */

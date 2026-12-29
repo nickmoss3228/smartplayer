@@ -26,6 +26,7 @@
 // not survive is the positional-`$` update — see repos/sessions.repo.ts.
 
 import type { Economy } from "../api/economyMath.js";
+import type { Placed } from "../api/houseShop.js";
 import { sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
@@ -525,6 +526,8 @@ export const partListening = pgTable(
     // and how many recordings were finished by listening back.
     recorded: integer().array().notNull().default([]),
     fullRecordings: integer("full_recordings").notNull().default(0),
+    /** Sentences whose SOS clip was heard to its end. */
+    sosHeard: integer("sos_heard").array().notNull().default([]),
     updatedAt: ts("updated_at").notNull().defaultNow(),
   },
   (t) => [
@@ -644,6 +647,12 @@ export const userHouse = pgTable("user_house", {
   furnitureRefund: integer("furniture_refund").notNull().default(0),
   // The colours of the room (config/unlocks.ts ROOM_LOOKS); levels open them.
   roomLook: text("room_look").notNull().default("classic"),
+  // The home as bought in the shop (api/houseShop.ts): the item ids owned, and
+  // which of them stands in each slot, the house he lives in among them.
+  // Accounts that already had a house when the shop opened own "bigHouse",
+  // the one they were shown until then (migration 0024).
+  ownedItemIds: text("owned_item_ids").array().notNull().default(sql`'{}'::text[]`),
+  placed: jsonb().$type<Placed>().notNull().default({}),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
 });

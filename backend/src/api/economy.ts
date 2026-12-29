@@ -5,7 +5,7 @@
 // ./economyMath.ts. Same rules as wallet.ts.
 
 import { z } from "zod";
-import type { Economy as EconomyShape } from "./economyMath.js";
+import { DEFAULT_ECONOMY, type Economy as EconomyShape } from "./economyMath.js";
 import { Wallet } from "./wallet.js";
 
 const amount = z.number().int().min(0).max(100_000);
@@ -24,6 +24,9 @@ export const EconomySchema: z.ZodType<EconomyShape> = z
     quizMilk: z.object({ audio: amount, vocab: amount, comic: amount }),
     listenMilk: z.object({ first: amount, second: amount }),
     recording: z.object({ xpMultiplier: rate, milk: amount }),
+    // A default, not a requirement: numbers saved before SOS paid must keep
+    // passing, or the whole saved economy would be thrown away for the defaults.
+    sos: z.object({ xp: amount, milk: amount }).default(DEFAULT_ECONOMY.sos),
     setMilk: amount,
     newcomer: z.object({ nameRu: name, nameEn: name }),
     levels: z
@@ -98,6 +101,10 @@ export const PartListening = z.object({
   recorded: z.array(z.number().int()),
   /** Whether the recording milk of this part has been paid. */
   recordingPaid: z.boolean(),
+  /** Sentences whose SOS clip was ever heard to its end. */
+  sosHeard: z.array(z.number().int()),
+  /** Whether the milk for all of this part's SOS clips has been paid. */
+  sosPaid: z.boolean(),
   /** Which quizzes have paid their milk. */
   quizMilkPaid: z.object({ audio: z.boolean(), vocab: z.boolean(), comic: z.boolean() }),
   /** Which quizzes have paid their XP. */
@@ -109,7 +116,7 @@ export const PartListeningResponse = z.object({ listening: PartListening });
 export type PartListeningResponse = z.infer<typeof PartListeningResponse>;
 
 /** Why milk was paid. */
-export const MilkReason = z.enum(["listen", "secondListen", "audioQuiz", "vocabQuiz", "comicQuiz", "recording", "set"]);
+export const MilkReason = z.enum(["listen", "secondListen", "audioQuiz", "vocabQuiz", "comicQuiz", "recording", "sos", "set"]);
 export type MilkReason = z.infer<typeof MilkReason>;
 
 /** What one event paid. Sent by every endpoint that gives XP. */
@@ -178,6 +185,17 @@ export type WordsHeardBody = z.infer<typeof WordsHeardBody>;
 export const RecordingHeardBody = z.object(partKey);
 export type RecordingHeardBody = z.infer<typeof RecordingHeardBody>;
 
+/** POST /api/progress/listening/sos: the SOS clip of one sentence, heard to its end. */
+export const SosHeardBody = z.object({ ...partKey, index: z.number().int().min(0).max(999) });
+export type SosHeardBody = z.infer<typeof SosHeardBody>;
+
+export const SosHeardResult = z.object({
+  reward: Reward,
+  sosHeard: z.array(z.number().int()),
+  sosPaid: z.boolean(),
+});
+export type SosHeardResult = z.infer<typeof SosHeardResult>;
+
 /** POST /api/progress/comic-quiz */
 export const ComicQuizBody = z.object({
   ...partKey,
@@ -215,6 +233,7 @@ export const GuestExperience = z.object({
         fullListens: z.number().int().min(0).max(10_000),
         heard: z.array(z.number().int().min(0).max(999)).max(1000),
         best: z.array(z.number().int().min(0).max(3)).max(1000),
+        sosHeard: z.array(z.number().int().min(0).max(999)).max(1000).default([]),
       }),
     )
     .max(100),

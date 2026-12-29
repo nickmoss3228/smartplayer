@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { IoBookOutline, IoNewspaperOutline, IoLockClosed, IoCheckmark, IoPlay } from 'react-icons/io5';
+import { IoBookOutline, IoNewspaperOutline, IoLockClosed, IoCheckmark } from 'react-icons/io5';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { StoryGroup, DifficultySlug } from '../../types/storyGroups';
@@ -233,10 +233,7 @@ export const StoryCard = ({
               {isCompleted ? (
                 <IoCheckmark size={11} aria-hidden="true" />
               ) : (
-                <>
-                  <IoPlay size={9} aria-hidden="true" />
-                  {nextPart}
-                </>
+                t('shelf.nextPart', { n: nextPart })
               )}
             </span>
           )
