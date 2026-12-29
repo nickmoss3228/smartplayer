@@ -149,23 +149,50 @@
 .ck-play { display: grid; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 50%; background: #fff; color: #0f151c !important; font-size: 24px !important; cursor: pointer; }
 .ck-play:disabled { opacity: .5; }
 .ck-panel { min-width: 0; display: grid; gap: 16px; padding: 18px; border-radius: 20px; background: #0f151c; color: #eef4f8; }
-.ck-head { display: flex; align-items: center; gap: 14px; }
+.ck-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; }
+/* the first step of the word practice: the widest and lightest thing on the panel */
+.ck-listen { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 20px; border-radius: 14px; background: #fff; color: #0f151c !important; font-size: 19px !important; font-weight: 800 !important; line-height: 1.2; text-align: left; cursor: pointer; transition: background-color .2s; }
+.ck-listen > svg { flex: none; font-size: 30px; }
+.ck-listen:hover { background: #dcebf4; }
+.ck-listen.on { background: var(--green); }
+.ck-listen.is-first { animation: ck-call 2.4s ease-out infinite; }
+@keyframes ck-call { 0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, .5); } 60%, 100% { box-shadow: 0 0 0 14px rgba(255, 255, 255, 0); } }
+.ck-bars { display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex: 1; min-width: 0; height: 34px; overflow: hidden; }
+.ck-bars i { flex: none; width: 3px; border-radius: 2px; background: currentColor; }
+.ck-listen.on .ck-bars i { animation: ck-bar .85s ease-in-out infinite alternate; }
+@keyframes ck-bar { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .ck-listen.is-first, .ck-listen.on .ck-bars i, .ck-mic.is-live { animation: none; } }
 .ck-play.on { background: var(--green); }
 .ck-head-title { font-size: 19px; font-weight: 700; line-height: 1.25; }
+.ck-head-title.is-waiting { visibility: hidden; }
 .ck-head-text { font-size: 16px; color: #a9b8c6; }
 .ck-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ck-tiles button { width: 100%; height: 100%; min-height: 56px; padding: 6px 8px; border: 1px solid #2b3644; border-radius: 10px; background: #1a222c; font-size: 16px; font-weight: 600; line-height: 1.25; cursor: pointer; transition: border-color .2s, background-color .2s; }
+/* not heard yet: the tiles step back, so the button above is what to press */
+.ck-tiles.is-waiting button { border-style: dashed; background: transparent; color: #a9b8c6; }
 .ck-tiles button:hover:not(:disabled) { border-color: #93a4b4; }
 .ck-tiles button.is-right { border-color: var(--green); background: #0c3022; }
 .ck-tiles button.is-wrong { border-color: #ff8f8a; background: #35191b; }
-.ck-voice > div { display: grid; grid-template-columns: 56px 1fr; gap: 0 14px; align-items: center; }
+.ck-voice-row { display: grid; grid-template-columns: 56px 1fr; gap: 0 14px; align-items: center; }
 .ck-voice .ck-play { grid-row: span 2; }
-.ck-voice p { font-size: 16px; font-weight: 600; }
+.ck-voice-row p { font-size: 16px; font-weight: 600; }
+/* two lines are kept for the hint, so the panel does not jump between the steps */
+.ck-voice-call .ck-head-text { margin-top: 4px; min-height: 3em; line-height: 1.5; }
+.ck-listen:disabled { opacity: .55; cursor: default; }
+.ck-listen.is-rec { background: #ffd9d6; }
+.ck-listen.is-rec > svg { color: #c4201b; }
+.ck-voice-after { display: grid; gap: 4px; }
+.ck-again { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-weight: 600 !important; cursor: pointer; }
+.ck-again:hover { text-decoration: underline; text-underline-offset: 4px; }
+.ck-voice-note { font-size: 14px; color: #a9b8c6; }
 .ck-mic { background: #1a222c; color: #5ee39a !important; border: 1px solid #45535f; cursor: default; }
 .ck-wave { display: flex; align-items: center; gap: 2px; height: 40px; color: #93a4b4; }
 .ck-wave i { flex: 1; min-width: 0; border-radius: 1px; background: currentColor; }
 .ck-wave.on { color: #fff; }
 .ck-wave-me { color: var(--green); }
+.ck-wave-none { color: #45535f; }
+.ck-mic.is-live { background: #c4201b; color: #fff !important; border-color: transparent; animation: ck-live 1.4s ease-out infinite; }
+@keyframes ck-live { 0% { box-shadow: 0 0 0 0 rgba(255, 110, 104, .6); } 70%, 100% { box-shadow: 0 0 0 12px rgba(255, 110, 104, 0); } }
 @media (min-width: 900px) {
   .ck-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 48px; padding: 36px 0; }
   .ck-panel { padding: 24px; }

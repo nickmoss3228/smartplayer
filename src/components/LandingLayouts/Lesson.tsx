@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import AudioWords from '../IcebergLanding/AudioWords';
-import { VoicePractice, WordPractice } from '../IcebergLanding/Checks';
+import { WordPractice } from '../IcebergLanding/Checks';
+import { VoicePractice } from '../IcebergLanding/VoicePractice';
 import { ComicShowcase, useNear } from '../IcebergLanding/FeatureCarousel';
 import { QuizBox } from '../IcebergLanding/QuizShow';
 import Rich from '../IcebergLanding/Rich';
