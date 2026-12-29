@@ -2425,10 +2425,28 @@
       },
       "checks": {
         "listen": "Listen",
+        "wordsHear": "Hear the word",
+        "wordsAgain": "Hear it again",
         "wordsAsk": "Which word do you hear?",
         "wordsMiss": "Not that one. Listen again",
         "wordsDone": "You know them all!",
         "wordsCount": "{{n}} of {{total}} found"
+      },
+      "voice": {
+        "title": "Try it yourself!",
+        "hint": "Listen to the narrator, say the sentence out loud and compare.",
+        "record": "Record yourself!",
+        "asking": "Let the browser use your microphone.",
+        "speak": "Speak! The recording stops by itself when you go quiet.",
+        "stop": "Done",
+        "done": "Here is your sentence. Hear the two in a row.",
+        "compare": "Compare with the narrator",
+        "again": "Record again",
+        "denied": "No access to the microphone. Allow it in the browser settings and try again.",
+        "quiet": "We can’t hear you. Try again, a little louder.",
+        "private": "The recording stays on your device.",
+        "hearNarrator": "Hear the narrator",
+        "hearMe": "Hear yourself"
       },
       "cast": {
         "open": "Open the spoiler!",

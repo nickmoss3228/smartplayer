@@ -70,6 +70,8 @@ export function createLandingAudio(storyUrl: string, fallbackDuration: number): 
   const unlock = () => {
     if (unlocked) return;
     unlocked = true;
+    // the same for the clips: one may have to start by itself, after a range (the voice comparison)
+    if (!clip.src) clip.load();
     story.preload = 'auto';
     if (wanted) return;
     story.muted = true;

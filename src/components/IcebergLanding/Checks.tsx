@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { IoMicOutline, IoVolumeHigh } from 'react-icons/io5';
+import { IoVolumeHigh } from 'react-icons/io5';
 import type { LeoPart1 } from '../Landing/leoPart1';
 import type { PhraseDemo } from '../LandingVariants/usePhraseDemo';
 import { say } from './speech';
-import { TRY_PEAKS } from './TryPlayer';
 
 /**
- * Two of the app's own ways to practise, as its own elements and not pictures of
- * them: the word tiles, which work (their words come from the two sentences the
- * visitor has just played), and a voice recording beside the narrator's.
+ * One of the app's own ways to practise, as its own element and not a picture of it: the
+ * word tiles (their words come from the two sentences the visitor has just played).
+ * The other, recording your voice, is VoicePractice.tsx.
  */
 
 /** Words of the part: how they sound (the clip's file name in the part's vocabulary) and what they mean. */
@@ -35,18 +34,18 @@ function useWord(demo: PhraseDemo, leo: LeoPart1 | null) {
 }
 type Word = ReturnType<typeof useWord>;
 
-function Head({ on, onPlay, title, text }: { on: boolean; onPlay: () => void; title: string; text: string }) {
+/** The bars drawn on the listen button, in %: a picture of sound, not of one word. */
+const BARS = [22, 40, 70, 48, 88, 62, 100, 74, 46, 82, 58, 34, 66, 44, 26];
+
+/** The first step, so the largest thing on the panel: a wide button that says what it does. It beckons until it is pressed. */
+function Listen({ on, heard, onPlay }: { on: boolean; heard: boolean; onPlay: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="ck-head">
-      <button type="button" className={`ck-play${on ? ' on' : ''}`} onClick={onPlay} aria-label={t('iceberg.two.checks.listen')}>
-        <IoVolumeHigh aria-hidden="true" />
-      </button>
-      <div>
-        <p className="ck-head-title">{title}</p>
-        <p className="ck-head-text">{text}</p>
-      </div>
-    </div>
+    <button type="button" className={`ck-listen${on ? ' on' : ''}${heard ? '' : ' is-first'}`} onClick={onPlay}>
+      <IoVolumeHigh aria-hidden="true" />
+      <span>{heard ? t('iceberg.two.checks.wordsAgain') : t('iceberg.two.checks.wordsHear')}</span>
+      <span className="ck-bars" aria-hidden="true">{BARS.map((h, k) => <i key={k} style={{ height: `${h}%`, animationDelay: `${(k % 5) * -0.17}s` }} />)}</span>
+    </button>
   );
 }
 
@@ -54,10 +53,17 @@ function WordTiles({ word }: { word: Word }) {
   const { t } = useTranslation();
   const [at, setAt] = useState(0);
   const [missed, setMissed] = useState<string | null>(null);
+  const [heard, setHeard] = useState(false);
   const done = at >= WORDS.length;
   const now = WORDS[Math.min(at, WORDS.length - 1)];
   const found = WORDS.slice(0, at).map((w) => w.ru);
+  const listen = () => {
+    setHeard(true);
+    word.play('ck-word', now.en, now.ru);
+  };
   const pick = (tile: string) => {
+    // a tile pressed before the word was heard is no answer: it plays the word instead
+    if (!heard) return listen();
     if (tile !== now.ru) {
       setMissed(tile);
       word.play('ck-word', now.en, now.ru);
@@ -71,8 +77,13 @@ function WordTiles({ word }: { word: Word }) {
   const title = done ? t('iceberg.two.checks.wordsDone') : missed ? t('iceberg.two.checks.wordsMiss') : t('iceberg.two.checks.wordsAsk');
   return (
     <div className="ck-panel">
-      <Head on={word.on('ck-word')} onPlay={() => word.play('ck-word', now.en, now.ru)} title={title} text={t('iceberg.two.checks.wordsCount', { n: Math.min(at, WORDS.length), total: WORDS.length })} />
-      <ul className="ck-tiles">
+      <Listen on={word.on('ck-word')} heard={heard} onPlay={listen} />
+      <div className="ck-head">
+        {/* the question waits for the word; its place is kept, so the tiles do not jump when it appears */}
+        <p className={`ck-head-title${heard ? '' : ' is-waiting'}`} aria-live="polite">{title}</p>
+        <p className="ck-head-text">{t('iceberg.two.checks.wordsCount', { n: Math.min(at, WORDS.length), total: WORDS.length })}</p>
+      </div>
+      <ul className={`ck-tiles${heard ? '' : ' is-waiting'}`}>
         {TILES.map((tile) => (
           <li key={tile}>
             <button type="button" lang="ru" className={found.includes(tile) ? 'is-right' : missed === tile ? 'is-wrong' : ''} disabled={done || found.includes(tile)} onClick={() => pick(tile)}>
@@ -81,31 +92,6 @@ function WordTiles({ word }: { word: Word }) {
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/** Recording your own voice: the narrator's phrase, and yours under it. */
-export function VoicePractice({ demo }: { demo: PhraseDemo }) {
-  const { t } = useTranslation();
-  const on = demo.playing && demo.source === 'ck-voice';
-  // the visitor's own take is drawn a little off the narrator's: same shape, own rhythm
-  const mine = TRY_PEAKS[1].map((p, k, all) => Math.max(4, Math.round(0.75 * (all[k + 1] ?? p) + 12 * Math.abs(Math.sin(k)))));
-  const row = (peaks: number[], cls: string) => (
-    <span className={`ck-wave ${cls}`} aria-hidden="true">{peaks.map((p, k) => <i key={k} style={{ height: `${Math.max(6, p)}%` }} />)}</span>
-  );
-  return (
-    <div className="ck-panel ck-voice">
-      <div>
-        <button type="button" className={`ck-play${on ? ' on' : ''}`} disabled={!demo.ready} onClick={() => (on ? demo.stop() : demo.playOnce('ck-voice', 1, [1]))} aria-label={t('iceberg.two.checks.listen')}><IoVolumeHigh aria-hidden="true" /></button>
-        <p>{t('landingV.a.voice.them')}</p>
-        {row(TRY_PEAKS[1], on ? 'on' : '')}
-      </div>
-      <div>
-        <span className="ck-play ck-mic" aria-hidden="true"><IoMicOutline /></span>
-        <p>{t('landingV.a.voice.you')}</p>
-        {row(mine, 'ck-wave-me')}
-      </div>
     </div>
   );
 }
